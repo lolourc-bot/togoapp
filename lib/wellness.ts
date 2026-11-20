@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { myAthletesQuery } from "@/lib/coach-scope";
 
 export type WellnessCheckin = { date: string; energy: number | null; sleep: number | null; body: number | null };
 
@@ -36,13 +37,9 @@ export type WellnessOverviewRow = {
 };
 
 export async function fetchWellnessOverview(coachId: string): Promise<WellnessOverviewRow[]> {
-  const { data: athletes } = await supabase
-    .from("athletes")
-    .select("id, full_name")
-    .eq("coach_id", coachId)
-    .eq("status", "active")
-    .order("full_name");
-  if (!athletes || athletes.length === 0) return [];
+  const { data: rows } = await myAthletesQuery(coachId, "id, full_name").eq("status", "active").order("full_name");
+  const athletes = (rows ?? []) as unknown as { id: string; full_name: string }[];
+  if (athletes.length === 0) return [];
 
   const since = new Date();
   since.setHours(0, 0, 0, 0);
@@ -52,7 +49,7 @@ export async function fetchWellnessOverview(coachId: string): Promise<WellnessOv
   const { data: checkins } = await supabase
     .from("wellness_checkins")
     .select("athlete_id, date, energy, sleep, body")
-    .eq("coach_id", coachId)
+    .in("athlete_id", athletes.map((a) => a.id))
     .gte("date", sinceKey)
     .order("date", { ascending: false });
 

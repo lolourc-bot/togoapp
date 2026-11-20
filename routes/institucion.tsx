@@ -7,7 +7,7 @@ import {
   outlineBtn, darkBtn, inputStyle,
 } from "@/components/togo/InstScreens";
 import { supabase } from "@/lib/supabase";
-import { fetchMyInstitution, fetchInstitutionAccessForUser, createInstitution, updateInstitution, uploadInstitutionLogo, type Institution, type InstitutionMode } from "@/lib/institutions";
+import { fetchMyInstitution, fetchInstitutionAccessForUser, createInstitution, updateInstitution, uploadInstitutionLogo, type Institution, type InstitutionMode, type InstitutionAccess } from "@/lib/institutions";
 import { fetchInstitutionNotificationPrefs, setInstitutionNotificationPrefs } from "@/lib/institution-notifications";
 import {
   fetchInstitutionStaff, inviteInstitutionStaff, updateInstitutionStaffPermission, revokeInstitutionStaff,
@@ -23,7 +23,7 @@ import {
   syncClassToGoogleCalendar, deleteClassFromGoogleCalendar, syncPracticeToGoogleCalendar, deletePracticeFromGoogleCalendar,
 } from "@/lib/google-calendar";
 import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
-import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, type InstitutionCoach } from "@/lib/institution-coaches";
+import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
 import { fetchInstitutionMembers, createInstitutionMember, updateInstitutionMember, deleteInstitutionMember, type InstitutionMember } from "@/lib/institution-members";
 import { fetchInstitutionTeams, createInstitutionTeam, updateInstitutionTeam, deleteInstitutionTeam, type InstitutionTeam } from "@/lib/institution-teams";
 import { fetchInstitutionClasses, createInstitutionClasses, updateInstitutionClass, deleteInstitutionClass, type InstitutionClass, type ClassInput } from "@/lib/institution-classes";
@@ -63,7 +63,13 @@ import {
   ChevronRight,
   Trash2,
   Upload,
+  HeartPulse,
+  Apple,
 } from "lucide-react";
+import { InstNutritionPanel } from "@/components/togo/InstNutrition";
+import { InjuriesPanel } from "@/components/togo/InstInjuries";
+import { PracticesPanel, teamColor } from "@/components/togo/InstPractices";
+import { InstMatchesPanel } from "@/components/togo/InstMatches";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 
 export const Route = createFileRoute("/institucion")({
@@ -138,22 +144,66 @@ function TypeSelector({ onChoose }: { onChoose: (m: InstitutionMode) => void }) 
   );
 }
 
-function CoachModal({ initial, onClose, onSave }: { initial: InstitutionCoach | null; onClose: () => void; onSave: (input: { fullName: string; email: string | null; specialty: string | null }) => Promise<void> }) {
+function CoachModal({ initial, institutionMode, onClose, onSave }: {
+  initial: InstitutionCoach | null;
+  institutionMode: InstitutionMode;
+  onClose: () => void;
+  onSave: (input: { fullName: string; email: string | null; specialty: string | null; role: InstitutionCoachRole; gender: "m" | "f" | null }) => Promise<void>;
+}) {
   const [fullName, setFullName] = useState(initial?.fullName ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [specialty, setSpecialty] = useState(initial?.specialty ?? "");
+  const [role, setRole] = useState<InstitutionCoachRole>(initial?.role ?? "coach");
+  const [gender, setGender] = useState<"m" | "f" | null>(initial?.gender ?? null);
+  // One choice covers role and how to name them: "Entrenadora", "Preparador físico"…
+  const roleChoice = `${institutionMode === "club" ? role : "coach"}:${gender ?? ""}`;
   const [saving, setSaving] = useState(false);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   return (
     <Modal
-      title={initial ? "Editar entrenador" : "Agregar entrenador"}
+      title={initial ? "Editar entrenador/a" : "Agregar entrenador/a"}
       onClose={onClose}
-      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!fullName.trim() || saving} onOk={async () => {
+      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!fullName.trim() || !validEmail || !gender || saving} onOk={async () => {
         setSaving(true);
-        await onSave({ fullName: fullName.trim(), email: email.trim() || null, specialty: specialty.trim() || null });
+        await onSave({ fullName: fullName.trim(), email: email.trim().toLowerCase(), specialty: specialty.trim() || null, role: institutionMode === "club" ? role : "coach", gender });
       }} />}
     >
       <Field label="Nombre completo"><input style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
-      <Field label="Email (opcional)"><input type="email" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+      <Field label="Email">
+        <input type="email" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@email.com" />
+        <p style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 6, lineHeight: 1.5 }}>
+          Con este mail crea su cuenta de coach en TOGO y queda conectado solo: ve a los atletas {institutionMode === "club" ? "de sus equipos" : "que tenga asignados"} y les arma sesiones y programas.
+        </p>
+      </Field>
+      {/* Preparador/a físico/a es cosa de clubes; en un gimnasio todos son entrenadores/as. */}
+      <Field label={institutionMode === "club" ? "Rol" : "Se muestra como"}>
+        <select
+          style={inputStyle}
+          value={gender ? roleChoice : ""}
+          onChange={(e) => {
+            const [r, g] = e.target.value.split(":") as [InstitutionCoachRole, "m" | "f"];
+            setRole(r);
+            setGender(g);
+          }}
+        >
+          <option value="" disabled>Elegí…</option>
+          <option value="coach:m">Entrenador</option>
+          <option value="coach:f">Entrenadora</option>
+          {institutionMode === "club" ? (
+            <>
+              <option value="pf:m">Preparador físico</option>
+              <option value="pf:f">Preparadora física</option>
+            </>
+          ) : null}
+        </select>
+        {institutionMode === "club" ? (
+          <p style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 6, lineHeight: 1.5 }}>
+            {role === "pf"
+              ? "Arma y publica las rutinas de sus equipos."
+              : "Dirige el plantel: suma o saca jugadores, carga partidos y sigue lesiones, bienestar y nutrición. No arma rutinas."}
+          </p>
+        ) : null}
+      </Field>
       <Field label="Especialidad (opcional)"><input style={inputStyle} value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="Ej. Fuerza, Yoga, Running..." /></Field>
     </Modal>
   );
@@ -174,7 +224,7 @@ function useInstitutionPlanGate(institutionId: string) {
 
 function requirePlanOrRedirect(hasActivePlan: boolean, notify: (m: string) => void, goToSuscripcion: () => void): boolean {
   if (hasActivePlan) return true;
-  notify("Elegí un plan en Configuración para agregar entrenadores o miembros.");
+  notify("Elegí un plan en Configuración para agregar entrenadores/as o miembros.");
   goToSuscripcion();
   return false;
 }
@@ -199,9 +249,9 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
         {!canWrite ? (
           <span style={{ fontSize: 12, color: "#94A3B8" }}>Solo lectura</span>
         ) : hasActivePlan ? (
-          <button style={darkBtn} onClick={openAdd}>＋ Agregar entrenador</button>
+          <button style={darkBtn} onClick={openAdd}>＋ Agregar entrenador/a</button>
         ) : (
-          <button style={{ ...outlineBtn, color: "#94A3B8" }} onClick={openAdd}>Activá un plan para agregar entrenadores</button>
+          <button style={{ ...outlineBtn, color: "#94A3B8" }} onClick={openAdd}>Activá un plan para agregar entrenadores/as</button>
         )}
       </Header>
 
@@ -210,7 +260,7 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
           <div style={{ padding: 32, textAlign: "center", fontSize: 13, color: "#94A3B8" }}>Cargando...</div>
         ) : list.length === 0 ? (
           <div style={{ padding: 32, textAlign: "center", fontSize: 13, color: "#94A3B8" }}>
-            {coaches.length === 0 ? "Todavía no agregaste entrenadores." : "No hay resultados para tu búsqueda."}
+            {coaches.length === 0 ? "Todavía no agregaste entrenadores/as." : "No hay resultados para tu búsqueda."}
           </div>
         ) : (
           list.map((c, i) => (
@@ -218,10 +268,21 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
               <Av name={c.fullName} size={34} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{c.fullName}</div>
-                <div style={{ fontSize: 11, color: "#94A3B8" }}>{c.specialty || c.email || "Sin datos adicionales"}</div>
+                <div style={{ fontSize: 11, color: "#94A3B8" }}>{[c.email, c.specialty].filter(Boolean).join(" · ") || "Sin datos adicionales"}</div>
               </div>
+              <span style={{ fontSize: 11, fontWeight: 600, color: "#374151", background: "#F1F5F9", borderRadius: 6, padding: "3px 8px" }}>{coachTitle(c.role, c.gender)}</span>
+              <span
+                title={c.status === "active" ? "Ya tiene su cuenta de TOGO" : "Todavía no creó su cuenta con este mail"}
+                style={{ fontSize: 11, fontWeight: 600, borderRadius: 6, padding: "3px 8px", color: c.status === "active" ? "#16A34A" : "#D97706", background: c.status === "active" ? "#DCFCE7" : "#FFFBEB" }}
+              >
+                {c.status === "active" ? "Con cuenta" : "Sin cuenta todavía"}
+              </span>
               {canWrite ? (
-                <DotMenu options={["Editar", "Eliminar"]} onPick={(o) => {
+                <DotMenu options={[...(c.status === "pending" ? ["Copiar link para crear su cuenta"] : []), "Editar", "Eliminar"]} onPick={(o) => {
+                  if (o === "Copiar link para crear su cuenta") {
+                    navigator.clipboard?.writeText(`${window.location.origin}/ingresar?modo=registro`).then(() => notify("Link copiado: mandáselo para que cree su cuenta con su mail"));
+                    return;
+                  }
                   if (o === "Editar") setModal({ mode: "edit", coach: c });
                   if (o === "Eliminar") deleteInstitutionCoach(c.id).then(() => { notify(`${c.fullName} eliminado`); load(); resyncInstitutionBilling(institutionId, institutionMode); });
                 }} />
@@ -234,12 +295,13 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
       {modal ? (
         <CoachModal
           initial={modal.coach}
+          institutionMode={institutionMode}
           onClose={() => setModal(null)}
           onSave={async (input) => {
             if (modal.mode === "add") { await createInstitutionCoach(institutionId, input); resyncInstitutionBilling(institutionId, institutionMode); }
             else await updateInstitutionCoach(modal.coach!.id, input);
             setModal(null);
-            notify(modal.mode === "add" ? "Entrenador agregado ✓" : "Entrenador actualizado ✓");
+            notify(modal.mode === "add" ? "Listo, agregado al cuerpo técnico ✓" : "Datos actualizados ✓");
             load();
           }}
         />
@@ -248,32 +310,45 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
   );
 }
 
-function MemberModal({ onClose, onSave }: { onClose: () => void; onSave: (input: { fullName: string; email: string | null; plan: string | null }) => Promise<void> }) {
+function MemberModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose: () => void; onSave: (input: { fullName: string; email: string | null; plan: string | null }) => Promise<void> }) {
+  const club = mode === "club";
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [plan, setPlan] = useState("Mensual");
   const [saving, setSaving] = useState(false);
+  // En el club el mail es obligatorio: con él el jugador entra a la app y queda conectado con sus entrenadores.
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const ok = fullName.trim() && (club ? validEmail : !email.trim() || validEmail);
   return (
     <Modal
-      title="Agregar miembro"
+      title={club ? "Agregar atleta" : "Agregar miembro"}
       onClose={onClose}
-      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!fullName.trim() || saving} onOk={async () => {
+      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!ok || saving} onOk={async () => {
         setSaving(true);
-        await onSave({ fullName: fullName.trim(), email: email.trim() || null, plan });
+        await onSave({ fullName: fullName.trim(), email: email.trim().toLowerCase() || null, plan: club ? null : plan });
       }} />}
     >
       <Field label="Nombre completo"><input style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
-      <Field label="Email (opcional)"><input type="email" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-      <Field label="Plan">
-        <select style={inputStyle} value={plan} onChange={(e) => setPlan(e.target.value)}>
-          <option>Mensual</option><option>Trimestral</option><option>Anual</option>
-        </select>
+      <Field label={club ? "Email" : "Email (opcional)"}>
+        <input type="email" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@email.com" />
+        {club ? (
+          <p style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 6, lineHeight: 1.5 }}>
+            Con este mail entra a la app de TOGO y ve sus sesiones, sus partidos y lo que le cargue el cuerpo técnico.
+          </p>
+        ) : null}
       </Field>
+      {club ? null : (
+        <Field label="Plan">
+          <select style={inputStyle} value={plan} onChange={(e) => setPlan(e.target.value)}>
+            <option>Mensual</option><option>Trimestral</option><option>Anual</option>
+          </select>
+        </Field>
+      )}
     </Modal>
   );
 }
 
-function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }: { institutionId: string; mode: InstitutionMode; notify: (m: string) => void; goToSuscripcion: () => void; canWrite: boolean }) {
+function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, canDelete }: { institutionId: string; mode: InstitutionMode; notify: (m: string) => void; goToSuscripcion: () => void; canWrite: boolean; canDelete: boolean }) {
   const club = mode === "club";
   const noun = club ? "atleta" : "socio";
   const [members, setMembers] = useState<InstitutionMember[]>([]);
@@ -292,13 +367,13 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
 
   const list = members
     .filter((p) => p.fullName.toLowerCase().includes(q.toLowerCase()))
-    .filter((p) => statusFilter === "all" ? true : p.status === statusFilter);
+    .filter((p) => club || statusFilter === "all" ? true : p.status === statusFilter);
   const activeCount = members.filter((p) => p.status === "active").length;
   const pausedCount = members.filter((p) => p.status === "paused").length;
 
   const assignCoach = (member: InstitutionMember, coachId: string | null) => {
     updateInstitutionMember(member.id, { coachId }).then(() => {
-      notify(coachId ? "Entrenador asignado" : "Entrenador quitado");
+      notify(coachId ? "Entrenador/a asignado/a" : "Entrenador/a quitado/a");
       load();
     });
   };
@@ -308,7 +383,9 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
       load();
     });
   };
-  const gridCols = club ? "28px 2fr 1fr 1fr 1fr 1fr 32px" : "28px 2fr 1fr 1fr 1fr 32px";
+  // El club no maneja planes por atleta: sin columna Plan.
+  // Club: alcanza con el equipo (los entrenadores vienen con el equipo) y no hay estados activo/pausado.
+  const gridCols = club ? "28px 2fr 1.4fr 32px" : "28px 2fr 1fr 1fr 1fr 32px";
 
   return (
     <div>
@@ -323,6 +400,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
         )}
       </Header>
 
+      {club ? null : (
       <div className="flex items-center gap-1" style={{ margin: "0 32px 16px", width: "fit-content", backgroundColor: "#F1F5F9", borderRadius: 10, padding: 3 }}>
         {([["active", `Activos (${activeCount})`], ["paused", `Pausados (${pausedCount})`], ["all", `Todos (${members.length})`]] as const).map(([value, label]) => (
           <button key={value} onClick={() => setStatusFilter(value)} className="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors"
@@ -331,11 +409,12 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
           </button>
         ))}
       </div>
+      )}
 
       <div style={{ ...cardStyle, margin: "0 32px 32px", overflow: "visible" }}>
         <div style={{ display: "grid", gridTemplateColumns: gridCols, alignItems: "center", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0", padding: "10px 20px", borderRadius: "14px 14px 0 0" }}>
           <span />
-          {[noun === "atleta" ? "Atleta" : "Socio", "Plan", ...(club ? ["Equipo"] : []), "Entrenador", "Estado", ""].map((h, i) => (
+          {(club ? ["Atleta", "Equipo", ""] : ["Socio", "Plan", "Entrenador/a", "Estado", ""]).map((h, i) => (
             <span key={i} style={{ fontSize: 11, fontWeight: 500, color: "#94A3B8" }}>{h}</span>
           ))}
         </div>
@@ -356,7 +435,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
                   <div style={{ fontSize: 11, color: "#94A3B8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.email ?? "—"}</div>
                 </div>
               </div>
-              <span style={{ fontSize: 12, color: "#374151" }}>{p.plan ?? "—"}</span>
+              {club ? null : <span style={{ fontSize: 12, color: "#374151" }}>{p.plan ?? "—"}</span>}
               {club ? (
                 <select
                   value={p.teamId ?? ""}
@@ -368,6 +447,8 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
                   {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
               ) : null}
+{club ? null : (
+              <>
               <select
                 value={p.coachId ?? ""}
                 disabled={!canWrite}
@@ -382,8 +463,10 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
                   {p.status === "active" ? "Activo" : "Pausado"}
                 </span>
               </span>
+              </>
+              )}
               {canWrite ? (
-                <DotMenu options={[p.status === "active" ? "Pausar" : "Reactivar", "Eliminar"]} onPick={(o) => {
+                <DotMenu options={[...(club ? [] : [p.status === "active" ? "Pausar" : "Reactivar"]), ...(canDelete ? ["Eliminar"] : [])]} onPick={(o) => {
                   if (o === "Eliminar") { deleteInstitutionMember(p.id).then(() => { notify(`${p.fullName} eliminado`); load(); resyncInstitutionBilling(institutionId, mode); }); return; }
                   const nextStatus = p.status === "active" ? "paused" : "active";
                   updateInstitutionMember(p.id, { status: nextStatus }).then(() => { notify(nextStatus === "paused" ? "Pausado" : "Reactivado"); load(); });
@@ -395,7 +478,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
       </div>
 
       {adding ? (
-        <MemberModal onClose={() => setAdding(false)} onSave={async (input) => {
+        <MemberModal mode={mode} onClose={() => setAdding(false)} onSave={async (input) => {
           await createInstitutionMember(institutionId, input);
           resyncInstitutionBilling(institutionId, mode);
           setAdding(false);
@@ -407,33 +490,48 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite }
   );
 }
 
-function TeamModal({ coaches, initial, onClose, onSave }: { coaches: InstitutionCoach[]; initial: InstitutionTeam | null; onClose: () => void; onSave: (input: { name: string; category: string | null; coachId: string | null }) => Promise<void> }) {
+function TeamModal({ coaches, initial, onClose, onSave }: {
+  coaches: InstitutionCoach[];
+  initial: InstitutionTeam | null;
+  onClose: () => void;
+  onSave: (input: { name: string; category: string | null; staffIds: string[] }) => Promise<void>;
+}) {
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState(initial?.category ?? "");
-  const [coachId, setCoachId] = useState(initial?.coachId ?? "");
+  const [staffIds, setStaffIds] = useState<string[]>(initial?.staffIds ?? []);
   const [saving, setSaving] = useState(false);
+  const toggle = (id: string) => setStaffIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   return (
     <Modal
       title={initial ? "Editar equipo" : "Crear equipo"}
       onClose={onClose}
       footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!name.trim() || saving} onOk={async () => {
         setSaving(true);
-        await onSave({ name: name.trim(), category: category.trim() || null, coachId: coachId || null });
+        await onSave({ name: name.trim(), category: category.trim() || null, staffIds });
       }} />}
     >
       <Field label="Nombre del equipo"><input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Sub-16 Masculino" /></Field>
       <Field label="Categoría (opcional)"><input style={inputStyle} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Ej. Sub-16, Femenino, Primera..." /></Field>
-      <Field label="Entrenador (opcional)">
-        <select style={inputStyle} value={coachId} onChange={(e) => setCoachId(e.target.value)}>
-          <option value="">Sin asignar</option>
-          {coaches.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
-        </select>
+      <Field label="A cargo (podés elegir varios)">
+        {coaches.length === 0 ? (
+          <p style={{ fontSize: 12, color: "#94A3B8" }}>Todavía no cargaste entrenadores/as.</p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 200, overflowY: "auto" }}>
+            {coaches.map((c) => (
+              <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151", cursor: "pointer" }}>
+                <input type="checkbox" checked={staffIds.includes(c.id)} onChange={() => toggle(c.id)} />
+                <span style={{ flex: 1 }}>{c.fullName}</span>
+                <span style={{ fontSize: 11, color: "#94A3B8" }}>{coachTitle(c.role, c.gender)}</span>
+              </label>
+            ))}
+          </div>
+        )}
       </Field>
     </Modal>
   );
 }
 
-function TeamsPanel({ institutionId, notify }: { institutionId: string; notify: (m: string) => void }) {
+function TeamsPanel({ institutionId, notify, canWrite }: { institutionId: string; notify: (m: string) => void; canWrite: boolean }) {
   const [teams, setTeams] = useState<InstitutionTeam[]>([]);
   const [members, setMembers] = useState<InstitutionMember[]>([]);
   const [coaches, setCoaches] = useState<InstitutionCoach[]>([]);
@@ -452,7 +550,7 @@ function TeamsPanel({ institutionId, notify }: { institutionId: string; notify: 
     <div>
       <Header title="Equipos" count={teams.length}>
         <SearchBox q={q} setQ={setQ} />
-        <button style={darkBtn} onClick={() => setModal({ mode: "add", team: null })}><Plus size={14} style={{ marginRight: 4 }} />Crear equipo</button>
+        {canWrite ? <button style={darkBtn} onClick={() => setModal({ mode: "add", team: null })}><Plus size={14} style={{ marginRight: 4 }} />Crear equipo</button> : null}
       </Header>
 
       {loading ? (
@@ -467,16 +565,16 @@ function TeamsPanel({ institutionId, notify }: { institutionId: string; notify: 
             <div key={t.id} style={{ ...cardStyle, padding: 18 }}>
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 10 }}>
                 <div style={{ width: 38, height: 38, borderRadius: 10, background: "#F1F5F9", display: "grid", placeItems: "center" }}><Shield size={18} color="#374151" /></div>
-                <DotMenu options={["Editar", "Eliminar"]} onPick={(o) => {
+                {canWrite ? <DotMenu options={["Editar", "Eliminar"]} onPick={(o) => {
                   if (o === "Editar") setModal({ mode: "edit", team: t });
                   if (o === "Eliminar") deleteInstitutionTeam(t.id).then(() => { notify(`${t.name} eliminado`); load(); });
-                }} />
+                }} /> : null}
               </div>
               <div style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>{t.name}</div>
               <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{t.category ?? "Sin categoría"}</div>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14, paddingTop: 12, borderTop: "1px solid #F1F5F9" }}>
                 <span style={{ fontSize: 11, color: "#374151" }}>{countFor(t.id)} atletas</span>
-                <span style={{ fontSize: 11, color: "#374151" }}>{t.coachName ?? "Sin entrenador"}</span>
+                <span style={{ fontSize: 11, color: "#374151" }}>{t.coachName ?? "Sin entrenador/a"}</span>
               </div>
             </div>
           ))}
@@ -564,7 +662,7 @@ function ClassModal({ coaches, initial, onClose, onSave }: { coaches: Institutio
         ))}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Field label="Entrenador (opcional)">
+        <Field label="Entrenador/a (opcional)">
           <select style={inputStyle} value={coachId} onChange={(e) => setCoachId(e.target.value)}>
             <option value="">Sin asignar</option>
             {coaches.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
@@ -610,8 +708,8 @@ function ClassModal({ coaches, initial, onClose, onSave }: { coaches: Institutio
   );
 }
 
-function ClassDetailPanel({ cls, members, onClose, onEdit, onCancelClass, notify }: {
-  cls: InstitutionClass; members: InstitutionMember[]; onClose: () => void; onEdit: () => void; onCancelClass: () => void; notify: (m: string) => void;
+function ClassDetailPanel({ cls, members, onClose, onEdit, onCancelClass, notify, canWrite }: {
+  cls: InstitutionClass; members: InstitutionMember[]; onClose: () => void; onEdit: () => void; onCancelClass: () => void; notify: (m: string) => void; canWrite: boolean;
 }) {
   const [bookings, setBookings] = useState<ClassBooking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -638,7 +736,7 @@ function ClassDetailPanel({ cls, members, onClose, onEdit, onCancelClass, notify
       <div style={{ padding: "18px 20px", borderBottom: "1px solid #E2E8F0", display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ width: 10, height: 10, borderRadius: "50%", background: CLASS_TYPES[(cls.classType as ClassType) ?? "Personalizada"] ?? "#94A3B8" }} />
         <span style={{ fontSize: 15, fontWeight: 700, color: "#111827", flex: 1 }}>{cls.name}</span>
-        <button aria-label="Editar clase" onClick={onEdit}><Edit2 size={16} color="#94A3B8" /></button>
+        {canWrite ? <button aria-label="Editar clase" onClick={onEdit}><Edit2 size={16} color="#94A3B8" /></button> : null}
         <button aria-label="Cerrar" onClick={onClose}><X size={18} color="#CBD5E1" /></button>
       </div>
       <div style={{ padding: "16px 20px", borderBottom: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 8 }}>
@@ -698,13 +796,13 @@ function ClassDetailPanel({ cls, members, onClose, onEdit, onCancelClass, notify
               <button onClick={onCancelClass} style={{ fontSize: 12, color: "#EF4444", fontWeight: 600 }}>Sí, cancelar</button>
             </div>
           </div>
-        ) : <button onClick={() => setConfirmCancel(true)} style={{ fontSize: 12, color: "#EF4444", textAlign: "center" }}>Cancelar clase</button>}
+        ) : canWrite ? <button onClick={() => setConfirmCancel(true)} style={{ fontSize: 12, color: "#EF4444", textAlign: "center" }}>Cancelar clase</button> : null}
       </div>
     </aside>
   );
 }
 
-function ClassesPanel({ institutionId, notify }: { institutionId: string; notify: (m: string) => void }) {
+function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: string; notify: (m: string) => void; canWrite: boolean }) {
   const [classes, setClasses] = useState<InstitutionClass[]>([]);
   const [coaches, setCoaches] = useState<InstitutionCoach[]>([]);
   const [members, setMembers] = useState<InstitutionMember[]>([]);
@@ -725,6 +823,12 @@ function ClassesPanel({ institutionId, notify }: { institutionId: string; notify
     load();
     fetchInstitutionCoaches(institutionId).then(setCoaches);
     fetchInstitutionMembers(institutionId).then(setMembers);
+  }, [institutionId]);
+  // Toguito can create classes from its chat: refresh when it does.
+  useEffect(() => {
+    const h = () => { load(); };
+    window.addEventListener("togo:institution-changed", h);
+    return () => window.removeEventListener("togo:institution-changed", h);
   }, [institutionId]);
 
   const weekStart = mondayOf(anchor);
@@ -758,7 +862,7 @@ function ClassesPanel({ institutionId, notify }: { institutionId: string; notify
               <button key={v} onClick={() => setView(v)} style={{ padding: "6px 14px", fontSize: 12, fontWeight: 500, background: view === v ? "#111827" : "#FFF", color: view === v ? "#FFF" : "#374151", border: 0, cursor: "pointer" }}>{v}</button>
             ))}
           </div>
-          <button style={darkBtn} onClick={() => setModal("new")}><Plus size={14} style={{ marginRight: 4 }} />Nueva clase</button>
+          {canWrite ? <button style={darkBtn} onClick={() => setModal("new")}><Plus size={14} style={{ marginRight: 4 }} />Nueva clase</button> : null}
         </div>
       </header>
 
@@ -844,7 +948,7 @@ function ClassesPanel({ institutionId, notify }: { institutionId: string; notify
 
       {open ? (
         <ClassDetailPanel
-          cls={open} members={members} onClose={() => setOpenId(null)} onEdit={() => setModal(open)} notify={notify}
+          cls={open} members={members} onClose={() => setOpenId(null)} onEdit={() => setModal(open)} notify={notify} canWrite={canWrite}
           onCancelClass={() => deleteClassFromGoogleCalendar({ data: { institutionId, classId: open.id } }).catch(() => {}).then(() =>
             deleteInstitutionClass(open.id)).then(() => { notify("Clase cancelada"); setOpenId(null); load(); })}
         />
@@ -874,292 +978,6 @@ function ClassesPanel({ institutionId, notify }: { institutionId: string; notify
   );
 }
 
-const TEAM_COLORS = ["#3B82F6", "#16A34A", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#EC4899", "#D97706"];
-function teamColor(teams: InstitutionTeam[], teamId: string): string {
-  const idx = teams.findIndex((t) => t.id === teamId);
-  return TEAM_COLORS[idx % TEAM_COLORS.length] ?? "#94A3B8";
-}
-const PRACTICE_HOURS = Array.from({ length: 15 }, (_, i) => i + 7);
-const PRACTICE_SLOT = 56;
-const practiceToMin = (t: string) => { const [h = 0, m = 0] = t.split(":").map(Number); return h * 60 + m; };
-
-function PracticeModal({ teams, initial, defaultDate, onClose, onSave }: {
-  teams: InstitutionTeam[]; initial: InstitutionPractice | null; defaultDate: string; onClose: () => void; onSave: (inputs: PracticeInput[]) => Promise<void>;
-}) {
-  const [teamId, setTeamId] = useState(initial?.teamId ?? teams[0]?.id ?? "");
-  const [name, setName] = useState(initial?.name ?? "");
-  const [date, setDate] = useState(initial?.date ?? defaultDate);
-  const [start, setStart] = useState(initial?.start ?? "18:00");
-  const [end, setEnd] = useState(initial?.end ?? "19:30");
-  const [place, setPlace] = useState(initial?.place ?? "");
-  const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [repeat, setRepeat] = useState(false);
-  const [repeatDays, setRepeatDays] = useState<number[]>([]);
-  const [weeks, setWeeks] = useState(8);
-  const [saving, setSaving] = useState(false);
-
-  const ok = teamId && start < end;
-
-  const save = async () => {
-    setSaving(true);
-    const base: Omit<PracticeInput, "date"> = { teamId, name: name.trim() || null, start, end, place: place.trim() || null, notes: notes.trim() || null };
-    if (initial) { await onSave([{ ...base, date }]); return; }
-    let dates = [date];
-    if (repeat && repeatDays.length) {
-      const s = new Date(date + "T00:00");
-      const limit = addDays(s, weeks * 7 - 1);
-      dates = [];
-      for (let d = new Date(s); d <= limit; d.setDate(d.getDate() + 1)) {
-        if (repeatDays.includes((d.getDay() + 6) % 7)) dates.push(iso(d));
-      }
-    }
-    await onSave(dates.map((d) => ({ ...base, date: d })));
-  };
-
-  return (
-    <Modal
-      title={initial ? "Editar práctica" : "Agregar práctica"}
-      width={440}
-      onClose={onClose}
-      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar práctica"} disabled={!ok || saving} onOk={save} />}
-    >
-      <Field label="Equipo">
-        <select style={inputStyle} value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      </Field>
-      <Field label="Nombre (opcional)"><input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Partido amistoso" /></Field>
-      <Field label="Día"><input type="date" style={inputStyle} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-      {!initial ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} id="rep-prac" />
-            <label htmlFor="rep-prac" style={{ fontSize: 13, color: "#374151" }}>Repetir semanalmente</label>
-          </div>
-          {repeat ? (
-            <>
-              <div style={{ display: "flex", gap: 6 }}>
-                {["L", "M", "X", "J", "V", "S", "D"].map((d, i) => {
-                  const on = repeatDays.includes(i);
-                  return <button key={d} onClick={() => setRepeatDays(on ? repeatDays.filter((x) => x !== i) : [...repeatDays, i])} style={{ width: 32, height: 32, borderRadius: 16, fontSize: 12, fontWeight: 600, background: on ? "#111827" : "#FFF", color: on ? "#FFF" : "#374151", border: on ? "none" : "1px solid #E2E8F0", cursor: "pointer" }}>{d}</button>;
-                })}
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 12, color: "#374151" }}>Durante:</span>
-                <input type="number" min={1} style={{ ...inputStyle, width: 70, height: 34 }} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} />
-                <span style={{ fontSize: 12, color: "#374151" }}>semanas</span>
-              </div>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <Field label="Hora de inicio"><input type="time" style={inputStyle} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-        <Field label="Hora de fin"><input type="time" style={inputStyle} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
-      </div>
-      <Field label="Lugar (opcional)"><input style={inputStyle} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Ej. Campo principal, Gimnasio B" /></Field>
-      <Field label="Notas (opcional)"><textarea style={{ ...inputStyle, height: 56, padding: 10, resize: "none" }} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-    </Modal>
-  );
-}
-
-function PracticeDetailPanel({ practice, color, members, onClose, onEdit, onDelete, notify }: {
-  practice: InstitutionPractice; color: string; members: InstitutionMember[]; onClose: () => void; onEdit: () => void; onDelete: () => void; notify: (m: string) => void;
-}) {
-  const roster = members.filter((m) => m.teamId === practice.teamId);
-  const [attendance, setAttendance] = useState<Record<string, boolean>>({});
-  const [loading, setLoading] = useState(true);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  useEffect(() => {
-    fetchPracticeAttendance(practice.id).then((rows) => {
-      const map: Record<string, boolean> = {};
-      rows.forEach((r) => { map[r.memberId] = r.present; });
-      setAttendance(map);
-      setLoading(false);
-    });
-  }, [practice.id]);
-
-  const presentCount = roster.filter((m) => attendance[m.id]).length;
-  const toggle = (memberId: string) => {
-    const next = !attendance[memberId];
-    setAttendance((a) => ({ ...a, [memberId]: next }));
-    setPracticeAttendance(practice.id, memberId, next);
-  };
-
-  return (
-    <aside style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 320, background: "#FFF", borderLeft: "1px solid #E2E8F0", zIndex: 30, display: "flex", flexDirection: "column", boxShadow: "-8px 0 24px rgba(0,0,0,0.08)" }}>
-      <div style={{ padding: "18px 20px", borderBottom: "1px solid #E2E8F0", display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ width: 10, height: 10, borderRadius: "50%", background: color }} />
-        <span style={{ fontSize: 15, fontWeight: 700, color: "#111827", flex: 1 }}>{practice.teamName}</span>
-        <button aria-label="Editar práctica" onClick={onEdit}><Edit2 size={16} color="#94A3B8" /></button>
-        <button aria-label="Cerrar" onClick={onClose}><X size={18} color="#CBD5E1" /></button>
-      </div>
-      <div style={{ padding: "16px 20px", borderBottom: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 8 }}>
-        {practice.name ? <div style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>{practice.name}</div> : null}
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#374151" }}><Clock size={13} color="#CBD5E1" />{dayLabel(practice.date)} · {practice.start} – {practice.end} hs</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: practice.place ? "#374151" : "#94A3B8", fontStyle: practice.place ? "normal" : "italic" }}><MapPin size={13} color="#CBD5E1" />{practice.place ?? "Sin ubicación"}</div>
-        {practice.notes ? <div style={{ fontSize: 12, color: "#94A3B8" }}>{practice.notes}</div> : null}
-      </div>
-      <div style={{ padding: "0 20px", flex: 1, overflowY: "auto" }}>
-        <div style={{ display: "flex", alignItems: "center", padding: "12px 0 8px" }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", textTransform: "uppercase" }}>Asistencia</span>
-          <span style={{ marginLeft: "auto", fontSize: 11, color: "#374151" }}>{presentCount} / {roster.length}</span>
-        </div>
-        {loading ? <div style={{ fontSize: 12, color: "#94A3B8" }}>Cargando...</div> : roster.length === 0 ? (
-          <div style={{ fontSize: 12, color: "#94A3B8", paddingBottom: 8 }}>Este equipo todavía no tiene atletas asignados.</div>
-        ) : roster.map((m) => (
-          <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid #F8FAFC" }}>
-            <Av name={m.fullName} size={26} />
-            <span style={{ flex: 1, fontSize: 12, color: "#374151" }}>{m.fullName}</span>
-            <button onClick={() => toggle(m.id)} style={{ borderRadius: 6, padding: "2px 8px", fontSize: 10, background: attendance[m.id] ? "#DCFCE7" : "#F1F5F9", color: attendance[m.id] ? "#16A34A" : "#94A3B8" }}>{attendance[m.id] ? "Presente" : "Ausente"}</button>
-          </div>
-        ))}
-        {roster.length > 0 ? (
-          <button onClick={() => { markAllPracticeAttendance(practice.id, roster.map((m) => m.id), true).then(() => { const map: Record<string, boolean> = {}; roster.forEach((m) => { map[m.id] = true; }); setAttendance(map); notify(`Asistencia guardada · ${roster.length}/${roster.length}`); }); }} style={{ width: "100%", ...outlineBtn, justifyContent: "center", marginTop: 8 }}>Marcar todos presentes</button>
-        ) : null}
-      </div>
-      <div style={{ padding: "14px 20px", borderTop: "1px solid #E2E8F0" }}>
-        {confirmDelete ? (
-          <div style={{ fontSize: 12, color: "#374151", textAlign: "center" }}>
-            ¿Eliminar esta práctica?
-            <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 6 }}>
-              <button onClick={() => setConfirmDelete(false)} style={{ fontSize: 12, color: "#94A3B8" }}>No</button>
-              <button onClick={onDelete} style={{ fontSize: 12, color: "#EF4444", fontWeight: 600 }}>Sí, eliminar</button>
-            </div>
-          </div>
-        ) : <button onClick={() => setConfirmDelete(true)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, width: "100%", border: "1px solid #FEE2E2", borderRadius: 9, height: 36, fontSize: 12, color: "#EF4444", background: "#FFF", cursor: "pointer" }}><Trash2 size={12} />Eliminar práctica</button>}
-      </div>
-    </aside>
-  );
-}
-
-function PracticesPanel({ institutionId, notify }: { institutionId: string; notify: (m: string) => void }) {
-  const [practices, setPractices] = useState<InstitutionPractice[]>([]);
-  const [teams, setTeams] = useState<InstitutionTeam[]>([]);
-  const [members, setMembers] = useState<InstitutionMember[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [anchor, setAnchor] = useState(() => new Date());
-  const [teamFilter, setTeamFilter] = useState("all");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [modal, setModal] = useState<"new" | InstitutionPractice | null>(null);
-
-  const load = () => Promise.all([fetchInstitutionPractices(institutionId), fetchInstitutionTeams(institutionId), fetchInstitutionMembers(institutionId)])
-    .then(([p, t, m]) => { setPractices(p); setTeams(t); setMembers(m); setLoading(false); });
-  useEffect(() => { load(); }, [institutionId]);
-
-  const weekStart = mondayOf(anchor);
-  const days = Array.from({ length: 7 }, (_, i) => iso(addDays(weekStart, i)));
-  const todayIso = iso(new Date());
-  const visible = practices.filter((p) => teamFilter === "all" || p.teamId === teamFilter);
-  const open = practices.find((p) => p.id === openId) ?? null;
-  const weekPractices = visible.filter((p) => days.includes(p.date));
-
-  return (
-    <div>
-      <header style={{ padding: "24px 32px 0", display: "flex", alignItems: "center", marginBottom: 20, gap: 8 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: "#111827", flex: 1 }}>Calendario de prácticas</h1>
-        <button aria-label="Semana anterior" onClick={() => setAnchor((a) => addDays(a, -7))} style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0 }}><ChevronLeft size={16} color="#374151" /></button>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", minWidth: 150, textAlign: "center" }}>{dayLabel(days[0]!, false)} – {dayLabel(days[6]!, false)}</span>
-        <button aria-label="Semana siguiente" onClick={() => setAnchor((a) => addDays(a, 7))} style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0 }}><ChevronRight size={16} color="#374151" /></button>
-        <button style={darkBtn} onClick={() => setModal("new")} disabled={teams.length === 0}><Plus size={14} style={{ marginRight: 4 }} />Agregar práctica</button>
-      </header>
-
-      {teams.length === 0 ? (
-        <div style={{ margin: "0 32px", padding: 32, textAlign: "center", fontSize: 13, color: "#94A3B8", ...cardStyle }}>Creá un equipo primero en la sección Equipos para poder agendar prácticas.</div>
-      ) : (
-        <>
-          <div style={{ padding: "0 32px", display: "flex", gap: 8, marginBottom: 16, overflowX: "auto" }}>
-            <button onClick={() => setTeamFilter("all")} style={{ border: `1px solid ${teamFilter === "all" ? "#111827" : "#E2E8F0"}`, borderRadius: 20, padding: "6px 14px", fontSize: 12, background: teamFilter === "all" ? "#111827" : "#FFF", color: teamFilter === "all" ? "#FFF" : "#374151", cursor: "pointer", whiteSpace: "nowrap" }}>Todos los equipos</button>
-            {teams.map((t) => (
-              <button key={t.id} onClick={() => setTeamFilter(t.id)} style={{ border: `1px solid ${teamFilter === t.id ? "#111827" : "#E2E8F0"}`, borderRadius: 20, padding: "6px 14px", fontSize: 12, background: teamFilter === t.id ? "#111827" : "#FFF", color: teamFilter === t.id ? "#FFF" : "#374151", cursor: "pointer", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ width: 6, height: 6, borderRadius: "50%", background: teamColor(teams, t.id) }} />{t.name}
-              </button>
-            ))}
-          </div>
-
-          {loading ? (
-            <div style={{ margin: "0 32px", padding: 32, textAlign: "center", fontSize: 13, color: "#94A3B8", ...cardStyle }}>Cargando...</div>
-          ) : (
-            <div style={{ ...cardStyle, overflow: "hidden", margin: "0 32px 32px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "56px repeat(7, 1fr)", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
-                <span />
-                {DAY_ABBR.map((d, i) => {
-                  const date = days[i]!;
-                  return (
-                    <div key={d} style={{ padding: "10px 0", textAlign: "center" }}>
-                      <div style={{ fontSize: 10, fontWeight: 600, color: "#94A3B8" }}>{d}</div>
-                      <div style={{ margin: "4px auto 0", width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, background: date === todayIso ? "#111827" : "transparent", color: date === todayIso ? "#FFF" : "#111827" }}>{Number(date.slice(8))}</div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div style={{ position: "relative" }}>
-                {PRACTICE_HOURS.map((h, hi) => (
-                  <div key={h} style={{ display: "grid", gridTemplateColumns: "56px repeat(7, 1fr)", background: hi % 2 ? "#FAFAFA" : "#FFFFFF" }}>
-                    <div style={{ fontSize: 10, color: "#CBD5E1", textAlign: "right", paddingRight: 8, paddingTop: 4, borderRight: "1px solid #F1F5F9" }}>{String(h).padStart(2, "0")}:00</div>
-                    {days.map((d) => {
-                      const starting = visible.filter((p) => p.date === d && Math.floor(practiceToMin(p.start) / 60) === h);
-                      return (
-                        <div key={d} style={{ height: PRACTICE_SLOT, borderRight: "1px solid #F1F5F9", borderBottom: "1px solid #F8FAFC", position: "relative" }}>
-                          {starting.map((p) => {
-                            const top = 2 + ((practiceToMin(p.start) % 60) / 60) * PRACTICE_SLOT;
-                            const height = Math.max(36, ((practiceToMin(p.end) - practiceToMin(p.start)) / 60) * PRACTICE_SLOT - 4);
-                            const c = teamColor(teams, p.teamId);
-                            return (
-                              <button key={p.id} onClick={() => setOpenId(p.id)} style={{ position: "absolute", top, left: 3, right: 3, height, zIndex: 2, overflow: "hidden", textAlign: "left", borderRadius: 8, padding: "6px 8px", background: `${c}1A`, border: 0, borderLeft: `3px solid ${c}`, cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }}>
-                                <span style={{ fontSize: 11, fontWeight: 700, color: "#111827", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.teamName}</span>
-                                {height > 40 ? <span style={{ fontSize: 10, color: c, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.start} – {p.end}</span> : null}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div style={{ padding: "0 32px 32px", fontSize: 12, color: "#94A3B8" }}>{weekPractices.length} práctica{weekPractices.length === 1 ? "" : "s"} esta semana</div>
-        </>
-      )}
-
-      {open ? (
-        <PracticeDetailPanel
-          practice={open} color={teamColor(teams, open.teamId)} members={members}
-          onClose={() => setOpenId(null)} onEdit={() => setModal(open)}
-          onDelete={() => deletePracticeFromGoogleCalendar({ data: { institutionId, practiceId: open.id } }).catch(() => {}).then(() =>
-            deleteInstitutionPractice(open.id)).then(() => { notify("Práctica eliminada"); setOpenId(null); load(); })}
-          notify={notify}
-        />
-      ) : null}
-
-      {modal ? (
-        <PracticeModal
-          teams={teams}
-          initial={modal === "new" ? null : modal}
-          defaultDate={iso(new Date())}
-          onClose={() => setModal(null)}
-          onSave={async (inputs) => {
-            if (modal === "new") {
-              const created = await createInstitutionPractices(institutionId, inputs);
-              notify(inputs.length > 1 ? `${inputs.length} prácticas creadas` : "Práctica creada");
-              created.forEach((p) => syncPracticeToGoogleCalendar({ data: { institutionId, practiceId: p.id } }).catch(() => {}));
-            } else {
-              await updateInstitutionPractice(modal.id, inputs[0]!);
-              notify("Práctica actualizada");
-              syncPracticeToGoogleCalendar({ data: { institutionId, practiceId: modal.id } }).catch(() => {});
-            }
-            setModal(null);
-            load();
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 function ReportsPanel({ institutionId, mode }: { institutionId: string; mode: InstitutionMode }) {
   const club = mode === "club";
@@ -1436,7 +1254,7 @@ function InstitutionSubscriptionSection({ institution }: { institution: Institut
       <div style={{ background: "#FFFFFF", borderRadius: 16, border: "2px solid #111827", padding: 24, marginBottom: 24 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: 16, fontWeight: 700, color: "#111827" }}>
-            {memberCount} {institution.mode === "club" ? "miembros" : "socios"}{institution.mode === "gym" ? ` · ${coachCount} entrenadores` : ""}
+            {memberCount} {institution.mode === "club" ? "miembros" : "socios"}{institution.mode === "gym" ? ` · ${coachCount} entrenadores/as` : ""}
           </span>
           <span style={{ background: status === "active" ? "#DCFCE7" : status === "past_due" ? "#FEF9C3" : "#F1F5F9", color: status === "active" ? "#16A34A" : status === "past_due" ? "#D97706" : "#94A3B8", fontSize: 10, fontWeight: 700, borderRadius: 4, padding: "2px 8px" }}>
             {INST_SUB_STATUS_LABEL[status] ?? status.toUpperCase()}
@@ -1631,13 +1449,19 @@ function InstitutionNotificationsSection({ institutionId, canWrite }: { institut
   );
 }
 
-const PERMISSION_LABEL: Record<StaffPermission, string> = { full_access: "Acceso completo", read_only: "Solo lectura" };
+const PERMISSION_LABEL: Record<StaffPermission, string> = { full_access: "Acceso completo", reception: "Recepción", medical: "Cuerpo médico", nutrition: "Nutrición" };
+const PERMISSION_HINT: Record<StaffPermission, string> = {
+  reception: "Carga y edita socios, anota en clases y toma asistencia. No toca clases, entrenadores, configuración ni el plan.",
+  full_access: "Puede hacer todo, igual que vos: clases, entrenadores, configuración, plan y personal.",
+  medical: "Kinesiólogos y médicos: ven a los jugadores y llevan sus lesiones y la vuelta al campo.",
+  nutrition: "Nutricionistas: ven a los jugadores y llevan sus mediciones y pautas.",
+};
 const STAFF_STATUS_LABEL: Record<StaffStatus, string> = { pending: "Invitación pendiente", active: "Activo", revoked: "Revocado" };
 
-function InviteStaffModal({ onClose, onSave }: { onClose: () => void; onSave: (input: { email: string; fullName: string | null; permission: StaffPermission }) => Promise<void> }) {
+function InviteStaffModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose: () => void; onSave: (input: { email: string; fullName: string | null; permission: StaffPermission }) => Promise<void> }) {
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
-  const [permission, setPermission] = useState<StaffPermission>("read_only");
+  const [permission, setPermission] = useState<StaffPermission>("reception");
   const [saving, setSaving] = useState(false);
   return (
     <Modal title="Invitar a alguien" onClose={onClose} footer={<>
@@ -1659,10 +1483,13 @@ function InviteStaffModal({ onClose, onSave }: { onClose: () => void; onSave: (i
       </Field>
       <Field label="Permiso">
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {(["read_only", "full_access"] as StaffPermission[]).map((p) => (
-            <label key={p} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151" }}>
-              <input type="radio" name="permission" checked={permission === p} onChange={() => setPermission(p)} />
-              {PERMISSION_LABEL[p]}
+          {((mode === "club" ? ["reception", "medical", "nutrition", "full_access"] : ["reception", "full_access"]) as StaffPermission[]).map((p) => (
+            <label key={p} style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13, color: "#374151", cursor: "pointer" }}>
+              <input type="radio" name="permission" checked={permission === p} onChange={() => setPermission(p)} style={{ marginTop: 3 }} />
+              <span>
+                <span style={{ fontWeight: 600 }}>{PERMISSION_LABEL[p]}</span>
+                <span style={{ display: "block", fontSize: 12, color: "#94A3B8", marginTop: 2 }}>{PERMISSION_HINT[p]}</span>
+              </span>
             </label>
           ))}
         </div>
@@ -1671,7 +1498,8 @@ function InviteStaffModal({ onClose, onSave }: { onClose: () => void; onSave: (i
   );
 }
 
-function InstitutionStaffSection({ institutionId, canWrite }: { institutionId: string; canWrite: boolean }) {
+function InstitutionStaffSection({ institutionId, mode, canWrite }: { institutionId: string; mode: InstitutionMode; canWrite: boolean }) {
+  const roleOptions: StaffPermission[] = mode === "club" ? ["reception", "medical", "nutrition", "full_access"] : ["reception", "full_access"];
   const [staff, setStaff] = useState<InstitutionStaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [inviting, setInviting] = useState(false);
@@ -1684,7 +1512,7 @@ function InstitutionStaffSection({ institutionId, canWrite }: { institutionId: s
   return (
     <div style={{ maxWidth: 640 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-        <p style={{ fontSize: 13, color: "#94A3B8" }}>Invitá gente de tu equipo para que administre la institución, con acceso completo o solo lectura.</p>
+        <p style={{ fontSize: 13, color: "#94A3B8" }}>Invitá gente de tu equipo con el rol que necesite: acceso completo, recepción{mode === "club" ? ", cuerpo médico o nutrición" : ""}. Los entrenadores y preparadores físicos se cargan en "Entrenadores".</p>
         {canWrite ? <button style={darkBtn} onClick={() => setInviting(true)}>＋ Invitar</button> : null}
       </div>
 
@@ -1705,10 +1533,11 @@ function InstitutionStaffSection({ institutionId, canWrite }: { institutionId: s
               <span style={{ fontSize: 11, fontWeight: 600, color: s.status === "active" ? "#16A34A" : "#D97706", background: s.status === "active" ? "#DCFCE7" : "#FFFBEB", borderRadius: 6, padding: "3px 8px" }}>{STAFF_STATUS_LABEL[s.status]}</span>
               {canWrite ? (
                 <DotMenu
-                  options={s.permission === "full_access" ? ["Cambiar a solo lectura", "Revocar acceso"] : ["Cambiar a acceso completo", "Revocar acceso"]}
+                  options={[...roleOptions.filter((p) => p !== s.permission).map((p) => `Cambiar a ${PERMISSION_LABEL[p].toLowerCase()}`), "Revocar acceso"]}
                   onPick={(o) => {
                     if (o === "Revocar acceso") { revokeInstitutionStaff(s.id).then(() => { sonnerToast.success("Acceso revocado"); load(); }); return; }
-                    const next: StaffPermission = s.permission === "full_access" ? "read_only" : "full_access";
+                    const next = roleOptions.find((p) => o === `Cambiar a ${PERMISSION_LABEL[p].toLowerCase()}`);
+                    if (!next) return;
                     updateInstitutionStaffPermission(s.id, next).then(() => { sonnerToast.success("Permiso actualizado"); load(); });
                   }}
                 />
@@ -1720,6 +1549,7 @@ function InstitutionStaffSection({ institutionId, canWrite }: { institutionId: s
 
       {inviting ? (
         <InviteStaffModal
+          mode={mode}
           onClose={() => setInviting(false)}
           onSave={async (input) => {
             try {
@@ -2025,7 +1855,7 @@ function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: 
         <h1 style={{ fontSize: 22, fontWeight: 800, color: "#111827", marginBottom: 20 }}>{section}</h1>
         {section === "Institución" ? <InstitutionProfileSection institution={institution} onSaved={onSaved} />
           : section === "Suscripción" ? <InstitutionSubscriptionSection institution={institution} />
-          : section === "Accesos y roles" ? <InstitutionStaffSection institutionId={institution.id} canWrite={canWrite} />
+          : section === "Accesos y roles" ? <InstitutionStaffSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
           : section === "Notificaciones" ? <InstitutionNotificationsSection institutionId={institution.id} canWrite={canWrite} />
           : section === "Caja" ? <InstitutionCajaSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
           : section === "Integraciones" ? <InstitutionIntegrationsSection institutionId={institution.id} canWrite={canWrite} />
@@ -2046,12 +1876,18 @@ function ComingSoon({ label }: { label: string }) {
   );
 }
 
-function Dashboard({ institution: initialInstitution, permission, onSignOut }: { institution: Institution; permission: "owner" | "full_access" | "read_only"; onSignOut: () => void }) {
+function Dashboard({ institution: initialInstitution, permission, onSignOut }: { institution: Institution; permission: InstitutionAccess["permission"]; onSignOut: () => void }) {
   const navigate = useNavigate();
   const [institution, setInstitution] = useState(initialInstitution);
-  const canWrite = permission !== "read_only";
+  // Recepción opera el día a día (socios, reservas, asistencia); la estructura, la configuración y el plan
+  // quedan para el dueño y el acceso completo.
+  const canWrite = permission === "owner" || permission === "full_access";
+  // Recepción carga y edita socios; cuerpo médico y nutrición solo miran (sus secciones llegan después).
+  const canEditMembers = canWrite || permission === "reception";
   const club = institution.mode === "club";
-  const [active, setActive] = useState("Resumen");
+  const isHealthStaff = permission === "medical" || permission === "nutrition";
+  // Cuerpo médico y nutrición arrancan en su sección.
+  const [active, setActive] = useState(permission === "medical" ? "Lesiones" : permission === "nutrition" ? "Nutrición" : "Resumen");
   const [settingsSection, setSettingsSection] = useState("Institución");
   const goToSuscripcion = () => { setActive("Configuración"); setSettingsSection("Suscripción"); };
   const goToCaja = () => { setActive("Configuración"); setSettingsSection("Caja"); };
@@ -2067,16 +1903,27 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
       .then(([m, c]) => { setMembers(m); setCoaches(c); });
   }, [institution.id, active]);
 
+  const canSeeInjuries = club && (canWrite || permission === "medical");
   const nav: { icon: typeof Users2; label: string }[] = club
-    ? [
-        { icon: LayoutDashboard, label: "Resumen" },
-        { icon: Users2, label: "Equipos" },
-        { icon: Dumbbell, label: "Entrenadores" },
-        { icon: Users, label: "Atletas" },
-        { icon: CalendarDays, label: "Calendario" },
-        { icon: BarChart2, label: "Reportes" },
-        { icon: Settings2, label: "Configuración" },
-      ]
+    ? isHealthStaff
+      ? [
+          ...(permission === "medical" ? [{ icon: HeartPulse, label: "Lesiones" }] : []),
+          ...(permission === "nutrition" ? [{ icon: Apple, label: "Nutrición" }] : []),
+          { icon: Users, label: "Atletas" },
+          { icon: Users2, label: "Equipos" },
+        ]
+      : [
+          { icon: LayoutDashboard, label: "Resumen" },
+          { icon: Users2, label: "Equipos" },
+          { icon: Dumbbell, label: "Entrenadores" },
+          { icon: Users, label: "Atletas" },
+          { icon: CalendarDays, label: "Calendario" },
+          ...(canWrite ? [{ icon: Trophy, label: "Partidos" }] : []),
+          ...(canSeeInjuries ? [{ icon: HeartPulse, label: "Lesiones" }] : []),
+          ...(canWrite ? [{ icon: Apple, label: "Nutrición" }] : []),
+          { icon: BarChart2, label: "Reportes" },
+          { icon: Settings2, label: "Configuración" },
+        ]
     : [
         { icon: LayoutDashboard, label: "Resumen" },
         { icon: Dumbbell, label: "Entrenadores" },
@@ -2124,13 +1971,19 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
         {active === "Entrenadores" ? (
           <CoachesPanel institutionId={institution.id} institutionMode={institution.mode} notify={notify} goToSuscripcion={goToSuscripcion} canWrite={canWrite} />
         ) : active === "Equipos" ? (
-          <TeamsPanel institutionId={institution.id} notify={notify} />
+          <TeamsPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Clases" ? (
-          <ClassesPanel institutionId={institution.id} notify={notify} />
+          <ClassesPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Calendario" ? (
-          <PracticesPanel institutionId={institution.id} notify={notify} />
+          <PracticesPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Atletas" || active === "Socios" ? (
-          <MembersPanel institutionId={institution.id} mode={institution.mode} notify={notify} goToSuscripcion={goToSuscripcion} canWrite={canWrite} />
+          <MembersPanel institutionId={institution.id} mode={institution.mode} notify={notify} goToSuscripcion={goToSuscripcion} canWrite={canEditMembers} canDelete={canWrite} />
+        ) : active === "Partidos" && club && canWrite ? (
+          <InstMatchesPanel institutionId={institution.id} />
+        ) : active === "Nutrición" && club && (canWrite || permission === "nutrition") ? (
+          <InstNutritionPanel institutionId={institution.id} canManage={canWrite || permission === "nutrition"} />
+        ) : active === "Lesiones" && canSeeInjuries ? (
+          <InjuriesPanel institutionId={institution.id} canManage={canWrite || permission === "medical"} />
         ) : active === "Reportes" ? (
           <ReportsPanel institutionId={institution.id} mode={institution.mode} />
         ) : active === "Configuración" ? (
@@ -2141,7 +1994,7 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
           <>
             <header style={{ padding: "28px 32px 0", marginBottom: 22 }}>
               <h1 style={{ fontSize: 22, fontWeight: 800 }}>{institution.name}</h1>
-              <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 6 }}>{coaches.length} entrenadores · {members.length} {club ? "atletas" : "socios"}</p>
+              <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 6 }}>{coaches.length} entrenadores/as · {members.length} {club ? "atletas" : "socios"}</p>
             </header>
             <section style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, padding: "0 32px", marginBottom: 22 }}>
               <Kpi label={club ? "Atletas activos" : "Socios activos"} Icon={Users} value={members.filter((m) => m.status === "active").length} />
@@ -2152,7 +2005,7 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
               <div style={{ ...cardStyle, padding: 20 }}>
                 <p style={{ fontSize: 13, color: "#374151", marginBottom: 10 }}>Equipos, {club ? "calendario de prácticas" : "clases"}, caja y reportes todavía no están conectados a datos reales — van en próximas vueltas.</p>
                 <div className="flex" style={{ gap: 8 }}>
-                  <button style={outlineBtn} onClick={() => setActive("Entrenadores")}>Ver entrenadores</button>
+                  <button style={outlineBtn} onClick={() => setActive("Entrenadores")}>Ver entrenadores/as</button>
                   <button style={outlineBtn} onClick={() => setActive(club ? "Atletas" : "Socios")}>Ver {club ? "atletas" : "socios"}</button>
                 </div>
               </div>
@@ -2185,7 +2038,7 @@ function InstitucionPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [institution, setInstitution] = useState<Institution | null>(null);
-  const [permission, setPermission] = useState<"owner" | "full_access" | "read_only">("owner");
+  const [permission, setPermission] = useState<InstitutionAccess["permission"]>("owner");
 
   useEffect(() => {
     (async () => {

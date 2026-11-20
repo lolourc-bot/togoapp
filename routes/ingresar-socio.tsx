@@ -3,6 +3,25 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
+/**
+ * Links the login to the member record (and its TOGO athlete) and picks the home: gym members land on their
+ * classes, club players on the athlete app (no class booking in clubs).
+ */
+async function claimAndHome(): Promise<"/clases" | "/hoy"> {
+  await supabase.rpc("claim_athlete_profile");
+  await supabase.rpc("claim_institution_member");
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return "/clases";
+  const { data } = await supabase
+    .from("institution_members")
+    .select("institutions(mode)")
+    .eq("auth_user_id", session.user.id)
+    .limit(1)
+    .maybeSingle();
+  const mode = (data as unknown as { institutions: { mode: string } | null } | null)?.institutions?.mode;
+  return mode === "club" ? "/hoy" : "/clases";
+}
+
 export const Route = createFileRoute("/ingresar-socio")({
   component: MemberLoginPage,
 });
@@ -27,8 +46,7 @@ function MemberLoginPage() {
         return;
       }
       if (event === "SIGNED_IN" && session) {
-        await supabase.rpc("claim_institution_member");
-        navigate({ to: "/clases" });
+        navigate({ to: await claimAndHome() });
       }
     });
     return () => subscription.unsubscribe();
@@ -40,8 +58,7 @@ function MemberLoginPage() {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setLoading(false);
     if (error) { setError(error.message); return; }
-    await supabase.rpc("claim_institution_member");
-    navigate({ to: "/clases" });
+    navigate({ to: await claimAndHome() });
   };
 
   const handleForgotPassword = async () => {
@@ -66,8 +83,7 @@ function MemberLoginPage() {
       if (error) {
         setError(error.message);
       } else {
-        await supabase.rpc("claim_institution_member");
-        navigate({ to: "/clases" });
+        navigate({ to: await claimAndHome() });
       }
     } else {
       const { data, error } = await supabase.auth.signUp({ email, password });
@@ -76,8 +92,7 @@ function MemberLoginPage() {
       } else if (!data.session) {
         setInfo("Revisá tu correo para confirmar tu cuenta antes de ingresar.");
       } else {
-        await supabase.rpc("claim_institution_member");
-        navigate({ to: "/clases" });
+        navigate({ to: await claimAndHome() });
       }
     }
     setLoading(false);

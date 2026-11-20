@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useCoachKind } from "@/hooks/useCoachKind";
 import { MessageCircle, UserPlus, Users, Users2, X, type LucideIcon } from "lucide-react";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { toast } from "sonner";
@@ -55,9 +56,16 @@ function InviteModal({ onClose }: { onClose: () => void }) {
 export function NewCoachGate({ section, children }: { section: EmptySection; children: React.ReactNode }) {
   const [state, setState] = useState<"loading" | "empty" | "full">("loading");
   const [invite, setInvite] = useState(false);
+  // Gym/club coaches arrive with teams and athletes already assigned: the "start from scratch" intro doesn't apply.
+  const { kind, loading: kindLoading } = useCoachKind();
   useEffect(() => {
+    if (kindLoading) return;
+    if (kind !== "independent") {
+      setState("full");
+      return;
+    }
     setState(localStorage.getItem(NEW_KEY) === "1" && localStorage.getItem(doneKey(section)) !== "1" ? "empty" : "full");
-  }, [section]);
+  }, [section, kind, kindLoading]);
   if (state === "loading") return <div style={{ minHeight: "100vh", background: "#F8FAFC" }} />;
   if (state === "full") return <>{children}</>;
   const c = CFG[section];

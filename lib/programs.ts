@@ -1,5 +1,6 @@
 import { uniqueName } from "@/lib/unique-name";
 import { supabase } from "@/lib/supabase";
+import { myAthletesQuery, myTeamsQuery } from "@/lib/coach-scope";
 
 export type ProgramStatus = "En progreso" | "Publicado" | "Archivado";
 
@@ -108,17 +109,14 @@ export async function assignProgramToAthletes(coachId: string, programId: string
 export type AthleteOption = { id: string; name: string; initials: string; active: string | null };
 
 export async function fetchAthletesForAssign(coachId: string): Promise<AthleteOption[]> {
-  const { data: athletes, error } = await supabase
-    .from("athletes")
-    .select("id, full_name")
-    .eq("coach_id", coachId)
-    .order("full_name", { ascending: true });
-  if (error || !athletes) return [];
+  const { data: rows, error } = await myAthletesQuery(coachId, "id, full_name").order("full_name", { ascending: true });
+  if (error || !rows) return [];
+  const athletes = rows as unknown as { id: string; full_name: string }[];
 
   const { data: assignments } = await supabase
     .from("program_assignments")
     .select("athlete_id, start_date, programs(name)")
-    .eq("coach_id", coachId)
+    .in("athlete_id", athletes.map((a) => a.id))
     .order("start_date", { ascending: false });
 
   const activeProgram: Record<string, string> = {};

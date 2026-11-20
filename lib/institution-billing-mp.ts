@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { realInstitutionCounts } from "./institution-billing-counts";
 import { MercadoPagoConfig, PreApproval } from "mercadopago";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { effectiveInstitutionTier, type InstitutionTierKey } from "@/lib/institution-billing-pricing";
@@ -18,7 +19,8 @@ export const startInstitutionMpSubscription = createServerFn({ method: "POST" })
     const email = authUser?.user?.email;
     if (!email) throw new Error("No se encontró el email del propietario de la institución");
 
-    const tier = effectiveInstitutionTier(data.mode, data.memberCount, data.coachCount, data.tierKey ?? null);
+    const real = await realInstitutionCounts(admin, data.institutionId);
+    const tier = effectiveInstitutionTier(real.mode, real.memberCount, real.coachCount, data.tierKey ?? null);
     const preapproval = new PreApproval(getMpClient());
     const result = await preapproval.create({
       body: {
@@ -36,8 +38,8 @@ export const startInstitutionMpSubscription = createServerFn({ method: "POST" })
         processor: "mercadopago",
         mp_preapproval_id: result.id,
         status: "incomplete",
-        member_count_at_sync: data.memberCount,
-        coach_count_at_sync: data.coachCount,
+        member_count_at_sync: real.memberCount,
+        coach_count_at_sync: real.coachCount,
         tier_key: tier.key,
         selected_tier_key: data.tierKey ?? null,
         charge_currency: "ARS",
@@ -57,8 +59,9 @@ export const syncInstitutionMpAmount = createServerFn({ method: "POST" })
     const admin = getSupabaseAdmin();
     const { data: sub } = await admin.from("institution_subscriptions").select("*").eq("institution_id", data.institutionId).maybeSingle();
     if (!sub?.["mp_preapproval_id"]) return;
+    const real = await realInstitutionCounts(admin, data.institutionId);
 
-    const tier = effectiveInstitutionTier(data.mode, data.memberCount, data.coachCount, sub["selected_tier_key"] as string | null);
+    const tier = effectiveInstitutionTier(real.mode, real.memberCount, real.coachCount, sub["selected_tier_key"] as string | null);
     if (tier.monthlyPriceArs === Number(sub["charge_amount"])) return;
 
     const preapproval = new PreApproval(getMpClient());
@@ -68,8 +71,8 @@ export const syncInstitutionMpAmount = createServerFn({ method: "POST" })
     });
 
     await admin.from("institution_subscriptions").update({
-      member_count_at_sync: data.memberCount,
-      coach_count_at_sync: data.coachCount,
+      member_count_at_sync: real.memberCount,
+      coach_count_at_sync: real.coachCount,
       tier_key: tier.key,
       charge_amount: tier.monthlyPriceArs,
       monthly_price_usd: tier.monthlyPriceUsd,
@@ -86,7 +89,8 @@ export const changeInstitutionMpTier = createServerFn({ method: "POST" })
     if (!sub?.["mp_preapproval_id"]) throw new Error("No hay una suscripción de Mercado Pago activa");
 
     await admin.from("institution_subscriptions").update({ selected_tier_key: data.tierKey }).eq("institution_id", data.institutionId);
-    const tier = effectiveInstitutionTier(data.mode, data.memberCount, data.coachCount, data.tierKey);
+    const real = await realInstitutionCounts(admin, data.institutionId);
+    const tier = effectiveInstitutionTier(real.mode, real.memberCount, real.coachCount, data.tierKey);
 
     const preapproval = new PreApproval(getMpClient());
     await preapproval.update({ id: sub["mp_preapproval_id"] as string, body: { auto_recurring: { transaction_amount: tier.monthlyPriceArs, currency_id: "ARS" } } });

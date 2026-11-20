@@ -1,4 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useCoachKind } from "@/hooks/useCoachKind";
+import { AvailabilityBadge } from "@/components/togo/AthleteInjuries";
+import { fetchActiveInjuriesByAthlete, type Injury } from "@/lib/injuries";
+import { myAthletesQuery } from "@/lib/coach-scope";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
@@ -23,10 +27,13 @@ export interface Athlete {
   email?: string | null;
   auth_user_id?: string | null;
   status?: "active" | "paused";
+  /** Gym/club athlete: the institution manages their account (pause, delete). */
+  institution_id?: string | null;
 }
 
 function AtletasPage() {
   const navigate = useNavigate();
+  const { kind: coachKind } = useCoachKind();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -43,14 +50,15 @@ function AtletasPage() {
   const fetchAthletes = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
-    const { data } = await supabase
-      .from("athletes")
-      .select("*")
-      .eq("coach_id", session.user.id)
-      .order("created_at", { ascending: false });
+    // Own athletes plus the gym/club athletes this coach is in charge of.
+    const { data } = await myAthletesQuery(session.user.id, "*").order("created_at", { ascending: false });
     setAthletes(data ?? []);
     setLoading(false);
+    // Club players with an open injury get their availability next to the name.
+    const clubIds = ((data ?? []) as Athlete[]).filter((a) => a.institution_id).map((a) => a.id);
+    fetchActiveInjuriesByAthlete(clubIds).then(setInjuries);
   };
+  const [injuries, setInjuries] = useState<Map<string, Injury>>(new Map());
 
   useEffect(() => { fetchAthletes(); }, []);
 
@@ -167,14 +175,17 @@ function AtletasPage() {
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h1 className="text-xl font-semibold text-foreground">Mis atletas</h1>
+              <h1 className="text-xl font-semibold text-foreground">{coachKind === "independent" ? "Mis atletas" : "Mis jugadores"}</h1>
               <p className="text-sm text-muted-foreground mt-1">{filtered.length} atleta{filtered.length !== 1 ? "s" : ""}</p>
             </div>
-            <button onClick={() => setShowForm(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white"
-              style={{ backgroundColor: "#111827" }}>
-              <Plus size={16} /> Agregar atleta
-            </button>
+            {/* Gym/club coaches work with the institution's players: they're added by the institution (or the team's head coach). */}
+            {coachKind === "independent" ? (
+              <button onClick={() => setShowForm(true)}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white"
+                style={{ backgroundColor: "#111827" }}>
+                <Plus size={16} /> Agregar atleta
+              </button>
+            ) : null}
           </div>
 
           {/* Filtro por estado */}
@@ -273,7 +284,10 @@ function AtletasPage() {
                       {a.full_name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">{a.full_name}</p>
+                      <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+                        {a.full_name}
+                        {injuries.get(a.id) ? <AvailabilityBadge injury={injuries.get(a.id)!} compact /> : null}
+                      </p>
                       <p className="text-xs text-muted-foreground mt-0.5">{levelLabel[a.level ?? ""] ?? a.level}</p>
                     </div>
                   </button>
@@ -323,19 +337,25 @@ function AtletasPage() {
                               {sendingFor === a.id ? "Enviando…" : "Restablecer contraseña"}
                             </button>
                           )}
-                          <button
-                            onClick={() => togglePause(a)}
-                            className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-accent text-left">
-                            {paused ? <Play size={14} /> : <Pause size={14} />}
-                            {paused ? "Reactivar" : "Pausar"}
-                          </button>
-                          <button
-                            onClick={() => { setOpenMenuId(null); setConfirmDeleteId(a.id); }}
-                            className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-accent text-left"
-                            style={{ color: "#EF4444" }}>
-                            <Trash2 size={14} />
-                            Eliminar
-                          </button>
+                          {a.institution_id ? (
+                            <p className="px-3 py-2 text-xs text-muted-foreground">Lo maneja la institución (pausar o dar de baja).</p>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => togglePause(a)}
+                                className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-accent text-left">
+                                {paused ? <Play size={14} /> : <Pause size={14} />}
+                                {paused ? "Reactivar" : "Pausar"}
+                              </button>
+                              <button
+                                onClick={() => { setOpenMenuId(null); setConfirmDeleteId(a.id); }}
+                                className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-accent text-left"
+                                style={{ color: "#EF4444" }}>
+                                <Trash2 size={14} />
+                                Eliminar
+                              </button>
+                            </>
+                          )}
                         </div>
                       </>
                     )}

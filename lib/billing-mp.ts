@@ -25,7 +25,10 @@ export const startMpSubscription = createServerFn({ method: "POST" })
     const email = authUser?.user?.email;
     if (!email) throw new Error("No se encontró el email del coach");
 
-    const { amount, tierKey } = arsAmountFor(data.athleteCount, data.tierKey);
+    // Count on the server: the browser's number could be altered to pay for fewer athletes.
+    const { data: count } = await admin.rpc("coach_athlete_count", { target_coach_id: data.coachId });
+    const athleteCount = Number(count ?? 0);
+    const { amount, tierKey } = arsAmountFor(athleteCount, data.tierKey);
     const preapproval = new PreApproval(getMpClient());
     const result = await preapproval.create({
       body: {
@@ -43,7 +46,7 @@ export const startMpSubscription = createServerFn({ method: "POST" })
         processor: "mercadopago",
         mp_preapproval_id: result.id,
         status: "incomplete",
-        athlete_count_at_sync: data.athleteCount,
+        athlete_count_at_sync: athleteCount,
         tier_key: tierKey,
         selected_tier_key: data.tierKey ?? null,
         charge_currency: "ARS",

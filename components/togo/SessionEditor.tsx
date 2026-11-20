@@ -34,6 +34,7 @@ import { getCoachId } from "@/lib/programs";
 import { fetchSessionTemplate, fetchSessionTemplates, createSessionTemplate, updateSessionTemplate } from "@/lib/session-templates";
 import { createCircuitTemplate, fetchCircuitTemplates } from "@/lib/circuit-templates";
 import { CircuitPickerModal } from "./CircuitPickerModal";
+import { RecipientButton, RecipientPicker, type TeamPlayer } from "./RecipientPicker";
 import type { LabSession, Ex } from "@/components/togo/LabSessions";
 import {
   fetchAthleteSessionById,
@@ -45,7 +46,7 @@ import {
   type WeekDaySessionRef,
   type ExerciseHistoryPoint,
 } from "@/lib/athlete-sessions";
-import { fetchTeamSessionGroup, addTeamSession, patchTeamSessionGroup, fetchTeamWeekStatus, fetchTeamWeekSessions } from "@/lib/team-sessions";
+import { fetchTeamSessionGroup, addTeamSession, patchTeamSessionGroup, fetchTeamWeekStatus, fetchTeamWeekSessions, setTeamSessionRecipients, fetchTeamPlayers } from "@/lib/team-sessions";
 import { fetchProgramSession, fetchProgramMeta, upsertProgramSession, fetchProgramSessionDays } from "@/lib/program-canvas";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
 
@@ -416,6 +417,16 @@ export function SessionEditor({
   const [extras, setExtras] = useState<Extra[][]>([]);
   const [groups, setGroups] = useState<number[][]>([]);
   const [customCircuits, setCustomCircuits] = useState<CircuitConfig[]>([]);
+  // Team sessions: who gets it (null = the whole team).
+  const [teamPlayers, setTeamPlayers] = useState<TeamPlayer[]>([]);
+  const [recipientIds, setRecipientIds] = useState<string[] | null>(null);
+  const [originalRecipients, setOriginalRecipients] = useState<string[] | null>(null);
+  const [recipientOpen, setRecipientOpen] = useState(false);
+  useEffect(() => {
+    if (!originalRecipients || !teamPlayers.length) return;
+    const all = teamPlayers.every((p) => originalRecipients.includes(p.id));
+    setRecipientIds(all ? null : originalRecipients.filter((id) => teamPlayers.some((p) => p.id === id)));
+  }, [originalRecipients, teamPlayers]);
   const [circuitPickerOpen, setCircuitPickerOpen] = useState(false);
   /** Signatures of the circuits in the coach's library, to show "Guardado" on circuits already saved. */
   const [savedCircuitSigs, setSavedCircuitSigs] = useState<Set<string>>(new Set());
@@ -556,6 +567,7 @@ export function SessionEditor({
           if (group) {
             setRecordId(group.id);
             setStatus(group.status);
+            setOriginalRecipients(group.athleteIds);
             date = group.date;
             applyLoaded(group.name, group.items.map((e) => loadedFromCalEx(e)), group.circuits);
           }
@@ -563,6 +575,7 @@ export function SessionEditor({
           setSessionName(""); // calendar sessions don't need a name
         }
         setRealDate(date);
+        fetchTeamPlayers(search.teamId!).then(setTeamPlayers);
         fetchTeamWeekStatus(search.teamId!, date).then(setWeekStatus);
         fetchTeamWeekSessions(search.teamId!, date).then(setWeekSessions);
       } else if (mode === "athlete") {
@@ -1078,7 +1091,9 @@ export function SessionEditor({
   const templateNameTaken = mode === "lab" && isNameTaken(sessionName, otherTemplateNames);
   const templateNameMissing = mode === "lab" && !sessionName.trim();
 
-  const save = async () => {
+  // Team sessions always ask "who is it for?" before saving (null = the whole team).
+  const [askRecipients, setAskRecipients] = useState(false);
+  const save = async (recipientsOverride?: string[] | null) => {
     if (templateNameTaken || templateNameMissing) return;
     if (demo || !coachId) return;
     setSaving(true);
@@ -1097,12 +1112,18 @@ export function SessionEditor({
         navigate({ to: "/lab" });
       } else if (mode === "team") {
         const items = loaded.map(toCalEx);
+        // Who gets it: everyone on the team, or the players the PF picked.
+        const { data: members } = await supabase.from("team_members").select("athlete_id").eq("team_id", search.teamId!);
+        const allIds = (members ?? []).map((m) => m.athlete_id as string);
+        const chosen = recipientsOverride !== undefined ? recipientsOverride : recipientIds;
+        const targetIds = chosen ? allIds.filter((id) => chosen.includes(id)) : allIds;
         if (recordId) {
           await patchTeamSessionGroup(recordId, { name: sessionName, status, minutes: estimatedMinutes, items, circuits: customCircuits });
+          await setTeamSessionRecipients(coachId, search.teamId!, recordId, targetIds, {
+            date: realDate ?? new Date().toISOString().slice(0, 10), name: sessionName, status, minutes: estimatedMinutes, items, circuits: customCircuits,
+          });
         } else {
-          const { data: members } = await supabase.from("team_members").select("athlete_id").eq("team_id", search.teamId!);
-          const memberIds = (members ?? []).map((m) => m.athlete_id as string);
-          const group = await addTeamSession(coachId, search.teamId!, memberIds, search.date ?? new Date().toISOString().slice(0, 10), { name: sessionName, minutes: estimatedMinutes, items, circuits: customCircuits });
+          const group = await addTeamSession(coachId, search.teamId!, targetIds, search.date ?? new Date().toISOString().slice(0, 10), { name: sessionName, minutes: estimatedMinutes, items, circuits: customCircuits });
           setRecordId(group.id);
         }
         toast.success("Sesión guardada ✓");
@@ -1184,6 +1205,9 @@ export function SessionEditor({
             {headerSub ? (
               <span className="whitespace-nowrap text-[11px] font-medium" style={{ backgroundColor: "#F1F5F9", color: "#374151", padding: "3px 8px", borderRadius: 6 }}>{headerSub}</span>
             ) : null}
+            {mode === "team" && teamPlayers.length ? (
+              <RecipientButton players={teamPlayers} selected={recipientIds} onClick={() => setRecipientOpen(true)} />
+            ) : null}
             {mode === "lab" ? (
               <select
                 value={category}
@@ -1251,7 +1275,7 @@ export function SessionEditor({
                 type="button"
                 disabled={saving || templateNameTaken || templateNameMissing}
                 title={templateNameTaken ? NAME_TAKEN_MSG : templateNameMissing ? "Ponele un nombre para guardarla en el Lab" : undefined}
-                onClick={save}
+                onClick={() => (mode === "team" && teamPlayers.length ? setAskRecipients(true) : save())}
                 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white"
                 style={{ backgroundColor: "#111827", borderRadius: 6, padding: "6px 16px", opacity: saving ? 0.6 : 1, cursor: saving ? "not-allowed" : "pointer" }}
               >
@@ -1705,6 +1729,30 @@ export function SessionEditor({
         onAdd={addExerciseFromLibrary}
         demoLibrary={demo?.library}
       />
+      {askRecipients ? (
+        <RecipientPicker
+          players={teamPlayers}
+          selected={recipientIds}
+          confirmLabel={(n) => (n === teamPlayers.length ? "Guardar para todo el equipo" : `Guardar para ${n} ${n === 1 ? "jugador" : "jugadores"}`)}
+          onClose={() => setAskRecipients(false)}
+          onApply={(ids) => {
+            setRecipientIds(ids);
+            setAskRecipients(false);
+            void save(ids);
+          }}
+        />
+      ) : null}
+      {recipientOpen ? (
+        <RecipientPicker
+          players={teamPlayers}
+          selected={recipientIds}
+          onClose={() => setRecipientOpen(false)}
+          onApply={(ids) => {
+            setRecipientIds(ids);
+            setRecipientOpen(false);
+          }}
+        />
+      ) : null}
       {circuitPickerOpen && coachId ? (
         <CircuitPickerModal
           coachId={coachId}

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { realInstitutionCounts } from "./institution-billing-counts";
 import { getStripeClient } from "@/lib/stripe-admin";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { INSTITUTION_PRICING_TIERS, effectiveInstitutionTier, type InstitutionTierKey } from "@/lib/institution-billing-pricing";
@@ -54,7 +55,8 @@ export const startInstitutionStripeCheckout = createServerFn({ method: "POST" })
   .validator((data: { institutionId: string; ownerId: string; mode: "club" | "gym"; memberCount: number; coachCount: number; tierKey?: InstitutionTierKey }) => data)
   .handler(async ({ data }) => {
     const stripe = getStripeClient();
-    const tier = effectiveInstitutionTier(data.mode, data.memberCount, data.coachCount, data.tierKey ?? null);
+    const real = await realInstitutionCounts(getSupabaseAdmin(), data.institutionId);
+    const tier = effectiveInstitutionTier(real.mode, real.memberCount, real.coachCount, data.tierKey ?? null);
     const priceId = await getOrCreateInstitutionPrice(tier.key);
     const customerId = await getOrCreateInstitutionStripeCustomer(data.institutionId, data.ownerId);
     if (data.tierKey) {
@@ -93,15 +95,16 @@ export const syncInstitutionStripeTier = createServerFn({ method: "POST" })
     const stripe = getStripeClient();
     const { data: sub } = await admin.from("institution_subscriptions").select("*").eq("institution_id", data.institutionId).maybeSingle();
     if (!sub?.["stripe_subscription_item_id"]) return; // sin suscripción activa, nada que sincronizar
+    const real = await realInstitutionCounts(admin, data.institutionId);
 
-    const tier = effectiveInstitutionTier(data.mode, data.memberCount, data.coachCount, sub["selected_tier_key"] as string | null);
+    const tier = effectiveInstitutionTier(real.mode, real.memberCount, real.coachCount, sub["selected_tier_key"] as string | null);
     if (tier.key !== sub["tier_key"]) {
       const priceId = await getOrCreateInstitutionPrice(tier.key);
       await stripe.subscriptionItems.update(sub["stripe_subscription_item_id"] as string, { price: priceId, quantity: 1 });
     }
     await admin.from("institution_subscriptions").update({
-      member_count_at_sync: data.memberCount,
-      coach_count_at_sync: data.coachCount,
+      member_count_at_sync: real.memberCount,
+      coach_count_at_sync: real.coachCount,
       tier_key: tier.key,
       monthly_price_usd: tier.monthlyPriceUsd,
       charge_amount: tier.monthlyPriceUsd,
@@ -119,7 +122,8 @@ export const changeInstitutionStripeTier = createServerFn({ method: "POST" })
     if (!sub?.["stripe_subscription_item_id"]) throw new Error("No hay una suscripción de Stripe activa");
 
     await admin.from("institution_subscriptions").update({ selected_tier_key: data.tierKey }).eq("institution_id", data.institutionId);
-    const tier = effectiveInstitutionTier(data.mode, data.memberCount, data.coachCount, data.tierKey);
+    const real = await realInstitutionCounts(admin, data.institutionId);
+    const tier = effectiveInstitutionTier(real.mode, real.memberCount, real.coachCount, data.tierKey);
     const priceId = await getOrCreateInstitutionPrice(tier.key);
     await stripe.subscriptionItems.update(sub["stripe_subscription_item_id"] as string, { price: priceId, quantity: 1 });
 

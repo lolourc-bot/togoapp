@@ -1,4 +1,5 @@
 import { NewCoachGate, markNewCoach } from "@/components/togo/EmptyStates";
+import { useCoachKind } from "@/hooks/useCoachKind";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CoachOnboarding } from "@/components/togo/Onboarding";
@@ -77,9 +78,16 @@ function Index() {
       if (cid) fetchDashboard(cid).then(setDashboard);
     });
   }, []);
-  if (!roleChecked || (hasSession && onb === null)) return <div style={{ minHeight: "100vh", background: "#FFF" }} />;
+  // Gym/club coaches skip the independent-coach onboarding (their institution set everything up); the club's head
+  // coach works from their teams.
+  const { kind: coachKind, loading: kindLoading } = useCoachKind();
+  useEffect(() => {
+    if (hasSession && !kindLoading && coachKind === "club_coach") navigate({ to: "/equipos", replace: true });
+  }, [hasSession, kindLoading, coachKind]);
+  if (!roleChecked || (hasSession && (onb === null || kindLoading))) return <div style={{ minHeight: "100vh", background: "#FFF" }} />;
   if (!hasSession) return <Landing />;
-  if (!onb) return (
+  if (coachKind === "club_coach") return <div style={{ minHeight: "100vh", background: "#FFF" }} />;
+  if (!onb && coachKind === "independent") return (
     <CoachOnboarding
       onFinish={async (to) => {
         if (coachIdForOnb) await supabase.from("profiles").update({ onboarded: true }).eq("id", coachIdForOnb);

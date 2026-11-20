@@ -1,5 +1,6 @@
 import { sessionTitle } from "./session-title";
 import { supabase } from "@/lib/supabase";
+import { myAthletesQuery } from "@/lib/coach-scope";
 
 const FEEL_LABELS = ["Agotado", "Difícil", "Ok", "Bien", "Excelente"];
 
@@ -60,13 +61,15 @@ function currentWeekRange() {
 const isLow = (v: number | null | undefined) => v != null && v <= 1;
 
 export async function fetchDashboard(coachId: string): Promise<DashboardData> {
-  const { data: athletes } = await supabase.from("athletes").select("id, full_name").eq("coach_id", coachId);
-  const roster = athletes ?? [];
+  // Own athletes plus the gym/club athletes this coach is in charge of; everything below is about them.
+  const { data: athletes } = await myAthletesQuery(coachId, "id, full_name");
+  const roster = (athletes ?? []) as unknown as { id: string; full_name: string }[];
+  const rosterIds = roster.map((a) => a.id);
 
   const { data: doneSessions } = await supabase
     .from("athlete_sessions")
     .select("id, athlete_id, name, minutes, items, circuits, updated_at")
-    .eq("coach_id", coachId)
+    .in("athlete_id", rosterIds)
     .eq("status", "done")
     .order("updated_at", { ascending: false })
     .limit(8);
@@ -95,7 +98,7 @@ export async function fetchDashboard(coachId: string): Promise<DashboardData> {
   const { data: thisWeek } = await supabase
     .from("athlete_sessions")
     .select("athlete_id")
-    .eq("coach_id", coachId)
+    .in("athlete_id", rosterIds)
     .neq("status", "draft")
     .gte("date", start)
     .lte("date", end);
@@ -105,7 +108,7 @@ export async function fetchDashboard(coachId: string): Promise<DashboardData> {
   const { data: recentWellness } = await supabase
     .from("wellness_checkins")
     .select("athlete_id, date, energy, sleep, body, created_at")
-    .eq("coach_id", coachId)
+    .in("athlete_id", rosterIds)
     .order("created_at", { ascending: false });
   const latestByAthlete = new Map<string, { date: string; energy: number | null; sleep: number | null; body: number | null }>();
   for (const w of recentWellness ?? []) {

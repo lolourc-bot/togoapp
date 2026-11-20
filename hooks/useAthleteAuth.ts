@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-export type AuthedAthlete = { id: string; full_name: string; coach_id: string };
+export type AuthedAthlete = {
+  id: string;
+  full_name: string;
+  coach_id: string;
+  /** Set for gym/club athletes (migration 0050). */
+  institution_id?: string | null;
+};
 
 export function useAthleteAuth() {
   const [athlete, setAthlete] = useState<AuthedAthlete | null>(null);
@@ -19,12 +25,17 @@ export function useAthleteAuth() {
       // a marketplace request from a second coach) — .maybeSingle() would throw on >1 row.
       const { data } = await supabase
         .from("athletes")
-        .select("id, full_name, coach_id")
+        // "*" so the optional institution_id doesn't break the query while a migration is pending.
+        .select("*")
         .eq("auth_user_id", userId)
         .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
-      if (!cancelled) { setAthlete(data ?? null); setLoading(false); }
+      const row = data as (AuthedAthlete & Record<string, unknown>) | null;
+      const next: AuthedAthlete | null = row
+        ? { id: row.id, full_name: row.full_name, coach_id: row.coach_id, institution_id: (row.institution_id as string | null | undefined) ?? null }
+        : null;
+      if (!cancelled) { setAthlete(next); setLoading(false); }
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => resolve(session?.user.id));

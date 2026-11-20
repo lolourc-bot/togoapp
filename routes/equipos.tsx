@@ -1,4 +1,15 @@
 import { toast as sonnerToast } from "sonner";
+import { AerobicEditor } from "@/components/togo/FieldSessionEditor";
+import { RecipientPicker, type TeamPlayer } from "@/components/togo/RecipientPicker";
+import type { DaySession } from "@/components/togo/AthleteSessionCard";
+import { PracticesPanel } from "@/components/togo/InstPractices";
+import { supabase } from "@/lib/supabase";
+import { ClubRoster } from "@/components/togo/ClubRoster";
+import { TeamFollowUp } from "@/components/togo/TeamFollowUp";
+import { useCoachKind } from "@/hooks/useCoachKind";
+import { TeamMatches } from "@/components/togo/TeamMatches";
+import { AvailabilityBadge } from "@/components/togo/AthleteInjuries";
+import { fetchActiveInjuriesByAthlete, type Injury } from "@/lib/injuries";
 import { NewCoachGate } from "@/components/togo/EmptyStates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -48,6 +59,7 @@ import {
   duplicateTeamSessionGroup,
   publishTeamSessionsInRange,
   fetchRecentTeamActivity,
+  fetchTeamPlayers,
   type TeamDaySession,
   type TeamActivity,
 } from "@/lib/team-sessions";
@@ -167,7 +179,8 @@ function TeamsPage() {
   const [templates, setTemplates] = useState<LabSession[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [view, setView] = useState<"list" | "detail">("list");
-  const [tab, setTab] = useState<"Calendario" | "Miembros" | "Actividad">("Calendario");
+  type TeamTab = "Calendario" | "Prácticas" | "Miembros" | "Plantel" | "Seguimiento" | "Actividad" | "Partidos";
+  const [tab, setTab] = useState<TeamTab>("Calendario");
   const [monthOffset, setMonthOffset] = useState(0);
   const [sessions, setSessions] = useState<Record<string, TeamDaySession[]>>({});
   const [activity, setActivity] = useState<TeamActivity[]>([]);
@@ -181,6 +194,9 @@ function TeamsPage() {
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [modal, setModal] = useState<{ mode: "create" | "edit"; team: Team | null } | null>(null);
+  // Club coaches don't create teams: they work with the ones the club assigns them.
+  const { kind: coachKind } = useCoachKind();
+  const canCreateTeams = coachKind !== "club_coach" && coachKind !== "club_pf";
   const [addMember, setAddMember] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -240,6 +256,28 @@ function TeamsPage() {
     .map((id) => roster.find((a) => a.id === id))
     .filter((a): a is RosterMember => Boolean(a));
   const memberIds = memberList.map((m) => m.id);
+  const teamTabs: TeamTab[] = !team?.institutionTeamId
+    ? ["Calendario", "Miembros", "Actividad"]
+    : coachKind === "club_coach"
+      ? ["Prácticas", "Plantel", "Seguimiento", "Partidos"]
+      : ["Calendario", "Prácticas", "Plantel", "Seguimiento", "Partidos", "Actividad"];
+  // The club team's identity (name, photo, description) is managed by the club, not by its coaches.
+  const clubStaff = coachKind === "club_coach" || coachKind === "club_pf";
+  const [teamInstitutionId, setTeamInstitutionId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!team?.institutionTeamId) return setTeamInstitutionId(null);
+    supabase.from("institution_teams").select("institution_id").eq("id", team.institutionTeamId).maybeSingle()
+      .then(({ data }) => setTeamInstitutionId((data?.institution_id as string | undefined) ?? null));
+  }, [team?.institutionTeamId]);
+  useEffect(() => {
+    if (!teamTabs.includes(tab)) setTab(teamTabs[0]!);
+  }, [teamTabs.join(","), tab]);
+  const [injuries, setInjuries] = useState<Map<string, Injury>>(new Map());
+  const memberKey = memberIds.join(",");
+  useEffect(() => {
+    if (team?.institution) fetchActiveInjuriesByAthlete(memberIds).then(setInjuries);
+    else setInjuries(new Map());
+  }, [memberKey, team?.institution]);
 
   const viewMonth = useMemo(() => {
     const d = new Date();
@@ -328,6 +366,32 @@ function TeamsPage() {
     ).catch(() => toast_error("No se pudo crear la sesión"));
   };
 
+  // Field sessions (run, bike, swim…) for the whole team, with the same editor as for one athlete.
+  const [fieldFor, setFieldFor] = useState<string | null>(null);
+  const [fieldEdit, setFieldEdit] = useState<{ key: string; s: TeamDaySession } | null>(null);
+  const [pendingField, setPendingField] = useState<{ key: string; fs: DaySession } | null>(null);
+  const [teamPlayers, setTeamPlayers] = useState<TeamPlayer[]>([]);
+  useEffect(() => {
+    if (team?.id) fetchTeamPlayers(team.id).then(setTeamPlayers);
+  }, [team?.id, memberIds.join(",")]);
+  const addFieldSession = (key: string, fs: DaySession, recipients: string[] | null = null) => {
+    if (!coachId || !team) return;
+    const targets = recipients ? memberIds.filter((id) => recipients.includes(id)) : memberIds;
+    const groupId = crypto.randomUUID();
+    const optimistic: TeamDaySession = { ...fs, id: groupId, memberSessionIds: [] };
+    setSessions((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), optimistic] }));
+    addTeamSession(
+      coachId,
+      team.id,
+      targets,
+      dateFromKey(key),
+      { name: fs.name, minutes: fs.minutes, items: [], circuits: [], ...(fs.field ? { field: fs.field } : {}) },
+      groupId,
+    )
+      .then(() => (fs.status !== "draft" ? patchTeamSessionGroup(groupId, { status: fs.status }) : undefined))
+      .catch(() => toast_error("No se pudo crear la sesión"));
+  };
+
   function toast_error(msg: string) {
     sonnerToast.error(msg);
   }
@@ -410,27 +474,37 @@ function TeamsPage() {
         <main style={{ padding: "32px 40px" }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 24 }}>
             <h1 style={{ fontSize: 22, fontWeight: 700, color: "#111827" }}>Equipos</h1>
-            <button
-              type="button"
-              onClick={() => setModal({ mode: "create", team: null })}
-              className="flex items-center"
-              style={{ gap: 8, backgroundColor: "#111827", color: "#FFFFFF", fontSize: 13, fontWeight: 500, borderRadius: 10, padding: "8px 16px", border: "none", cursor: "pointer" }}
-            >
-              <Plus size={14} color="#FFFFFF" />
-              Nuevo equipo
-            </button>
+            {canCreateTeams ? (
+              <button
+                type="button"
+                onClick={() => setModal({ mode: "create", team: null })}
+                className="flex items-center"
+                style={{ gap: 8, backgroundColor: "#111827", color: "#FFFFFF", fontSize: 13, fontWeight: 500, borderRadius: 10, padding: "8px 16px", border: "none", cursor: "pointer" }}
+              >
+                <Plus size={14} color="#FFFFFF" />
+                Nuevo equipo
+              </button>
+            ) : null}
           </div>
 
           {teams.length === 0 ? (
             <div className="flex flex-col items-center justify-center" style={{ gap: 12, padding: "80px 0" }}>
-              <p style={{ fontSize: 14, color: "#374151" }}>Todavía no tenés equipos.</p>
-              <button
-                type="button"
-                onClick={() => setModal({ mode: "create", team: null })}
-                style={{ backgroundColor: "#111827", color: "#FFFFFF", borderRadius: 10, height: 40, padding: "0 20px", fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer" }}
-              >
-                Crear mi primer equipo
-              </button>
+              {canCreateTeams ? (
+                <>
+                  <p style={{ fontSize: 14, color: "#374151" }}>Todavía no tenés equipos.</p>
+                  <button
+                    type="button"
+                    onClick={() => setModal({ mode: "create", team: null })}
+                    style={{ backgroundColor: "#111827", color: "#FFFFFF", borderRadius: 10, height: 40, padding: "0 20px", fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer" }}
+                  >
+                    Crear mi primer equipo
+                  </button>
+                </>
+              ) : (
+                <p style={{ fontSize: 14, color: "#374151", textAlign: "center", maxWidth: 380 }}>
+                  Todavía no tenés equipos asignados. Cuando el club te ponga a cargo de uno, aparece acá.
+                </p>
+              )}
             </div>
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
@@ -440,14 +514,16 @@ function TeamsPage() {
                   <div key={t.id} style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 18 }}>
                     <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
                       <TeamAvatar name={t.name} photoUrl={t.photoUrl} />
-                      <button
-                        type="button"
-                        aria-label={`Gestionar ${t.name}`}
-                        onClick={() => setModal({ mode: "edit", team: t })}
-                        style={{ background: "none", border: "none", cursor: "pointer", display: "flex", color: "#94A3B8" }}
-                      >
-                        <Settings2 size={15} />
-                      </button>
+                      {clubStaff && t.institution ? null : (
+                        <button
+                          type="button"
+                          aria-label={`Gestionar ${t.name}`}
+                          onClick={() => setModal({ mode: "edit", team: t })}
+                          style={{ background: "none", border: "none", cursor: "pointer", display: "flex", color: "#94A3B8" }}
+                        >
+                          <Settings2 size={15} />
+                        </button>
+                      )}
                     </div>
                     <div style={{ fontSize: 15, fontWeight: 700, color: "#111827" }}>{t.name}</div>
                     <div className="flex items-center" style={{ gap: 8, marginTop: 4, marginBottom: 14 }}>
@@ -568,30 +644,39 @@ function TeamsPage() {
                     </button>
                   );
                 })}
-                <div style={{ height: 1, backgroundColor: "#F1F5F9", margin: "4px 0" }} />
-                <button
-                  type="button"
-                  onClick={() => { setSwitcherOpen(false); setModal({ mode: "create", team: null }); }}
-                  className="flex w-full cursor-pointer items-center hover:bg-[#F8FAFC]"
-                  style={{ gap: 8, padding: "8px 12px", borderRadius: 8, border: "none", background: "none", fontSize: 12, color: "#374151" }}
-                >
-                  <Plus size={12} color="#94A3B8" /> Nuevo equipo
-                </button>
+                {canCreateTeams ? (
+                  <>
+                    <div style={{ height: 1, backgroundColor: "#F1F5F9", margin: "4px 0" }} />
+                    <button
+                      type="button"
+                      onClick={() => { setSwitcherOpen(false); setModal({ mode: "create", team: null }); }}
+                      className="flex w-full cursor-pointer items-center hover:bg-[#F8FAFC]"
+                      style={{ gap: 8, padding: "8px 12px", borderRadius: 8, border: "none", background: "none", fontSize: 12, color: "#374151" }}
+                    >
+                      <Plus size={12} color="#94A3B8" /> Nuevo equipo
+                    </button>
+                  </>
+                ) : null}
               </div>
             ) : null}
             <div className="flex items-center" style={{ gap: 8, marginLeft: "auto" }}>
-              <button type="button" onClick={() => setModal({ mode: "edit", team })} className="inline-flex items-center" style={outlineBtn}>
-                <Settings2 size={13} color="#94A3B8" /> Gestionar equipo
-              </button>
+              {clubStaff && team.institution ? null : (
+                <button type="button" onClick={() => setModal({ mode: "edit", team })} className="inline-flex items-center" style={outlineBtn}>
+                  <Settings2 size={13} color="#94A3B8" /> Gestionar equipo
+                </button>
+              )}
+              {coachKind === "club_coach" ? null : (
               <button type="button" onClick={() => setConfirmPublish(true)} style={{ backgroundColor: "#111827", color: "#FFFFFF", borderRadius: 9, height: 36, padding: "0 16px", fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer" }}>
                 Publicar mes
               </button>
+              )}
             </div>
           </div>
 
           <div style={{ padding: "0 32px 32px" }}>
             <div className="flex" style={{ borderBottom: "1px solid #E2E8F0", marginBottom: 24 }}>
-              {(["Calendario", "Miembros", "Actividad"] as const).map((t) => (
+              {/* Club: el entrenador/a dirige (plantel, seguimiento, partidos, carga) y no ve sesiones; el PF planifica. */}
+              {teamTabs.map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -688,7 +773,7 @@ function TeamsPage() {
                                         onDelete={() => removeSession(key, s.id)}
                                         onCopy={() => { setCopied([{ key, s }]); flash("Sesión copiada"); }}
                                         onRepeat={() => { duplicateSelected(7); flash("Sesión repetida la semana siguiente"); }}
-                                        onEditDetail={() => navigate({ to: "/sesiones/$sessionId", params: { sessionId: s.id }, search: { teamId: team.id } })}
+                                        onEditDetail={() => (s.field ? setFieldEdit({ key, s }) : navigate({ to: "/sesiones/$sessionId", params: { sessionId: s.id }, search: { teamId: team.id } }))}
                                       />
                                     </Selectable>
                                   ))}
@@ -742,7 +827,20 @@ function TeamsPage() {
                                         style={{ background: "none", border: "none", padding: "7px 10px", fontSize: 12, color: "#94A3B8", gap: 6 }}
                                       >
                                         <Plus size={12} />
-                                        Nueva sesión
+                                        Nueva sesión de fuerza
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setPicker(null);
+                                          setPickerQuery("");
+                                          setFieldFor(key);
+                                        }}
+                                        className="flex w-full cursor-pointer items-center rounded-[8px] transition-colors hover:bg-[#F8FAFC]"
+                                        style={{ background: "none", border: "none", padding: "7px 10px", fontSize: 12, color: "#94A3B8", gap: 6 }}
+                                      >
+                                        <Plus size={12} />
+                                        Nueva sesión de campo
                                       </button>
                                     </div>
                                   </>
@@ -768,6 +866,9 @@ function TeamsPage() {
 
             {tab === "Miembros" ? (
               <div className="flex flex-col" style={{ gap: 8 }}>
+                {team.institution ? (
+                  <p style={{ fontSize: 12, color: "#94A3B8", marginBottom: 8 }}>Los integrantes de este equipo los maneja el club.</p>
+                ) : (
                 <button
                   type="button"
                   onClick={() => setAddMember(true)}
@@ -777,6 +878,7 @@ function TeamsPage() {
                   <UserPlus size={13} color="#94A3B8" />
                   Agregar atleta
                 </button>
+                )}
 
                 {memberList.map((m) => (
                   <div key={m.id} className="flex items-center" style={{ backgroundColor: "#FFFFFF", borderRadius: 10, border: "1px solid #E2E8F0", padding: "12px 16px", gap: 12 }}>
@@ -784,7 +886,10 @@ function TeamsPage() {
                       {initials(m.name)}
                     </div>
                     <div>
-                      <div style={{ fontSize: 14, fontWeight: 500, color: "#111827" }}>{m.name}</div>
+                      <div className="flex items-center" style={{ gap: 8, fontSize: 14, fontWeight: 500, color: "#111827" }}>
+                        {m.name}
+                        {injuries.get(m.id) ? <AvailabilityBadge injury={injuries.get(m.id)!} compact /> : null}
+                      </div>
                       <div style={{ fontSize: 11, color: "#94A3B8" }}>
                         Atleta desde hace {m.months} {m.months === 1 ? "mes" : "meses"}
                       </div>
@@ -801,6 +906,7 @@ function TeamsPage() {
                     >
                       Ver perfil
                     </button>
+                    {team.institution ? null : (
                     <button
                       type="button"
                       onClick={() => {
@@ -815,9 +921,38 @@ function TeamsPage() {
                     >
                       <X size={14} />
                     </button>
+                    )}
                   </div>
                 ))}
               </div>
+            ) : null}
+
+            {tab === "Prácticas" && team.institutionTeamId && teamInstitutionId ? (
+              <div style={{ margin: "0 -32px" }}>
+                <PracticesPanel
+                  institutionId={teamInstitutionId}
+                  onlyTeamIds={[team.institutionTeamId]}
+                  canWrite={coachKind === "club_coach"}
+                  notify={(m) => flash(m)}
+                  title="Prácticas"
+                />
+              </div>
+            ) : null}
+
+            {tab === "Plantel" && team.institutionTeamId ? (
+              <ClubRoster
+                institutionTeamId={team.institutionTeamId}
+                canManage={coachKind === "club_coach"}
+                onChanged={() => { if (coachId) fetchTeams(coachId).then(setTeams); }}
+              />
+            ) : null}
+
+            {tab === "Seguimiento" && team.institutionTeamId ? (
+              <TeamFollowUp members={memberList.map((m) => ({ id: m.id, name: m.name }))} />
+            ) : null}
+
+            {tab === "Partidos" && team.institutionTeamId ? (
+              <TeamMatches institutionTeamId={team.institutionTeamId} members={memberList.map((m) => ({ id: m.id, name: m.name }))} canEdit={coachKind !== "club_pf"} />
             ) : null}
 
             {tab === "Actividad" ? (
@@ -867,6 +1002,48 @@ function TeamsPage() {
             </button>
           </div>
         </ModalShell>
+      ) : null}
+
+      {fieldFor ? (
+        <AerobicEditor
+          dateLabel={new Date(`${dateFromKey(fieldFor)}T00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
+          onClose={() => setFieldFor(null)}
+          onSave={(fs) => {
+            // Before saving, ask who it's for (whole team or some players).
+            setPendingField({ key: fieldFor, fs });
+            setFieldFor(null);
+          }}
+        />
+      ) : null}
+
+      {pendingField ? (
+        <RecipientPicker
+          players={teamPlayers}
+          selected={null}
+          confirmLabel={(n) => (n === teamPlayers.length ? "Guardar para todo el equipo" : `Guardar para ${n} ${n === 1 ? "jugador" : "jugadores"}`)}
+          onClose={() => setPendingField(null)}
+          onApply={(ids) => {
+            addFieldSession(pendingField.key, pendingField.fs, ids);
+            flash(pendingField.fs.status === "published" ? "Sesión publicada ✓" : "Sesión guardada como borrador");
+            setPendingField(null);
+          }}
+        />
+      ) : null}
+
+      {fieldEdit ? (
+        <AerobicEditor
+          dateLabel={new Date(`${dateFromKey(fieldEdit.key)}T00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
+          initial={fieldEdit.s}
+          onClose={() => setFieldEdit(null)}
+          onSave={(fs) => {
+            const { key, s: prev } = fieldEdit;
+            setSessions((all) => ({ ...all, [key]: (all[key] ?? []).map((x) => (x.id === prev.id ? { ...x, ...fs, id: prev.id } : x)) }));
+            patchTeamSessionGroup(prev.id, { name: fs.name, status: fs.status, minutes: fs.minutes, field: fs.field ?? null })
+              .then(() => flash(fs.status === "published" ? "Sesión publicada ✓" : "Sesión guardada"))
+              .catch(() => toast_error("No se pudo guardar la sesión"));
+            setFieldEdit(null);
+          }}
+        />
       ) : null}
 
       {addMember ? (
@@ -1059,6 +1236,8 @@ function TeamModal({
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
+        readOnly={team?.institution}
+        title={team?.institution ? "El nombre lo maneja el club" : undefined}
         placeholder="Ej. Equipo Mañana"
         aria-label="Nombre del equipo"
         style={{ width: "100%", height: 44, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 14px", fontSize: 13, color: "#374151", outline: "none", marginBottom: 14 }}
@@ -1073,8 +1252,12 @@ function TeamModal({
         style={{ width: "100%", height: 60, border: "1px solid #E2E8F0", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#374151", outline: "none", resize: "none", marginBottom: 16 }}
       />
 
-      <div style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Miembros</div>
-      <AthletePicker roster={roster} selected={ids} onToggle={(id) => setIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))} />
+      {team?.institution ? null : (
+        <>
+          <div style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Miembros</div>
+          <AthletePicker roster={roster} selected={ids} onToggle={(id) => setIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))} />
+        </>
+      )}
 
       <div style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.5px", margin: "16px 0 8px" }}>Funciones del equipo</div>
       {rows.map((r) => (
@@ -1088,7 +1271,7 @@ function TeamModal({
       ))}
 
       <div className="flex items-center" style={{ gap: 10, marginTop: 20 }}>
-        {mode === "edit" ? (
+        {mode === "edit" && !team?.institution ? (
           <button type="button" onClick={onDelete} className="cursor-pointer" style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "#EF4444" }}>
             Eliminar equipo
           </button>
@@ -1104,6 +1287,8 @@ function TeamModal({
             onSave(
               {
                 id: team?.id ?? "",
+                institution: team?.institution ?? false,
+                institutionTeamId: team?.institutionTeamId ?? null,
                 name: name.trim(),
                 description: desc.trim(),
                 members: ids,

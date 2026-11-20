@@ -1,4 +1,7 @@
 import { sessionTitle } from "@/lib/session-title";
+import { PlayerMatchStats } from "@/components/togo/PlayerMatchStats";
+import { AvailabilityBadge } from "@/components/togo/AthleteInjuries";
+import { PHASE_LABEL, fetchActiveInjuriesByAthlete, returnHint, type Injury } from "@/lib/injuries";
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Copy, MoreVertical, Plus, Trash2 } from "lucide-react";
@@ -48,6 +51,9 @@ function AthleteCalendar() {
   const { athleteId } = useParams({ from: "/coach-app/atleta/$athleteId" });
   const [coachId, setCoachId] = useState<string | null>(null);
   const [athleteName, setAthleteName] = useState("");
+  // Club players: availability (injury) and minutes on top.
+  const [isClub, setIsClub] = useState(false);
+  const [injury, setInjury] = useState<Injury | null>(null);
   const [grouped, setGrouped] = useState<Record<string, DaySession[]>>({});
   const [loading, setLoading] = useState(true);
   const today = todayKey();
@@ -68,10 +74,14 @@ function AthleteCalendar() {
         if (!cid) { navigate({ to: "/coach-app/ingresar" }); return; }
         setCoachId(cid);
         const [{ data: athlete }, sessions] = await Promise.all([
-          supabase.from("athletes").select("full_name").eq("id", athleteId).maybeSingle(),
+          supabase.from("athletes").select("*").eq("id", athleteId).maybeSingle(),
           fetchAthleteSessions(athleteId),
         ]);
         setAthleteName(athlete?.full_name ?? "Atleta");
+        if (athlete?.institution_id) {
+          setIsClub(true);
+          fetchActiveInjuriesByAthlete([athleteId]).then((m) => setInjury(m.get(athleteId) ?? null));
+        }
         setGrouped(sessions);
       } finally {
         setLoading(false);
@@ -144,6 +154,25 @@ function AthleteCalendar() {
           <Plus size={16} />
         </Link>
       </div>
+
+      {isClub ? (
+        <div style={{ padding: "12px 16px", borderBottom: "1px solid #F1F5F9", display: "flex", flexDirection: "column", gap: 10 }}>
+          {injury ? (
+            <div style={{ border: "1px solid #FDE68A", background: "#FFFBEB", borderRadius: 12, padding: "10px 12px" }}>
+              <div className="flex items-center" style={{ gap: 8 }}>
+                <AvailabilityBadge injury={injury} compact />
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{injury.bodyZone}</span>
+              </div>
+              <div style={{ fontSize: 12, color: "#475569", marginTop: 4 }}>
+                {PHASE_LABEL[injury.phase]}
+                {returnHint(injury) ? ` · ${returnHint(injury)}` : ""}
+              </div>
+              {injury.allowedWork ? <div style={{ fontSize: 12, color: "#0272B7", marginTop: 2 }}>Puede: {injury.allowedWork}</div> : null}
+            </div>
+          ) : null}
+          <PlayerMatchStats athleteIds={[athleteId]} compact />
+        </div>
+      ) : null}
 
       <div style={{ padding: "12px 16px 8px", borderBottom: "1px solid #F1F5F9" }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>

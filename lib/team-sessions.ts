@@ -17,7 +17,7 @@ type Row = {
   team_session_group_id: string;
 };
 
-const COLUMNS = "id, date, name, status, minutes, items, circuits, field, team_session_group_id";
+const COLUMNS = "id, athlete_id, date, name, status, minutes, items, circuits, field, team_session_group_id";
 
 function cellKey(teamId: string, date: string) {
   return `${teamId}|${date}`;
@@ -95,7 +95,7 @@ export async function addTeamSession(
 
 export async function patchTeamSessionGroup(
   groupId: string,
-  patch: Partial<{ name: string; status: DaySession["status"]; minutes: number; items: CalEx[]; circuits: CircuitConfig[] }>,
+  patch: Partial<{ name: string; status: DaySession["status"]; minutes: number; items: CalEx[]; circuits: CircuitConfig[]; field: FieldData | null }>,
 ) {
   const { error } = await supabase
     .from("athlete_sessions")
@@ -170,7 +170,7 @@ export async function fetchRecentTeamActivity(
   });
 }
 
-export async function fetchTeamSessionGroup(groupId: string): Promise<(TeamDaySession & { date: string }) | null> {
+export async function fetchTeamSessionGroup(groupId: string): Promise<(TeamDaySession & { date: string; athleteIds: string[] }) | null> {
   const { data, error } = await supabase.from("athlete_sessions").select(COLUMNS).eq("team_session_group_id", groupId);
   if (error || !data || data.length === 0) return null;
   const rows = data as Row[];
@@ -184,8 +184,75 @@ export async function fetchTeamSessionGroup(groupId: string): Promise<(TeamDaySe
     circuits: first.circuits ?? [],
     ...(first.field ? { field: first.field } : {}),
     memberSessionIds: rows.map((r) => r.id),
+    athleteIds: rows.map((r) => (r as unknown as { athlete_id: string }).athlete_id),
     date: first.date,
   };
+}
+
+/**
+ * Changes who gets a team session: adds a copy for newly picked players and removes it from the ones left out
+ * (the PF can publish several routines for the same team, each for some players).
+ */
+export async function setTeamSessionRecipients(
+  coachId: string,
+  teamId: string,
+  groupId: string,
+  athleteIds: string[],
+  session: { date: string; name: string; status: DaySession["status"]; minutes: number; items: CalEx[]; circuits: CircuitConfig[] },
+) {
+  const { data, error } = await supabase.from("athlete_sessions").select("athlete_id").eq("team_session_group_id", groupId);
+  if (error) throw error;
+  const current = new Set(((data ?? []) as { athlete_id: string }[]).map((r) => r.athlete_id));
+  const wanted = new Set(athleteIds);
+  const toRemove = [...current].filter((id) => !wanted.has(id));
+  const toAdd = athleteIds.filter((id) => !current.has(id));
+  if (toRemove.length) {
+    const { error: delErr } = await supabase.from("athlete_sessions").delete().eq("team_session_group_id", groupId).in("athlete_id", toRemove);
+    if (delErr) throw delErr;
+  }
+  if (toAdd.length) {
+    const { error: insErr } = await supabase.from("athlete_sessions").insert(
+      toAdd.map((athleteId) => ({
+        coach_id: coachId,
+        athlete_id: athleteId,
+        team_id: teamId,
+        team_session_group_id: groupId,
+        date: session.date,
+        name: session.name,
+        status: session.status,
+        minutes: session.minutes,
+        is_field: false,
+        items: session.items,
+        circuits: session.circuits,
+        field: null,
+      })),
+    );
+    if (insErr) throw insErr;
+  }
+}
+
+/** Team members with their club position (for "who sees this session"). */
+export async function fetchTeamPlayers(teamId: string): Promise<{ id: string; name: string; position: string | null; division: string | null }[]> {
+  const { data } = await supabase.from("team_members").select("athlete_id, athletes(full_name, institution_member_id)").eq("team_id", teamId);
+  const rows = (data ?? []) as unknown as { athlete_id: string; athletes: { full_name: string; institution_member_id: string | null } | null }[];
+  const memberIds = rows.map((r) => r.athletes?.institution_member_id).filter((x): x is string => Boolean(x));
+  const { data: members } = memberIds.length
+    ? await supabase.from("institution_members").select("*").in("id", memberIds)
+    : { data: [] as { id: string; position?: string | null }[] };
+  const mrows = (members ?? []) as { id: string; position?: string | null; division_id?: string | null }[];
+  const posOf = new Map(mrows.map((m) => [m.id, m.position ?? null]));
+  const divIds = [...new Set(mrows.map((m) => m.division_id).filter((x): x is string => Boolean(x)))];
+  const { data: divs } = divIds.length
+    ? await supabase.from("institution_team_divisions").select("id, name").in("id", divIds)
+    : { data: [] as { id: string; name: string }[] };
+  const divName = new Map(((divs ?? []) as { id: string; name: string }[]).map((d) => [d.id, d.name]));
+  const divOf = new Map(mrows.map((m) => [m.id, m.division_id ? (divName.get(m.division_id) ?? null) : null]));
+  return rows
+    .map((r) => {
+      const mid = r.athletes?.institution_member_id ?? null;
+      return { id: r.athlete_id, name: r.athletes?.full_name ?? "Jugador", position: mid ? (posOf.get(mid) ?? null) : null, division: mid ? (divOf.get(mid) ?? null) : null };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const TEAM_RANK: Record<DaySession["status"], number> = { draft: 0, published: 1, done: 2 };

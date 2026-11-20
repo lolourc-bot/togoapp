@@ -6,6 +6,7 @@ export type InstitutionMember = {
   id: string; fullName: string; email: string | null; plan: string | null;
   status: "active" | "paused"; coachId: string | null; coachName: string | null;
   teamId: string | null; teamName: string | null;
+  divisionId?: string | null; position?: string | null;
   planAmount: number | null; planCurrency: string | null; billingStatus: MemberBillingStatus;
 };
 
@@ -16,7 +17,8 @@ type Row = {
   plan_amount: number | null; plan_currency: string | null; billing_status: string | null;
 };
 
-const SELECT = "id, full_name, email, plan, status, coach_id, institution_coaches(full_name), team_id, institution_teams(name), plan_amount, plan_currency, billing_status";
+// "*" so optional columns (position, division_id) don't break the list while a migration is pending.
+const SELECT = "*, institution_coaches(full_name), institution_teams(name)";
 
 function rowToMember(r: Row): InstitutionMember {
   return {
@@ -24,6 +26,8 @@ function rowToMember(r: Row): InstitutionMember {
     status: r.status as "active" | "paused", coachId: r.coach_id, coachName: r.institution_coaches?.full_name ?? null,
     teamId: r.team_id, teamName: r.institution_teams?.name ?? null,
     planAmount: r.plan_amount, planCurrency: r.plan_currency, billingStatus: (r.billing_status as MemberBillingStatus) ?? "none",
+    divisionId: (r as { division_id?: string | null }).division_id ?? null,
+    position: (r as { position?: string | null }).position ?? null,
   };
 }
 

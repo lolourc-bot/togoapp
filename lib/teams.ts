@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { myAthletesQuery, myTeamsQuery } from "@/lib/coach-scope";
 
 export type TeamFeatures = { planning: boolean; chat: boolean; achievements: boolean };
 
@@ -9,19 +10,26 @@ export type Team = {
   members: string[];
   features: TeamFeatures;
   photoUrl: string | null;
+  /** Comes from a gym/club team: its members are set by the institution, not here. */
+  institution: boolean;
+  /** The club team it comes from (matches and minutes hang from it). */
+  institutionTeamId: string | null;
 };
 
 export async function fetchTeams(coachId: string): Promise<Team[]> {
-  const { data: teamRows, error } = await supabase
-    .from("teams")
-    .select("id, name, description, features, photo_url")
-    .eq("coach_id", coachId)
-    .order("created_at", { ascending: true });
-  if (error || !teamRows) return [];
+  // Own teams plus the club teams this coach is on staff of (RLS decides which ones).
+  const { data: rows, error } = await myTeamsQuery(coachId, "id, name, description, features, photo_url, institution_team_id").order(
+    "created_at",
+    { ascending: true },
+  );
+  if (error || !rows) return [];
+  const teamRows = rows as unknown as {
+    id: string; name: string; description: string | null; features: unknown; photo_url: string | null; institution_team_id: string | null;
+  }[];
   const { data: memberRows } = await supabase
     .from("team_members")
     .select("team_id, athlete_id")
-    .eq("coach_id", coachId);
+    .in("team_id", teamRows.map((t) => t.id));
   const membersByTeam = new Map<string, string[]>();
   for (const row of memberRows ?? []) {
     const list = membersByTeam.get(row.team_id) ?? [];
@@ -35,6 +43,8 @@ export async function fetchTeams(coachId: string): Promise<Team[]> {
     members: membersByTeam.get(t.id) ?? [],
     features: (t.features as TeamFeatures) ?? { planning: true, chat: true, achievements: true },
     photoUrl: t.photo_url ?? null,
+    institution: Boolean(t.institution_team_id),
+    institutionTeamId: t.institution_team_id,
   }));
 }
 
@@ -62,11 +72,20 @@ export async function updateTeam(
   teamId: string,
   input: { name: string; description: string; memberIds: string[]; features: TeamFeatures; photoUrl?: string | null },
 ) {
+  // A club team's name and members belong to the club (they're synced from it): only its settings change here.
+  const { data: current } = await supabase.from("teams").select("institution_team_id").eq("id", teamId).maybeSingle();
+  const fromInstitution = Boolean(current?.institution_team_id);
   const { error } = await supabase
     .from("teams")
-    .update({ name: input.name, description: input.description || null, features: input.features, photo_url: input.photoUrl ?? null })
+    .update({
+      ...(fromInstitution ? {} : { name: input.name }),
+      description: input.description || null,
+      features: input.features,
+      photo_url: input.photoUrl ?? null,
+    })
     .eq("id", teamId);
   if (error) throw error;
+  if (fromInstitution) return;
 
   const { data: existing } = await supabase.from("team_members").select("athlete_id").eq("team_id", teamId);
   const existingIds = new Set((existing ?? []).map((r) => r.athlete_id as string));
@@ -123,17 +142,14 @@ function loadFor(iso: string | undefined): Load {
 
 /** Real athlete roster with activity-derived stats (last completed session, rough load signal). */
 export async function fetchAthleteRoster(coachId: string): Promise<RosterMember[]> {
-  const { data: athletes } = await supabase
-    .from("athletes")
-    .select("id, full_name, created_at")
-    .eq("coach_id", coachId)
-    .order("full_name", { ascending: true });
-  if (!athletes) return [];
+  const { data: rows } = await myAthletesQuery(coachId, "id, full_name, created_at").order("full_name", { ascending: true });
+  if (!rows) return [];
+  const athletes = rows as unknown as { id: string; full_name: string; created_at: string }[];
 
   const { data: completions } = await supabase
     .from("session_completions")
     .select("completed_at, athlete_sessions!inner(athlete_id)")
-    .eq("coach_id", coachId);
+    .in("athlete_sessions.athlete_id", athletes.map((a) => a.id));
 
   const lastByAthlete = new Map<string, string>();
   for (const row of completions ?? []) {

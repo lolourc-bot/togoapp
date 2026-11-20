@@ -120,29 +120,25 @@ export async function syncExerciseSets(
 }
 
 export async function completeSessionExecution(coachId: string, sessionId: string) {
+  // complete_my_session (migration 0055) marks the session done and records the completion in one safe step: the
+  // athlete can only close their own sessions. Before it, the "done" update was silently rejected.
+  const { error } = await supabase.rpc("complete_my_session", { p_session_id: sessionId });
+  if (!error) return;
+  // Fallback while the migration isn't applied.
   await supabase.from("athlete_sessions").update({ status: "done" }).eq("id", sessionId);
-  const { error } = await supabase.from("session_completions").insert({ coach_id: coachId, session_id: sessionId });
-  if (error) throw error;
-
-  const { data: session } = await supabase.from("athlete_sessions").select("athlete_id, name").eq("id", sessionId).single();
-  if (session) {
-    const { data: athlete } = await supabase.from("athletes").select("full_name").eq("id", session.athlete_id).single();
-    await supabase
-      .from("notifications")
-      .insert({
-        coach_id: coachId,
-        athlete_id: session.athlete_id,
-        audience: "coach",
-        kind: "done",
-        title: "Atleta completó sesión",
-        body: `${athlete?.full_name ?? "Un atleta"} completó ${session.name}.`,
-      })
-      .then(() => {}, () => {});
-  }
+  const { error: insErr } = await supabase.from("session_completions").insert({ coach_id: coachId, session_id: sessionId });
+  if (insErr) throw insErr;
+  // The coach's "Atleta completó sesión" is created by the database (migration 0051).
 }
 
+/** How the athlete felt (1–5) and how hard it was (RPE 1–10), on their own session. */
 export async function setSessionFeeling(sessionId: string, feeling: number) {
-  const { error } = await supabase.from("session_completions").update({ feeling }).eq("session_id", sessionId);
+  const { error } = await supabase.rpc("rate_my_session", { p_session_id: sessionId, p_feeling: feeling });
+  if (error) throw error;
+}
+
+export async function setSessionRpe(sessionId: string, rpe: number) {
+  const { error } = await supabase.rpc("rate_my_session", { p_session_id: sessionId, p_rpe: rpe });
   if (error) throw error;
 }
 

@@ -61,7 +61,7 @@ function ChatListScreen() {
       if (!userId) { if (!cancelled) setLoading(false); return; }
 
       const coachLinks = await fetchMyCoachLinks(userId);
-      const athleteIds = coachLinks.map((l) => l.athleteId);
+      const athleteIds = [...new Set(coachLinks.map((l) => l.athleteId))];
       const teamLinks = await fetchMyTeamLinks(athleteIds);
       const myAthleteIdByCoach = new Map(coachLinks.map((l) => [l.coachId, l.athleteId]));
 

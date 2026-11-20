@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useCoachKind } from "@/hooks/useCoachKind";
 import { useNavigate } from "@tanstack/react-router";
 import { BrandLogo } from "./BrandLogo";
 import { useProfile } from "@/hooks/useProfile";
@@ -58,7 +59,18 @@ export function Sidebar({ active = "Inicio" }: { active?: string }) {
   const navigate = useNavigate();
   const { profile } = useProfile();
   const unreadMessages = useUnreadMessages();
-
+  const { kind } = useCoachKind();
+  // Gym/club coaches: no marketplace or billing (the institution handles that). Club: work by teams (Equipos first,
+  // athletes reached from each team). The club's head coach doesn't plan sessions: no Lab / Biblioteca / Inicio.
+  const pick = (labels: string[]) => labels.map((l) => navItems.find((n) => n.label === l)!).filter(Boolean);
+  const items =
+    kind === "independent"
+      ? navItems
+      : kind === "gym"
+        ? navItems.filter((n) => n.label !== "Marketplace" && n.label !== "Facturación")
+        : kind === "club_pf"
+          ? pick(["Inicio", "Equipos", "Atletas", "Biblioteca", "Mensajes", "Bienestar", "Lab"])
+          : pick(["Equipos", "Mensajes", "Bienestar"]);
   const initials = profile?.full_name
     ? profile.full_name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()
     : "??";
@@ -77,7 +89,7 @@ export function Sidebar({ active = "Inicio" }: { active?: string }) {
       </div>
 
       <nav className="mt-8 flex flex-col gap-1 px-3">
-        {navItems.map(({ icon: Icon, label, to }) => {
+        {items.map(({ icon: Icon, label, to }) => {
           const isActive = active === label;
           const badge = label === "Mensajes" && unreadMessages > 0 ? (unreadMessages > 99 ? "99+" : String(unreadMessages)) : null;
           return (

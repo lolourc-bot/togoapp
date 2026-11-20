@@ -1,4 +1,5 @@
 import { sessionTitle } from "@/lib/session-title";
+import { AudiencePicker } from "./AudiencePicker";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { NAME_TAKEN_MSG, isNameTaken, uniqueName } from "@/lib/unique-name";
 import { toast } from "sonner";
@@ -840,7 +841,7 @@ export const LabCanvas = forwardRef<
           )}
           <button type="button" onClick={() => setAssignOpen(true)} className={toolBtn} style={toolStyle}>
             <User size={13} style={{ color: "#94A3B8" }} />
-            Asignar a atleta
+            Asignar
           </button>
         </div>
       </div>
@@ -912,7 +913,7 @@ export const LabCanvas = forwardRef<
             style={{ color: "#374151" }}
           >
             <User size={12} style={{ color: "#94A3B8" }} />
-            Asignar a atleta
+            Asignar
           </button>
           <button
             type="button"
@@ -1132,8 +1133,28 @@ export const LabCanvas = forwardRef<
         />
       ) : null}
 
-      {/* ASSIGN MODAL */}
-      {assignOpen ? (
+      {/* ASSIGN — real accounts: by team, division, position or athlete */}
+      {assignOpen && !demo && coachId ? (
+        <AudiencePicker
+          coachId={coachId}
+          title={`Asignar "${active.name}"`}
+          subtitle="Elegí a quién: por equipo, división, puesto o atleta."
+          onClose={() => setAssignOpen(false)}
+          onConfirm={async (ids, startDate) => {
+            try {
+              await api.assignProgramToAthletes(coachId, active.id, ids, startDate);
+              setAssignOpen(false);
+              setFlash(`Programa asignado a ${ids.length} ${ids.length === 1 ? "atleta" : "atletas"}`);
+              window.setTimeout(() => setFlash(""), 2200);
+            } catch {
+              toast.error("No se pudo asignar el programa");
+            }
+          }}
+        />
+      ) : null}
+
+      {/* ASSIGN MODAL (landing demo) */}
+      {assignOpen && demo ? (
         <>
           <div
             className="fixed inset-0"
@@ -1151,7 +1172,7 @@ export const LabCanvas = forwardRef<
             }}
           >
             <h3 className="text-[15px] font-bold" style={{ color: "#111827", marginBottom: 12 }}>
-              Asignar a atleta
+              Asignar
             </h3>
             <div className="flex flex-col" style={{ maxHeight: 260, overflowY: "auto" }}>
               {athletes.map((a) => {

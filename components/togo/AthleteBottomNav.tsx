@@ -60,7 +60,8 @@ export function AthleteBottomNav({ active }: { active?: AthleteTab }) {
   const search = useSearch({ strict: false }) as { athleteId?: string };
   const athleteId = search.athleteId;
   const current: AthleteTab | undefined = active === "Inicio" || active === "Calendario" || active === "Entrenamiento" ? "Training" : active;
-  const isGymMember = !!member || ctx.type === "gym_member";
+  // Booking classes is a gym thing: club players get the regular athlete tabs.
+  const isGymMember = (!!member && member.mode === "gym") || ctx.type === "gym_member";
   const base: NavTab[] =
     isGymMember
       ? hasCoach ? ["Training", "Clases", "Timer", "Progreso", "Perfil"] : ["Training", "Clases", "Timer", "Perfil"]

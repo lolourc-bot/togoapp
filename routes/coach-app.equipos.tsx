@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCoachKind } from "@/hooks/useCoachKind";
+import { myAthletesQuery } from "@/lib/coach-scope";
 import { useEffect, useState } from "react";
 import { ChevronRight, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +21,8 @@ function CoachAppTeams() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [athletes, setAthletes] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  // Club coaches work with the teams the club assigns; they don't create teams.
+  const { kind: coachKind } = useCoachKind();
   const [showForm, setShowForm] = useState(false);
   const [newName, setNewName] = useState("");
   const [newMemberIds, setNewMemberIds] = useState<string[]>([]);
@@ -27,7 +31,7 @@ function CoachAppTeams() {
   const load = async (cid: string) => {
     const [t, { data: rows }] = await Promise.all([
       fetchTeams(cid),
-      supabase.from("athletes").select("id, full_name").eq("coach_id", cid).eq("status", "active").order("full_name"),
+      myAthletesQuery(cid, "id, full_name").eq("status", "active").order("full_name"),
     ]);
     setTeams(t);
     setAthletes((rows ?? []).map((r) => ({ id: r.id, name: r.full_name })));
@@ -72,9 +76,11 @@ function CoachAppTeams() {
           <h1 style={{ fontSize: 20, fontWeight: 800, color: "#111827" }}>Equipos</h1>
           <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 2 }}>{teams.length} {teams.length === 1 ? "equipo" : "equipos"}</p>
         </div>
-        <button type="button" onClick={() => setShowForm(true)} aria-label="Crear equipo" className="flex items-center justify-center" style={{ width: 36, height: 36, borderRadius: "50%", background: "#111827", color: "#FFF", flexShrink: 0 }}>
+{coachKind !== "club_coach" && coachKind !== "club_pf" ? (
+                <button type="button" onClick={() => setShowForm(true)} aria-label="Crear equipo" className="flex items-center justify-center" style={{ width: 36, height: 36, borderRadius: "50%", background: "#111827", color: "#FFF", flexShrink: 0 }}>
           <Plus size={18} />
         </button>
+        ) : null}
       </div>
 
       {showForm ? (

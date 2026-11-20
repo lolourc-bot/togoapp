@@ -1,4 +1,10 @@
 import React from "react";
+import { useCoachKind } from "@/hooks/useCoachKind";
+import { AthleteLoad } from "@/components/togo/TrainingLoad";
+import { NutritionView } from "@/components/togo/NutritionView";
+import { PlayerMatchStats } from "@/components/togo/PlayerMatchStats";
+import { AthleteInjuries, AvailabilityBadge } from "@/components/togo/AthleteInjuries";
+import { fetchActiveInjuriesByAthlete, type Injury } from "@/lib/injuries";
 import { toast } from "sonner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -130,7 +136,7 @@ function buildWellnessRows(checkins: WellnessCheckin[]) {
   });
 }
 
-const TABS = ["Calendario", "Progreso", "Bienestar", "Notas"] as const;
+const TABS = ["Calendario", "Progreso", "Bienestar", "Notas", "Club"] as const;
 type Tab = (typeof TABS)[number];
 
 function AthleteCalendar() {
@@ -145,6 +151,12 @@ function AthleteCalendar() {
   }, [athleteId]);
 
   const [tab, setTab] = useState<Tab>("Calendario");
+  // The club's head coach follows the player (club data, wellness) but doesn't see or plan sessions.
+  const { kind: coachKind } = useCoachKind();
+  const headCoach = coachKind === "club_coach";
+  React.useEffect(() => {
+    if (headCoach) setTab((t) => (t === "Club" || t === "Bienestar" ? t : "Club"));
+  }, [headCoach]);
   const [monthOffset, setMonthOffset] = useState(0);
   const [sessions, setSessions] = useState<Record<string, DaySession[]>>({});
   React.useEffect(() => {
@@ -153,8 +165,13 @@ function AthleteCalendar() {
   const [labSessions, setLabSessions] = useState<LabSession[]>([]);
   React.useEffect(() => {
     if (!athlete) return;
-    fetchSessionTemplates(athlete.coach_id).then(setLabSessions);
+    // Your own Lab sessions (for a gym/club athlete, athlete.coach_id is the institution, not you).
+    supabase.auth.getSession().then(({ data }) => fetchSessionTemplates(data.session?.user.id ?? athlete.coach_id).then(setLabSessions));
   }, [athlete]);
+  const [activeInjury, setActiveInjury] = useState<Injury | null>(null);
+  React.useEffect(() => {
+    fetchActiveInjuriesByAthlete([athleteId]).then((m) => setActiveInjury(m.get(athleteId) ?? null));
+  }, [athleteId]);
   const [wellness, setWellness] = useState<WellnessCheckin[]>([]);
   React.useEffect(() => {
     fetchRecentWellness(athleteId).then(setWellness);
@@ -401,6 +418,11 @@ function AthleteCalendar() {
             <div className="flex flex-1 flex-col" style={{ gap: 4 }}>
               <div className="flex items-center" style={{ gap: 10 }}>
                 <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827" }}>{athlete.full_name}</h1>
+                {activeInjury ? (
+                  <button type="button" onClick={() => setTab("Club")} style={{ background: "none", border: 0, padding: 0, cursor: "pointer" }}>
+                    <AvailabilityBadge injury={activeInjury} />
+                  </button>
+                ) : null}
                 <span
                   title={dot.label}
                   style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: dot.color }}
@@ -439,6 +461,8 @@ function AthleteCalendar() {
                 <MessageCircle size={13} color="#94A3B8" />
                 Mensaje
               </button>
+              {headCoach ? null : (
+              <>
               <button
                 type="button"
                 onClick={() => setConfirmPublish(true)}
@@ -512,6 +536,8 @@ function AthleteCalendar() {
                   </>
                 ) : null}
               </div>
+              </>
+              )}
             </div>
           </div>
         </div>
@@ -521,7 +547,8 @@ function AthleteCalendar() {
           className="flex"
           style={{ borderBottom: "1px solid #E2E8F0", padding: "0 32px", flexShrink: 0, backgroundColor: "#F8FAFC" }}
         >
-          {TABS.map(tabBtn)}
+          {/* Club: minutos y lesiones, solo para jugadores de un club. */}
+          {TABS.filter((t) => (t !== "Club" || athlete.institution_id) && (!headCoach || t === "Club" || t === "Bienestar")).map(tabBtn)}
         </div>
 
         {/* CALENDARIO */}
@@ -803,9 +830,26 @@ function AthleteCalendar() {
         {/* PROGRESO */}
         {tab === "Progreso" ? <AthleteProgress athleteId={athleteId} /> : null}
 
+        {/* LESIONES */}
+        {tab === "Club" ? (
+          <div style={{ flex: 1, overflowY: "auto", padding: "24px 32px", maxWidth: 760 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", marginBottom: 10 }}>Partidos y minutos</div>
+            <div style={{ marginBottom: 24 }}>
+              <PlayerMatchStats athleteIds={[athleteId]} />
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", marginBottom: 10 }}>Lesiones</div>
+            <AthleteInjuries athleteIds={[athleteId]} viewer="coach" />
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: "28px 0 10px" }}>Nutrición</div>
+            <NutritionView athleteId={athleteId} canManage={false} />
+          </div>
+        ) : null}
+
         {/* BIENESTAR */}
         {tab === "Bienestar" ? (
           <div style={{ flex: 1, overflowY: "auto", padding: "24px 32px" }}>
+            <div style={{ marginBottom: 16 }}>
+              <AthleteLoad athleteId={athleteId} />
+            </div>
             <div
               style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 16 }}
             >

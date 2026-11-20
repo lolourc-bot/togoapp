@@ -1,4 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { NutritionView } from "@/components/togo/NutritionView";
+import { PlayerMatchStats } from "@/components/togo/PlayerMatchStats";
+import { AthleteInjuries } from "@/components/togo/AthleteInjuries";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Bell, Building2, Camera, ChevronRight, Compass, Edit2, FileText, Globe, HelpCircle, Lock, LogOut, Phone, Ruler, Scale, Trash2, User, Users, X } from "lucide-react";
@@ -206,6 +209,19 @@ function AthleteProfile() {
               </div>
             ))}
           </div>
+
+          {athlete?.institution_id ? (
+            <div style={{ padding: "0 16px", marginBottom: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: "4px 0 10px" }}>Mis partidos</div>
+              <div style={{ marginBottom: 16 }}>
+                <PlayerMatchStats athleteIds={[athlete.id]} compact />
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: "4px 0 10px" }}>Mis lesiones</div>
+              <AthleteInjuries athleteIds={[athlete.id]} viewer="athlete" />
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: "18px 0 10px" }}>Mi nutrición</div>
+              <NutritionView athleteId={athlete.id} canManage={false} viewer="athlete" />
+            </div>
+          ) : null}
 
           {kind !== "explorer" ? (
             <div style={card}>

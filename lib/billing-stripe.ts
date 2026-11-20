@@ -30,7 +30,9 @@ export const startStripeCheckout = createServerFn({ method: "POST" })
     const stripe = getStripeClient();
     const priceId = await getOrCreateCoachTieredPrice();
     const customerId = await getOrCreateStripeCustomer(data.coachId);
-    const quantity = billingQuantity(data.athleteCount, data.tierKey ?? null);
+    // Count on the server: the browser's number could be altered to pay for fewer athletes.
+    const { data: count } = await getSupabaseAdmin().rpc("coach_athlete_count", { target_coach_id: data.coachId });
+    const quantity = billingQuantity(Math.max(Number(count ?? 0), 0), data.tierKey ?? null);
 
     if (data.tierKey) {
       await getSupabaseAdmin().from("coach_subscriptions").update({ selected_tier_key: data.tierKey }).eq("coach_id", data.coachId);

@@ -115,20 +115,6 @@ export type CoachVideoInput = {
   videoUrl: string;
 };
 
-async function notifyFollowers(coachId: string, videoName: string) {
-  const { data: followers } = await supabase.from("coach_follows").select("follower_id").eq("followed_id", coachId);
-  if (!followers || followers.length === 0) return;
-  const { data: me } = await supabase.from("profiles").select("full_name").eq("id", coachId).single();
-  const coachName = me?.full_name || "Un coach que seguís";
-  const rows = followers.map((f) => ({
-    coach_id: f.follower_id,
-    audience: "coach",
-    kind: "newCoachVideo",
-    title: `${coachName} subió un video nuevo`,
-    body: videoName,
-  }));
-  await supabase.from("notifications").insert(rows);
-}
 
 export async function createCoachVideo(coachId: string, input: CoachVideoInput): Promise<string> {
   const { data, error } = await supabase
@@ -145,7 +131,7 @@ export async function createCoachVideo(coachId: string, input: CoachVideoInput):
     .select("id")
     .single();
   if (error) throw error;
-  await notifyFollowers(coachId, input.name).catch(() => {});
+  // Followers are notified by the database (migration 0051).
   return data.id as string;
 }
 

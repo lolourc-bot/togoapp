@@ -34,7 +34,7 @@ export function TeamBlocks() {
       const userId = session?.user.id;
       if (!userId) { if (!cancelled) setRealTeams([]); return; }
       const coachLinks = await fetchMyCoachLinks(userId);
-      const teams = await fetchMyTeamLinks(coachLinks.map((l) => l.athleteId));
+      const teams = await fetchMyTeamLinks([...new Set(coachLinks.map((l) => l.athleteId))]);
       if (!cancelled) setRealTeams(teams);
     })();
     return () => { cancelled = true; };

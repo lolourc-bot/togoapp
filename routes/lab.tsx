@@ -1,4 +1,5 @@
 import { NewCoachGate } from "@/components/togo/EmptyStates";
+import { AudiencePicker } from "@/components/togo/AudiencePicker";
 import { NAME_TAKEN_MSG, isNameTaken } from "@/lib/unique-name";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -410,19 +411,21 @@ function LabPage() {
         />
       ) : null}
       {assignProgram ? (
-        <AssignModal
-          program={assignProgram}
-          athletes={athletes}
+        <AudiencePicker
+          coachId={coachId!}
+          title={`Asignar "${assignProgram.name}"`}
+          subtitle="Elegí a quién: por equipo, división, puesto o atleta."
           onClose={() => setAssignProgram(null)}
-          onConfirm={(athleteIds, startDate) => {
+          onConfirm={async (athleteIds, startDate) => {
             if (!coachId) return;
-            assignProgramToAthletes(coachId, assignProgram.id, athleteIds, startDate)
-              .then(() => {
-                setAssignProgram(null);
-                reloadPrograms(coachId);
-                toast.success("Programa asignado ✓");
-              })
-              .catch(() => toast.error("No se pudo asignar el programa"));
+            try {
+              await assignProgramToAthletes(coachId, assignProgram.id, athleteIds, startDate);
+              setAssignProgram(null);
+              reloadPrograms(coachId);
+              toast.success(`Programa asignado a ${athleteIds.length} ${athleteIds.length === 1 ? "atleta" : "atletas"} ✓`);
+            } catch {
+              toast.error("No se pudo asignar el programa");
+            }
           }}
         />
       ) : null}
@@ -714,142 +717,3 @@ function Meta({
   );
 }
 
-function AssignModal({
-  program,
-  athletes,
-  onClose,
-  onConfirm,
-}: {
-  program: ProgramWithCounts;
-  athletes: AthleteOption[];
-  onClose: () => void;
-  onConfirm: (athleteIds: string[], startDate: string) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [startDate, setStartDate] = useState("");
-
-  const list = athletes.filter((a) => a.name.toLowerCase().includes(query.trim().toLowerCase()));
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: "rgba(15,23,42,0.35)" }}
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="rounded-[16px] bg-white"
-        style={{ width: 480, maxWidth: "100%", padding: 28, boxShadow: "0 8px 32px rgba(0,0,0,0.12)" }}
-      >
-        <div className="flex flex-row items-start justify-between">
-          <h2 className="text-[16px] font-bold" style={{ color: "#111827" }}>
-            Asignar programa
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar">
-            <X size={18} style={{ color: "#94A3B8" }} />
-          </button>
-        </div>
-
-        <div
-          className="inline-flex rounded-[8px] text-[13px] font-medium"
-          style={{ backgroundColor: "#F1F5F9", color: "#374151", padding: "6px 12px", margin: "12px 0 20px" }}
-        >
-          {program.name}
-        </div>
-
-        <div className="relative w-full">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#CBD5E1" }} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar atleta..."
-            aria-label="Buscar atleta"
-            className="w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none"
-            style={{ height: 40, borderColor: "#E2E8F0", color: "#111827" }}
-          />
-        </div>
-
-        <div
-          className="mt-3 flex flex-col gap-1 overflow-y-auto"
-          style={{ maxHeight: 240 }}
-        >
-          {list.map((a) => {
-            const checked = selected.includes(a.id);
-            return (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() =>
-                  setSelected((prev) => (checked ? prev.filter((x) => x !== a.id) : [...prev, a.id]))
-                }
-                className="flex flex-row items-center gap-3 rounded-[10px] text-left hover:bg-[#F8FAFC]"
-                style={{ padding: "10px 12px" }}
-              >
-                <span
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px]"
-                  style={{
-                    border: `1.5px solid ${checked ? "#111827" : "#E2E8F0"}`,
-                    backgroundColor: checked ? "#111827" : "transparent",
-                  }}
-                >
-                  {checked ? <Check size={11} style={{ color: "#FFFFFF" }} /> : null}
-                </span>
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
-                  style={{ backgroundColor: "#F1F5F9", color: "#374151" }}
-                >
-                  {a.initials}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium" style={{ color: "#111827" }}>
-                    {a.name}
-                  </span>
-                  <span className="block text-[11px]" style={{ color: "#94A3B8" }}>
-                    {a.active ? `Programa activo: ${a.active}` : "Sin programa activo"}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div style={{ marginTop: 20 }}>
-          <label className="block text-[12px] font-medium" style={{ color: "#374151", marginBottom: 6 }}>
-            Fecha de inicio
-          </label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="w-full rounded-[10px] border px-3 text-[13px] outline-none"
-            style={{ height: 40, borderColor: "#E2E8F0", color: "#111827" }}
-          />
-          <p className="text-[11px]" style={{ color: "#94A3B8", marginTop: 6 }}>
-            El programa empezará en la semana que elijas.
-          </p>
-        </div>
-
-        <div className="flex flex-row gap-2.5" style={{ marginTop: 24 }}>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-[10px] border text-[13px]"
-            style={{ height: 40, borderColor: "#E2E8F0", color: "#374151" }}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            disabled={selected.length === 0 || !startDate}
-            onClick={() => onConfirm(selected, startDate)}
-            className="flex-1 rounded-[10px] text-[13px] font-medium disabled:opacity-40"
-            style={{ height: 40, backgroundColor: "#111827", color: "#FFFFFF" }}
-          >
-            {`Asignar a ${selected.length} atleta${selected.length === 1 ? "" : "s"}`}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}

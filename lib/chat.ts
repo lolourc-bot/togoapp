@@ -1,4 +1,6 @@
 import { supabase } from "@/lib/supabase";
+import { coachTitle } from "@/lib/institution-coaches";
+import { myAthletesQuery, myTeamsQuery } from "@/lib/coach-scope";
 
 export type ChatMessage = { id: string; sender: "coach" | "athlete"; body: string; createdAt: string; readAt: string | null };
 
@@ -30,19 +32,9 @@ export async function sendMessage(coachId: string, athleteId: string, sender: "c
   const { error } = await supabase.from("messages").insert({ coach_id: coachId, athlete_id: athleteId, sender, body });
   if (error) throw error;
 
+  // The coach's "Mensaje nuevo" is created by the database (migration 0051).
   if (sender === "athlete") {
-    const { data: athlete } = await supabase.from("athletes").select("full_name").eq("id", athleteId).single();
-    await supabase
-      .from("notifications")
-      .insert({
-        coach_id: coachId,
-        athlete_id: athleteId,
-        audience: "coach",
-        kind: "message",
-        title: "Mensaje nuevo",
-        body: `${athlete?.full_name ?? "Un atleta"}: ${body}`,
-      })
-      .then(() => {}, () => {});
+    return;
   } else {
     await supabase
       .from("notifications")
@@ -54,12 +46,11 @@ export async function sendMessage(coachId: string, athleteId: string, sender: "c
 export type CoachConversation = { athleteId: string; name: string; messages: ChatMessage[] };
 
 export async function fetchCoachConversations(coachId: string): Promise<CoachConversation[]> {
-  const { data: athletes, error } = await supabase
-    .from("athletes")
-    .select("id, full_name")
-    .eq("coach_id", coachId)
-    .order("full_name", { ascending: true });
-  if (error || !athletes) return [];
+  // Own athletes and the gym/club ones this coach works with. Each coach has their own thread with the athlete
+  // (messages.coach_id = that coach), so the messages stay filtered by coach.
+  const { data: rows, error } = await myAthletesQuery(coachId, "id, full_name").order("full_name", { ascending: true });
+  if (error || !rows) return [];
+  const athletes = rows as unknown as { id: string; full_name: string }[];
 
   const { data: msgs } = await supabase
     .from("messages")
@@ -88,6 +79,18 @@ export type MyCoachLink = { athleteId: string; coachId: string; coachName: strin
 
 /** Every coach relationship this logged-in athlete has (can be more than one). */
 export async function fetchMyCoachLinks(authUserId: string): Promise<MyCoachLink[]> {
+  // my_trainers() (migration 0050) lists the coach of each independent athlete row plus, for gym/club
+  // athletes, every trainer of their team (coach and PF), each with their own chat thread.
+  const { data: trainers, error } = await supabase.rpc("my_trainers");
+  if (!error && Array.isArray(trainers)) {
+    return (trainers as { athlete_id: string; coach_id: string; full_name: string; role: string; institution_id: string | null; gender?: string | null }[]).map((t) => ({
+      athleteId: t.athlete_id,
+      coachId: t.coach_id,
+      // Gym/club staff show their role, worded as they chose ("Entrenadora", "Preparador físico"…).
+      coachName: t.institution_id ? `${t.full_name} · ${coachTitle(t.role, t.gender)}` : t.full_name,
+    }));
+  }
+  // Fallback while the migration isn't applied: one coach per athlete row.
   const { data: rows } = await supabase.from("athletes").select("id, coach_id").eq("auth_user_id", authUserId);
   if (!rows || rows.length === 0) return [];
   const coachIds = [...new Set(rows.map((r) => r.coach_id as string))];

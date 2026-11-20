@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCoachKind } from "@/hooks/useCoachKind";
+import { myAthletesQuery } from "@/lib/coach-scope";
 import { useEffect, useState } from "react";
 import { ChevronRight, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -36,6 +38,12 @@ function CoachAppHome() {
   const [newLevel, setNewLevel] = useState("intermedio");
   const [saving, setSaving] = useState(false);
 
+  // Club coaches work by teams: their mobile home is Equipos.
+  const { kind, loading: kindLoading } = useCoachKind();
+  useEffect(() => {
+    if (!kindLoading && (kind === "club_coach" || kind === "club_pf")) navigate({ to: "/coach-app/equipos", replace: true });
+  }, [kind, kindLoading]);
+
   useEffect(() => {
     getCoachId().then((cid) => {
       setCoachId(cid);
@@ -45,10 +53,14 @@ function CoachAppHome() {
   }, []);
 
   const load = async (cid: string) => {
-    const [{ data: rows }, { data: sessions }] = await Promise.all([
-      supabase.from("athletes").select("id, full_name, status").eq("coach_id", cid).order("full_name", { ascending: true }),
-      supabase.from("athlete_sessions").select("athlete_id, name").eq("coach_id", cid).eq("date", todayKey()).neq("status", "draft"),
-    ]);
+    const { data: athleteRows } = await myAthletesQuery(cid, "id, full_name, status").order("full_name", { ascending: true });
+    const rows = (athleteRows ?? []) as unknown as { id: string; full_name: string; status: string }[];
+    const { data: sessions } = await supabase
+      .from("athlete_sessions")
+      .select("athlete_id, name")
+      .in("athlete_id", rows.map((r) => r.id))
+      .eq("date", todayKey())
+      .neq("status", "draft");
     const todayByAthlete = new Map((sessions ?? []).map((s) => [s.athlete_id, s.name as string]));
     setAthletes((rows ?? []).map((r) => ({ id: r.id, fullName: r.full_name, status: r.status, todaySession: todayByAthlete.get(r.id) ?? null })));
     setLoading(false);

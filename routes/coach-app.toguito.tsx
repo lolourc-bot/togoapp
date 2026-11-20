@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { myAthletesQuery } from "@/lib/coach-scope";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, Settings2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -250,7 +251,7 @@ function ToguitoPlanner() {
         if (!cid) { navigate({ to: "/coach-app/ingresar" }); return; }
         setCoachId(cid);
         const [{ data: rows }, lib] = await Promise.all([
-          supabase.from("athletes").select("id, full_name").eq("coach_id", cid).eq("status", "active"),
+          myAthletesQuery(cid, "id, full_name").eq("status", "active"),
           fetchLibraryExercises(cid),
           loadRecentSessions(cid),
         ]);

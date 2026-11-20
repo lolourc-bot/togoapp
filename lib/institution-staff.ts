@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { supabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-export type StaffPermission = "full_access" | "read_only";
+export type StaffPermission = "full_access" | "reception" | "medical" | "nutrition";
 export type StaffStatus = "pending" | "active" | "revoked";
 
 export type InstitutionStaffMember = {

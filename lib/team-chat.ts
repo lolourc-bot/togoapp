@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { myAthletesQuery, myTeamsQuery } from "@/lib/coach-scope";
 
 export type TeamMessage = {
   id: string;
@@ -8,17 +9,31 @@ export type TeamMessage = {
   createdAt: string;
 };
 
+/**
+ * Who wrote each coach message: club teams have several coaches (team_coach_names, migration 0051). Falls back to
+ * the single coach name when that isn't available.
+ */
+async function fetchTeamCoachNames(teamIds: string[]): Promise<Map<string, string>> {
+  if (!teamIds.length) return new Map();
+  const { data, error } = await supabase.rpc("team_coach_names", { p_team_ids: teamIds });
+  if (error || !Array.isArray(data)) return new Map();
+  return new Map((data as { user_id: string; full_name: string }[]).map((r) => [r.user_id, r.full_name]));
+}
+
 export async function fetchTeamMessages(teamId: string, nameById: Map<string, string>, coachName: string): Promise<TeamMessage[]> {
-  const { data, error } = await supabase
-    .from("team_messages")
-    .select("id, sender_athlete_id, body, created_at")
-    .eq("team_id", teamId)
-    .order("created_at", { ascending: true });
+  const [{ data, error }, coachNames] = await Promise.all([
+    supabase
+      .from("team_messages")
+      .select("id, coach_id, sender_athlete_id, body, created_at")
+      .eq("team_id", teamId)
+      .order("created_at", { ascending: true }),
+    fetchTeamCoachNames([teamId]),
+  ]);
   if (error || !data) return [];
   return data.map((m) => ({
     id: m.id,
     senderAthleteId: m.sender_athlete_id,
-    senderName: m.sender_athlete_id ? nameById.get(m.sender_athlete_id) ?? "Atleta" : coachName,
+    senderName: m.sender_athlete_id ? nameById.get(m.sender_athlete_id) ?? "Atleta" : coachNames.get(m.coach_id) ?? coachName,
     body: m.body,
     createdAt: m.created_at,
   }));
@@ -27,13 +42,15 @@ export async function fetchTeamMessages(teamId: string, nameById: Map<string, st
 export type TeamConversation = { teamId: string; name: string; memberNames: string[]; messages: TeamMessage[] };
 
 export async function fetchTeamConversations(coachId: string, coachName: string): Promise<TeamConversation[]> {
-  const { data: teams } = await supabase.from("teams").select("id, name").eq("coach_id", coachId).order("name");
-  if (!teams || teams.length === 0) return [];
+  const { data: teamRows } = await myTeamsQuery(coachId, "id, name").order("name");
+  const teams = (teamRows ?? []) as unknown as { id: string; name: string }[];
+  if (teams.length === 0) return [];
+  const teamIds = teams.map((t) => t.id);
 
   const { data: members } = await supabase
     .from("team_members")
     .select("team_id, athlete_id, athletes(full_name)")
-    .eq("coach_id", coachId);
+    .in("team_id", teamIds);
   const membersByTeam = new Map<string, { id: string; name: string }[]>();
   for (const m of members ?? []) {
     const list = membersByTeam.get(m.team_id) ?? [];
@@ -43,9 +60,10 @@ export async function fetchTeamConversations(coachId: string, coachName: string)
 
   const { data: msgs } = await supabase
     .from("team_messages")
-    .select("id, team_id, sender_athlete_id, body, created_at")
-    .eq("coach_id", coachId)
+    .select("id, team_id, coach_id, sender_athlete_id, body, created_at")
+    .in("team_id", teamIds)
     .order("created_at", { ascending: true });
+  const coachNames = await fetchTeamCoachNames(teamIds);
   const msgsByTeam = new Map<string, TeamMessage[]>();
   for (const m of msgs ?? []) {
     const roster = membersByTeam.get(m.team_id) ?? [];
@@ -54,7 +72,7 @@ export async function fetchTeamConversations(coachId: string, coachName: string)
     list.push({
       id: m.id,
       senderAthleteId: m.sender_athlete_id,
-      senderName: m.sender_athlete_id ? nameById.get(m.sender_athlete_id) ?? "Atleta" : coachName,
+      senderName: m.sender_athlete_id ? nameById.get(m.sender_athlete_id) ?? "Atleta" : coachNames.get(m.coach_id) ?? coachName,
       body: m.body,
       createdAt: m.created_at,
     });
@@ -117,25 +135,6 @@ export async function sendTeamMessage(coachId: string, teamId: string, senderAth
         body,
       }));
     if (rows.length) await supabase.from("notifications").insert(rows).then(() => {}, () => {});
-  } else {
-    // An athlete wrote to the group — notify the coach once, and the other members.
-    const { data: sender } = await supabase.from("athletes").select("full_name").eq("id", senderAthleteId).single();
-    const senderName = sender?.full_name ?? "Un atleta";
-    await supabase
-      .from("notifications")
-      .insert({ coach_id: coachId, audience: "coach", kind: "teamMessage", title: `Mensaje en ${teamName}`, body: `${senderName}: ${body}` })
-      .then(() => {}, () => {});
-    const otherRows = (members ?? [])
-      .map((m) => m.athlete_id as string)
-      .filter((id) => id !== senderAthleteId)
-      .map((athleteId) => ({
-        coach_id: coachId,
-        athlete_id: athleteId,
-        audience: "athlete",
-        kind: "teamMessage",
-        title: `Mensaje en ${teamName}`,
-        body: `${senderName}: ${body}`,
-      }));
-    if (otherRows.length) await supabase.from("notifications").insert(otherRows).then(() => {}, () => {});
   }
+  // When an athlete writes, the database notifies the team's coaches and the other members (migration 0051).
 }

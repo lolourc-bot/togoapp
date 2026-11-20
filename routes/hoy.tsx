@@ -1,4 +1,5 @@
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
+import { PendingMatchRpe } from "@/components/togo/PendingMatchRpe";
 import { useNotifs, forUser } from "@/lib/notifications";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -436,6 +437,7 @@ function AthleteHome() {
           </div>
           </div>
           <CoachPlanBanner onOpen={() => setShowPlan(true)} />
+          <PendingMatchRpe />
 
           {/* SECTION 3 — SELECTED DAY'S SESSION PREVIEW */}
           {selectedSessions && selectedSessions.length > 0 ? (

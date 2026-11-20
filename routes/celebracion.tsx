@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, CloudRain, Frown, Meh, Smile, Flame, Home, type LucideIcon } from "lucide-react";
-import { fetchCompletionSummary, setSessionFeeling } from "@/lib/session-execution";
+import { fetchCompletionSummary, setSessionFeeling, setSessionRpe } from "@/lib/session-execution";
+import { RPE_LABEL } from "@/lib/load";
 
 export const Route = createFileRoute("/celebracion")({
   validateSearch: (search: Record<string, unknown>): { sessionId?: string } =>
@@ -85,6 +86,12 @@ function CelebrationScreen() {
     { number: summary ? String(summary.blocks) : "—", label: "Bloques" },
     { number: summary ? String(summary.sets) : "—", label: "Series" },
   ];
+
+  const [rpe, setRpe] = useState<number | null>(null);
+  const pickRpe = (v: number) => {
+    setRpe(v);
+    if (sessionId) setSessionRpe(sessionId, v).catch(() => toast.error("No se pudo guardar"));
+  };
 
   const pickFeel = (i: number) => {
     setFeel(i);
@@ -259,6 +266,34 @@ function CelebrationScreen() {
                     </button>
                   );
                 })}
+              </div>
+
+              {/* RPE: how hard it was, 1–10 — with the minutes it gives the training load the coach follows. */}
+              <h2 style={{ fontSize: 13, fontWeight: 600, color: "#111827", margin: "20px 0 4px" }}>¿Qué tan duro fue?</h2>
+              <p style={{ fontSize: 11, color: "#94A3B8", margin: "0 0 10px" }}>
+                {rpe ? `${rpe} · ${RPE_LABEL[rpe]}` : "Del 1 (muy suave) al 10 (máximo esfuerzo)"}
+              </p>
+              <div className="grid" style={{ gridTemplateColumns: "repeat(10, 1fr)", gap: 4 }}>
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => pickRpe(v)}
+                    aria-label={`${v}: ${RPE_LABEL[v]}`}
+                    style={{
+                      height: 36,
+                      borderRadius: 8,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      border: `1px solid ${rpe === v ? "#0272B7" : "#E2E8F0"}`,
+                      background: rpe === v ? "#0272B7" : "#FFFFFF",
+                      color: rpe === v ? "#FFFFFF" : "#475569",
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
               </div>
             </div>
 

@@ -35,7 +35,7 @@ export async function fetchInstitutionById(id: string): Promise<Institution | nu
   return rowToInstitution(data as Row);
 }
 
-export type InstitutionAccess = { institution: Institution; permission: "owner" | "full_access" | "read_only" };
+export type InstitutionAccess = { institution: Institution; permission: "owner" | "full_access" | "reception" | "medical" | "nutrition" };
 
 /**
  * The institution this user can administer — either because they're the owner, or because
@@ -55,7 +55,7 @@ export async function fetchInstitutionAccessForUser(userId: string): Promise<Ins
   const inst = data["institutions"] as Row | Row[] | null;
   const row = Array.isArray(inst) ? inst[0] : inst;
   if (!row) return null;
-  return { institution: rowToInstitution(row), permission: data["permission"] as "full_access" | "read_only" };
+  return { institution: rowToInstitution(row), permission: (["full_access", "medical", "nutrition"].includes(data["permission"]) ? data["permission"] : "reception") as InstitutionAccess["permission"] };
 }
 
 export async function createInstitution(ownerId: string, name: string, mode: InstitutionMode): Promise<Institution> {
