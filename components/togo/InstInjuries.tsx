@@ -63,12 +63,13 @@ export function AvailabilityPill({ injury }: { injury: Pick<Injury, "availabilit
 
 const sideLabel = (s: Injury["side"]) => (s === "izquierda" ? "izq." : s === "derecha" ? "der." : s === "ambas" ? "ambos lados" : "");
 
-export function InjuriesPanel({ institutionId, canManage }: { institutionId: string; canManage: boolean }) {
+export function InjuriesPanel({ institutionId, canManage, staffBar }: { institutionId: string; canManage: boolean; staffBar?: React.ReactNode }) {
   const [injuries, setInjuries] = useState<Injury[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"activas" | "alta" | "todas">("activas");
+  const [teamFilter, setTeamFilter] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -84,8 +85,10 @@ export function InjuriesPanel({ institutionId, canManage }: { institutionId: str
 
   const teamOf = useMemo(() => new Map(players.map((p) => [p.athleteId, p.team])), [players]);
   const active = injuries.filter((i) => i.phase !== "alta");
+  const teamNames = [...new Set(players.map((p) => p.team).filter((x): x is string => Boolean(x)))].sort();
   const list = injuries
     .filter((i) => (filter === "activas" ? i.phase !== "alta" : filter === "alta" ? i.phase === "alta" : true))
+    .filter((i) => !teamFilter || teamOf.get(i.athleteId) === teamFilter)
     .filter((i) => !q.trim() || `${i.athleteName} ${i.bodyZone} ${i.diagnosis ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const open = injuries.find((i) => i.id === openId) ?? null;
 
@@ -101,6 +104,7 @@ export function InjuriesPanel({ institutionId, canManage }: { institutionId: str
         ) : null}
       </Header>
 
+      {staffBar}
       <div className="flex items-center gap-1" style={{ margin: "0 32px 16px", width: "fit-content", backgroundColor: "#F1F5F9", borderRadius: 10, padding: 3 }}>
         {(
           [
@@ -120,12 +124,31 @@ export function InjuriesPanel({ institutionId, canManage }: { institutionId: str
         ))}
       </div>
 
+      {teamNames.length > 1 ? (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "0 32px 12px" }}>
+          {[null, ...teamNames].map((t) => (
+            <button
+              key={t ?? "todos"}
+              type="button"
+              onClick={() => setTeamFilter(t)}
+              style={{ height: 28, padding: "0 10px", borderRadius: 14, fontSize: 12, cursor: "pointer", border: `1px solid ${teamFilter === t ? "#0272B7" : "#E2E8F0"}`, background: teamFilter === t ? "#E8F3FA" : "#FFF", color: teamFilter === t ? "#0272B7" : "#475569" }}
+            >
+              {t ?? "Todos los equipos"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <div style={{ ...cardStyle, margin: "0 32px 32px", overflow: "hidden" }}>
         {loading ? (
           <div style={{ padding: 32, textAlign: "center", fontSize: 13, color: "#94A3B8" }}>Cargando…</div>
         ) : list.length === 0 ? (
           <div style={{ padding: 40, textAlign: "center", fontSize: 13, color: "#94A3B8" }}>
-            {injuries.length === 0 ? "No hay lesiones cargadas. ¡Ojalá siga así! 💪" : "No hay lesiones con estos filtros."}
+            {injuries.length === 0
+              ? canManage
+                ? "No hay lesiones cargadas. ¡Ojalá siga así! 💪"
+                : "No hay lesiones cargadas. Las carga el cuerpo médico (invitalo desde Configuración → Accesos y roles)."
+              : "No hay lesiones con estos filtros."}
           </div>
         ) : (
           list.map((i, idx) => (
@@ -197,8 +220,8 @@ export function InjuriesPanel({ institutionId, canManage }: { institutionId: str
   );
 }
 
-function NewInjuryModal({ players, onClose, onSave }: { players: Player[]; onClose: () => void; onSave: (input: NewInjury) => Promise<void> }) {
-  const [athleteId, setAthleteId] = useState("");
+function NewInjuryModal({ players, onClose, onSave, presetAthleteId }: { players: Player[]; onClose: () => void; onSave: (input: NewInjury) => Promise<void>; presetAthleteId?: string }) {
+  const [athleteId, setAthleteId] = useState(presetAthleteId ?? "");
   const [injuryDate, setInjuryDate] = useState(todayIso());
   const [bodyZone, setBodyZone] = useState("");
   const [side, setSide] = useState<Injury["side"]>(null);
@@ -209,8 +232,15 @@ function NewInjuryModal({ players, onClose, onSave }: { players: Player[]; onClo
   const [estimatedReturn, setEstimatedReturn] = useState("");
   const [phase, setPhase] = useState<InjuryPhase>("reposo");
   const [allowedWork, setAllowedWork] = useState("");
+  const [surgical, setSurgical] = useState<"si" | "no" | null>(null);
   const [saving, setSaving] = useState(false);
+  const [teamFilter, setTeamFilter] = useState<string | null>(null);
+  const [playerQuery, setPlayerQuery] = useState("");
   const ok = athleteId && bodyZone && injuryDate;
+  const teams = [...new Set(players.map((p) => p.team).filter((x): x is string => Boolean(x)))].sort();
+  const shownPlayers = players.filter(
+    (p) => (!teamFilter || p.team === teamFilter) && (!playerQuery.trim() || p.name.toLowerCase().includes(playerQuery.trim().toLowerCase())),
+  );
 
   const chips = <T extends string>(value: T | null, set: (v: T | null) => void, options: [T, string][]) => (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -242,23 +272,47 @@ function NewInjuryModal({ players, onClose, onSave }: { players: Player[]; onClo
             await onSave({
               athleteId, injuryDate, bodyZone, side, injuryType: injuryType || null, context, severity,
               diagnosis: diagnosis.trim() || null, estimatedReturn: estimatedReturn || null, phase, allowedWork: allowedWork.trim() || null,
+              surgical: surgical === "si" ? true : surgical === "no" ? false : null,
             });
             setSaving(false);
           }}
         />
       }
     >
+      {presetAthleteId ? (
+        <Field label="Jugador">
+          <div style={{ ...inputStyle, display: "flex", alignItems: "center", background: "#F8FAFC" }}>
+            {players.find((p) => p.athleteId === presetAthleteId)?.name ?? "Jugador"}
+          </div>
+        </Field>
+      ) : (
       <Field label="Jugador">
+        {teams.length > 1 ? (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+            {[null, ...teams].map((t) => (
+              <button
+                key={t ?? "todos"}
+                type="button"
+                onClick={() => { setTeamFilter(t); setAthleteId(""); }}
+                style={{ height: 28, padding: "0 10px", borderRadius: 14, fontSize: 12, cursor: "pointer", border: `1px solid ${teamFilter === t ? "#0272B7" : "#E2E8F0"}`, background: teamFilter === t ? "#E8F3FA" : "#FFF", color: teamFilter === t ? "#0272B7" : "#475569" }}
+              >
+                {t ?? "Todos los equipos"}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <input style={{ ...inputStyle, marginBottom: 6 }} value={playerQuery} onChange={(e) => setPlayerQuery(e.target.value)} placeholder="Buscar jugador por nombre" />
         <select style={inputStyle} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>
-          <option value="">Elegí un jugador…</option>
-          {players.map((p) => (
+          <option value="">{shownPlayers.length ? `Elegí un jugador (${shownPlayers.length})…` : "No hay jugadores con ese filtro"}</option>
+          {shownPlayers.map((p) => (
             <option key={p.athleteId} value={p.athleteId}>
               {p.name}
-              {p.team ? ` · ${p.team}` : ""}
+              {p.team && !teamFilter ? ` · ${p.team}` : ""}
             </option>
           ))}
         </select>
       </Field>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Field label="Fecha de la lesión">
           <input type="date" style={inputStyle} value={injuryDate} onChange={(e) => setInjuryDate(e.target.value)} />
@@ -278,12 +332,13 @@ function NewInjuryModal({ players, onClose, onSave }: { players: Player[]; onClo
             {INJURY_TYPES.map((t) => <option key={t}>{t}</option>)}
           </select>
         </Field>
-        <Field label="Vuelta estimada">
+        <Field label="Vuelta estimada (opcional)">
           <input type="date" style={inputStyle} value={estimatedReturn} onChange={(e) => setEstimatedReturn(e.target.value)} min={injuryDate} />
         </Field>
       </div>
       <Field label="Dónde fue">{chips(context, setContext, [["partido", "Partido"], ["entrenamiento", "Entrenamiento"], ["otro", "Otro"]])}</Field>
       <Field label="Gravedad">{chips(severity, setSeverity, [["leve", "Leve"], ["moderada", "Moderada"], ["grave", "Grave"]])}</Field>
+      <Field label="¿Es quirúrgica?">{chips(surgical, setSurgical, [["si", "Sí, quirúrgica"], ["no", "No"]])}</Field>
       <Field label="Diagnóstico">
         <textarea style={{ ...inputStyle, height: 70, padding: "8px 12px", resize: "none" }} value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} placeholder="Ej. Desgarro grado 1 del bíceps femoral" />
       </Field>
@@ -382,6 +437,7 @@ function InjuryDetail({ injury, team, canManage, onClose, onChanged, onDeleted }
           {row("Lesión", `${injury.bodyZone}${injury.side ? ` (${sideLabel(injury.side)})` : ""}${injury.injuryType ? ` · ${injury.injuryType}` : ""}`)}
           {row("Diagnóstico", injury.diagnosis)}
           {row("Gravedad", injury.severity ? injury.severity[0]!.toUpperCase() + injury.severity.slice(1) : null)}
+          {row("Quirúrgica", injury.surgical == null ? null : injury.surgical ? "Sí" : "No")}
           {row("Dónde fue", injury.context ? injury.context[0]!.toUpperCase() + injury.context.slice(1) : null)}
           {row("Vuelta estimada", injury.phase === "alta" ? null : injury.estimatedReturn ? (returnHint(injury) ?? fmtDay(injury.estimatedReturn)) : "Sin fecha")}
           {row("Alta", injury.phase === "alta" && injury.returnedAt ? fmtDay(injury.returnedAt) : null)}
@@ -404,7 +460,7 @@ function InjuryDetail({ injury, team, canManage, onClose, onChanged, onDeleted }
                   </select>
                 </label>
                 <label style={{ fontSize: 11, color: "#64748B" }}>
-                  Vuelta estimada
+                  Vuelta estimada (opcional)
                   <input type="date" style={{ ...inputStyle, marginTop: 4 }} value={estimatedReturn} onChange={(e) => setEstimatedReturn(e.target.value)} />
                 </label>
               </div>
@@ -474,5 +530,46 @@ function InjuryDetail({ injury, team, canManage, onClose, onChanged, onDeleted }
         ) : null}
       </aside>
     </div>
+  );
+}
+
+/**
+ * "Cargar lesión" for one player, from the club's Atletas or a team's roster (medical staff). `memberId` is the club
+ * member; we find their TOGO athlete.
+ */
+export function QuickInjury({ institutionId, memberId, name, onClose, onSaved }: {
+  institutionId: string;
+  memberId: string;
+  name: string;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
+  const [athleteId, setAthleteId] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    supabase.from("athletes").select("id").eq("institution_member_id", memberId).maybeSingle()
+      .then(({ data }) => setAthleteId((data?.id as string | undefined) ?? null));
+  }, [memberId]);
+  if (athleteId === undefined) return null;
+  if (athleteId === null) {
+    toast.error("No encontramos a este jugador en TOGO todavía.");
+    onClose();
+    return null;
+  }
+  return (
+    <NewInjuryModal
+      players={[{ athleteId, name, team: null }]}
+      presetAthleteId={athleteId}
+      onClose={onClose}
+      onSave={async (input) => {
+        try {
+          await createInjury(institutionId, input);
+          toast.success(`Lesión cargada para ${name}. Les avisamos a sus entrenadores.`);
+          onSaved?.();
+          onClose();
+        } catch {
+          toast.error("No se pudo cargar la lesión");
+        }
+      }}
+    />
   );
 }

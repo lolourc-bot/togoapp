@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { BrandLogo } from "./BrandLogo";
-import { SessionPhone } from "./landing/HeroPhone";
 
 /**
  * Left side of the desktop login: a full-bleed photo of someone training, darkened for legibility, with the real
@@ -58,14 +57,6 @@ export function LoginShowcase() {
         <span className="text-[12px] text-white/40">© {new Date().getFullYear()} TOGO</span>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3, duration: 1, ease: [0.22, 1, 0.36, 1] }}
-        className="pointer-events-none absolute bottom-10 right-10 hidden w-[200px] xl:block xl:w-[220px] [@media(max-height:760px)]:hidden"
-      >
-        <SessionPhone />
-      </motion.div>
     </div>
   );
 }

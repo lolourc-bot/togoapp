@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Search, UserMinus, UserPlus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { inviteeName } from "@/lib/invitee-name";
 import { AvailabilityBadge } from "./AthleteInjuries";
 import { fetchActiveInjuriesByAthlete, type Injury } from "@/lib/injuries";
 import { createDivision, deleteDivision, fetchDivisions, renameDivision, type Division } from "@/lib/divisions";
@@ -202,7 +203,7 @@ export function ClubRoster({ institutionTeamId, canManage, onChanged }: { instit
           onSave={async (v) => {
             const { error } = await supabase
               .from("institution_members")
-              .insert({ institution_id: institutionId, team_id: institutionTeamId, full_name: v.name, email: v.email, position: v.position || null, division_id: v.divisionId });
+              .insert({ institution_id: institutionId, team_id: institutionTeamId, full_name: inviteeName(v.email, v.name), email: v.email, position: v.position || null, division_id: v.divisionId });
             if (error) {
               toast.error("No se pudo agregar. Revisá que el mail no esté repetido.");
               return;
@@ -271,7 +272,6 @@ function Modal({ title, onClose, children, footer }: { title: string; onClose: (
 
 function NewPlayerModal({ positions, divisions, onClose, onSave }: { positions: string[]; divisions: Division[]; onClose: () => void; onSave: (v: { name: string; email: string; position: string; divisionId: string | null }) => Promise<void> }) {
   const [divisionId, setDivisionId] = useState("");
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [position, setPosition] = useState("");
   const [saving, setSaving] = useState(false);
@@ -285,10 +285,10 @@ function NewPlayerModal({ positions, divisions, onClose, onSave }: { positions: 
           <button type="button" onClick={onClose} style={{ ...btn, border: "1px solid #E2E8F0", background: "#FFF", color: "#374151" }}>Cancelar</button>
           <button
             type="button"
-            disabled={!name.trim() || !validEmail || saving}
+            disabled={!validEmail || saving}
             onClick={async () => {
               setSaving(true);
-              await onSave({ name: name.trim(), email: email.trim().toLowerCase(), position: position.trim(), divisionId: divisionId || null });
+              await onSave({ name: "", email: email.trim().toLowerCase(), position: position.trim(), divisionId: divisionId || null });
               setSaving(false);
             }}
             style={{ ...btn, border: 0, background: "#111827", color: "#FFF" }}
@@ -299,13 +299,9 @@ function NewPlayerModal({ positions, divisions, onClose, onSave }: { positions: 
       }
     >
       <label style={{ display: "block", fontSize: 12, color: "#374151", marginBottom: 12 }}>
-        Nombre completo
-        <input style={{ ...input, marginTop: 4 }} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label style={{ display: "block", fontSize: 12, color: "#374151", marginBottom: 12 }}>
         Email
         <input type="email" style={{ ...input, marginTop: 4 }} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@email.com" />
-        <span style={{ display: "block", fontSize: 11, color: "#94A3B8", marginTop: 4 }}>Con este mail entra a la app y ve lo que le cargue el cuerpo técnico.</span>
+        <span style={{ display: "block", fontSize: 11, color: "#94A3B8", marginTop: 4 }}>Con este mail entra a la app y ve lo que le cargue el cuerpo técnico. Su nombre aparece cuando entra con su cuenta.</span>
       </label>
       <label style={{ display: "block", fontSize: 12, color: "#374151" }}>
         Puesto (opcional)

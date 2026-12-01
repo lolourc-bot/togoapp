@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff, User, Users, Building2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
-type LoginSearch = { modo?: "registro"; rol?: "institucion" };
+type LoginSearch = { modo?: "registro" | "invitacion"; rol?: "institucion" };
 
 export const Route = createFileRoute("/ingresar")({
   // ?modo=registro opens the sign-up form and ?rol=institucion preselects Club / Gimnasio (landing CTAs).
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-    ...(search["modo"] === "registro" ? { modo: "registro" as const } : {}),
+    ...(search["modo"] === "registro" ? { modo: "registro" as const } : search["modo"] === "invitacion" ? { modo: "invitacion" as const } : {}),
     ...(search["rol"] === "institucion" ? { rol: "institucion" as const } : {}),
   }),
   component: LoginPage,
@@ -29,7 +29,9 @@ function LoginPage() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<"login" | "register">(search.modo === "registro" ? "register" : "login");
+  const [mode, setMode] = useState<"login" | "register" | "invited">(
+    search.modo === "registro" ? "register" : search.modo === "invitacion" ? "invited" : "login",
+  );
   const [name, setName] = useState("");
   const [role, setRole] = useState<"coach" | "institution">(search.rol === "institucion" ? "institution" : "coach");
   const [recovery, setRecovery] = useState(false);
@@ -42,6 +44,53 @@ function LoginPage() {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  /**
+   * "Me invitó un club o un gimnasio": enter with the invited email (existing account or a new one) and every pending
+   * invitation for that email gets linked (staff, coach, player/member). Then go where that person belongs.
+   */
+  const handleInvited = async () => {
+    setError("");
+    setInfo("");
+    if (!email.trim() || password.length < 6) {
+      setError("Poné tu mail y una contraseña de al menos 6 caracteres.");
+      return;
+    }
+    setLoading(true);
+    try {
+      let { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        // First time in: the name typed here is the one the club/gym and the team will see.
+        if (!name.trim()) {
+          setError("Si es tu primera vez, poné tu nombre y apellido: así te van a ver en el club o el gimnasio.");
+          return;
+        }
+        const signUp = await supabase.auth.signUp({ email, password, options: { data: { full_name: name.trim(), role: "coach" } } });
+        if (signUp.error) {
+          setError(/registered|already/i.test(signUp.error.message) ? "Ese mail ya tiene cuenta: revisá la contraseña o tocá “¿Olvidaste tu contraseña?”." : signUp.error.message);
+          return;
+        }
+        if (!signUp.data.session) {
+          setInfo("Te mandamos un mail para confirmar tu cuenta. Confirmala y volvé a entrar por “Me invitó un club o un gimnasio”.");
+          return;
+        }
+        data = { user: signUp.data.user!, session: signUp.data.session } as typeof data;
+      }
+      const { data: inv, error: invErr } = await supabase.rpc("claim_my_invitations");
+      if (invErr) {
+        setError("No pudimos buscar tu invitación ahora. Probá de nuevo en un rato.");
+        console.error("[invitations]", invErr.message);
+        return;
+      }
+      const r = (Array.isArray(inv) ? inv[0] : inv) as { staff: boolean; coach: boolean; member: boolean; member_mode: string | null } | undefined;
+      if (r?.staff) return navigate({ to: "/institucion" });
+      if (r?.coach) return navigate({ to: window.innerWidth < 768 ? "/coach-app" : "/" });
+      if (r?.member) return navigate({ to: r.member_mode === "gym" ? "/clases" : "/hoy" });
+      setError(`Entraste, pero no encontramos una invitación para ${email}. Pedile al club o gimnasio que revise el mail que cargó.`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async () => {
     setError("");
@@ -129,13 +178,23 @@ function LoginPage() {
       {/* Panel derecho */}
       <div style={{ width: 520, display: "flex", flexDirection: "column", justifyContent: "center", padding: "60px 64px", backgroundColor: "#FFFFFF", overflowY: "auto" }}>
         <h1 style={{ fontSize: 24, fontWeight: 700, color: "#111827", marginBottom: 8 }}>
-          {mode === "login" ? "Bienvenido de vuelta" : "Creá tu cuenta"}
+          {mode === "login" ? "Bienvenido de vuelta" : mode === "invited" ? "Te invitó un club o un gimnasio" : "Creá tu cuenta"}
         </h1>
         <p style={{ fontSize: 14, color: "#6B7280", marginBottom: 32 }}>
-          {mode === "login" ? "Ingresá a tu panel" : "Empezá gratis, sin tarjeta de crédito"}
+          {mode === "login"
+            ? "Ingresá a tu panel"
+            : mode === "invited"
+              ? "Usá el mail con el que te invitaron. Si es tu primera vez, elegí una contraseña y listo: te llevamos directo a tu lugar."
+              : "Empezá gratis, sin tarjeta de crédito"}
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {mode === "invited" ? (
+            <div>
+              <label style={labelStyle}>Nombre y apellido (si es tu primera vez)</label>
+              <input value={name} onChange={e => setName(e.target.value)} placeholder="Tu nombre" style={inputStyle} />
+            </div>
+          ) : null}
           {mode === "register" && (
             <>
               {/* Selector de tipo */}
@@ -175,7 +234,7 @@ function LoginPage() {
                 {showPassword ? <EyeOff size={16} color="#9CA3AF" /> : <Eye size={16} color="#9CA3AF" />}
               </button>
             </div>
-            {mode === "login" ? (
+            {mode !== "register" ? (
               <span onClick={handleForgotPassword} style={{ fontSize: 12, color: "#6B7280", cursor: "pointer", marginTop: 8, display: "inline-block" }}>
                 ¿Olvidaste tu contraseña?
               </span>
@@ -192,14 +251,25 @@ function LoginPage() {
           </p>
         ) : null}
 
-        <button type="button" onClick={handleSubmit} disabled={loading}
+        <button type="button" onClick={mode === "invited" ? handleInvited : handleSubmit} disabled={loading}
           style={{ width: "100%", height: 48, borderRadius: 10, backgroundColor: "#111827", color: "#FFFFFF", fontSize: 15, fontWeight: 600, border: "none", cursor: "pointer", marginTop: 24, opacity: loading ? 0.7 : 1 }}>
-          {loading ? "Cargando..." : mode === "login" ? "Ingresar" : "Crear cuenta"}
+          {loading ? "Cargando..." : mode === "login" ? "Ingresar" : mode === "invited" ? "Continuar" : "Crear cuenta"}
         </button>
 
+        {mode !== "invited" ? (
+          <button
+            type="button"
+            onClick={() => { setMode("invited"); setError(""); setInfo(""); }}
+            style={{ width: "100%", marginTop: 12, padding: "12px 14px", borderRadius: 10, border: "1px dashed #CBD5E1", background: "#F8FAFC", textAlign: "left", cursor: "pointer" }}
+          >
+            <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#111827" }}>¿Te invitó un club o un gimnasio?</span>
+            <span style={{ display: "block", fontSize: 12, color: "#6B7280", marginTop: 2 }}>Entrá con el mail que les diste y te llevamos directo a tu lugar.</span>
+          </button>
+        ) : null}
+
         <p style={{ fontSize: 13, color: "#9CA3AF", textAlign: "center", marginTop: 24 }}>
-          {mode === "login" ? "¿No tenés cuenta? " : "¿Ya tenés cuenta? "}
-          <span onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}
+          {mode === "login" ? "¿No tenés cuenta? " : mode === "invited" ? "¿No te invitaron? " : "¿Ya tenés cuenta? "}
+          <span onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); setInfo(""); }}
             style={{ color: "#111827", fontWeight: 600, cursor: "pointer" }}>
             {mode === "login" ? "Registrate gratis" : "Ingresá"}
           </span>

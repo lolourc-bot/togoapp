@@ -66,8 +66,9 @@ import {
   HeartPulse,
   Apple,
 } from "lucide-react";
-import { InstNutritionPanel } from "@/components/togo/InstNutrition";
-import { InjuriesPanel } from "@/components/togo/InstInjuries";
+import { InstNutritionPanel, QuickNutrition } from "@/components/togo/InstNutrition";
+import { StaffTeamBar } from "@/components/togo/StaffTeamBar";
+import { InjuriesPanel, QuickInjury } from "@/components/togo/InstInjuries";
 import { PracticesPanel, teamColor } from "@/components/togo/InstPractices";
 import { InstMatchesPanel } from "@/components/togo/InstMatches";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
@@ -163,16 +164,16 @@ function CoachModal({ initial, institutionMode, onClose, onSave }: {
     <Modal
       title={initial ? "Editar entrenador/a" : "Agregar entrenador/a"}
       onClose={onClose}
-      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!fullName.trim() || !validEmail || !gender || saving} onOk={async () => {
+      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={(initial ? !fullName.trim() : false) || !validEmail || !gender || saving} onOk={async () => {
         setSaving(true);
-        await onSave({ fullName: fullName.trim(), email: email.trim().toLowerCase(), specialty: specialty.trim() || null, role: institutionMode === "club" ? role : "coach", gender });
+        await onSave({ fullName: initial ? fullName.trim() : "", email: email.trim().toLowerCase(), specialty: specialty.trim() || null, role: institutionMode === "club" ? role : "coach", gender });
       }} />}
     >
-      <Field label="Nombre completo"><input style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
+      {initial ? <Field label="Nombre completo"><input style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field> : null}
       <Field label="Email">
         <input type="email" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@email.com" />
         <p style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 6, lineHeight: 1.5 }}>
-          Con este mail crea su cuenta de coach en TOGO y queda conectado solo: ve a los atletas {institutionMode === "club" ? "de sus equipos" : "que tenga asignados"} y les arma sesiones y programas.
+          {initial ? null : "Su nombre aparece cuando entra con su cuenta. "}Con este mail crea su cuenta de coach en TOGO y queda conectado solo: ve a los atletas {institutionMode === "club" ? "de sus equipos" : "que tenga asignados"} y les arma sesiones y programas.
         </p>
       </Field>
       {/* Preparador/a físico/a es cosa de clubes; en un gimnasio todos son entrenadores/as. */}
@@ -318,25 +319,30 @@ function MemberModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose
   const [saving, setSaving] = useState(false);
   // En el club el mail es obligatorio: con él el jugador entra a la app y queda conectado con sus entrenadores.
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const ok = fullName.trim() && (club ? validEmail : !email.trim() || validEmail);
+  const ok = club ? validEmail : email.trim() ? validEmail : Boolean(fullName.trim());
   return (
     <Modal
       title={club ? "Agregar atleta" : "Agregar miembro"}
       onClose={onClose}
       footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!ok || saving} onOk={async () => {
         setSaving(true);
-        await onSave({ fullName: fullName.trim(), email: email.trim().toLowerCase() || null, plan: club ? null : plan });
+        await onSave({ fullName: club ? "" : fullName.trim(), email: email.trim().toLowerCase() || null, plan: club ? null : plan });
       }} />}
     >
-      <Field label="Nombre completo"><input style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
       <Field label={club ? "Email" : "Email (opcional)"}>
         <input type="email" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@email.com" />
         {club ? (
           <p style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 6, lineHeight: 1.5 }}>
-            Con este mail entra a la app de TOGO y ve sus sesiones, sus partidos y lo que le cargue el cuerpo técnico.
+            Con este mail entra a la app de TOGO y ve sus sesiones, sus partidos y lo que le cargue el cuerpo técnico. Su nombre aparece cuando entra con su cuenta.
           </p>
         ) : null}
       </Field>
+      {club ? null : (
+        <Field label="Nombre (si no tiene mail)">
+          <input style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          <p style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 6, lineHeight: 1.5 }}>Si tiene mail, su nombre aparece cuando entra con su cuenta.</p>
+        </Field>
+      )}
       {club ? null : (
         <Field label="Plan">
           <select style={inputStyle} value={plan} onChange={(e) => setPlan(e.target.value)}>
@@ -348,7 +354,9 @@ function MemberModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose
   );
 }
 
-function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, canDelete }: { institutionId: string; mode: InstitutionMode; notify: (m: string) => void; goToSuscripcion: () => void; canWrite: boolean; canDelete: boolean }) {
+function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, canDelete, canLoadInjuries = false, canNutrition = false }: { institutionId: string; mode: InstitutionMode; notify: (m: string) => void; goToSuscripcion: () => void; canWrite: boolean; canDelete: boolean; canLoadInjuries?: boolean; canNutrition?: boolean }) {
+  const [injuryFor, setInjuryFor] = useState<{ id: string; name: string } | null>(null);
+  const [nutritionFor, setNutritionFor] = useState<{ id: string; name: string } | null>(null);
   const club = mode === "club";
   const noun = club ? "atleta" : "socio";
   const [members, setMembers] = useState<InstitutionMember[]>([]);
@@ -385,7 +393,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
   };
   // El club no maneja planes por atleta: sin columna Plan.
   // Club: alcanza con el equipo (los entrenadores vienen con el equipo) y no hay estados activo/pausado.
-  const gridCols = club ? "28px 2fr 1.4fr 32px" : "28px 2fr 1fr 1fr 1fr 32px";
+  const gridCols = club ? `28px 2fr 1.4fr ${canLoadInjuries || canNutrition ? "110px" : "32px"}` : "28px 2fr 1fr 1fr 1fr 32px";
 
   return (
     <div>
@@ -465,7 +473,15 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
               </span>
               </>
               )}
-              {canWrite ? (
+              {canNutrition ? (
+                <button type="button" onClick={() => setNutritionFor({ id: p.id, name: p.fullName })} style={{ fontSize: 12, color: "#0272B7", fontWeight: 600, whiteSpace: "nowrap" }}>
+                  Nutrición
+                </button>
+              ) : canLoadInjuries ? (
+                <button type="button" onClick={() => setInjuryFor({ id: p.id, name: p.fullName })} style={{ fontSize: 12, color: "#0272B7", fontWeight: 600, whiteSpace: "nowrap" }}>
+                  Cargar lesión
+                </button>
+              ) : canWrite ? (
                 <DotMenu options={[...(club ? [] : [p.status === "active" ? "Pausar" : "Reactivar"]), ...(canDelete ? ["Eliminar"] : [])]} onPick={(o) => {
                   if (o === "Eliminar") { deleteInstitutionMember(p.id).then(() => { notify(`${p.fullName} eliminado`); load(); resyncInstitutionBilling(institutionId, mode); }); return; }
                   const nextStatus = p.status === "active" ? "paused" : "active";
@@ -485,6 +501,12 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
           notify(`${noun === "atleta" ? "Atleta" : "Socio"} agregado ✓`);
           load();
         }} />
+      ) : null}
+      {injuryFor ? (
+        <QuickInjury institutionId={institutionId} memberId={injuryFor.id} name={injuryFor.name} onClose={() => setInjuryFor(null)} />
+      ) : null}
+      {nutritionFor ? (
+        <QuickNutrition memberId={nutritionFor.id} name={nutritionFor.name} canManage onClose={() => setNutritionFor(null)} />
       ) : null}
     </div>
   );
@@ -531,7 +553,10 @@ function TeamModal({ coaches, initial, onClose, onSave }: {
   );
 }
 
-function TeamsPanel({ institutionId, notify, canWrite }: { institutionId: string; notify: (m: string) => void; canWrite: boolean }) {
+function TeamsPanel({ institutionId, notify, canWrite, canLoadInjuries = false, canNutrition = false }: { institutionId: string; notify: (m: string) => void; canWrite: boolean; canLoadInjuries?: boolean; canNutrition?: boolean }) {
+  const [nutritionFor, setNutritionFor] = useState<{ id: string; name: string } | null>(null);
+  const [openTeam, setOpenTeam] = useState<InstitutionTeam | null>(null);
+  const [injuryFor, setInjuryFor] = useState<{ id: string; name: string } | null>(null);
   const [teams, setTeams] = useState<InstitutionTeam[]>([]);
   const [members, setMembers] = useState<InstitutionMember[]>([]);
   const [coaches, setCoaches] = useState<InstitutionCoach[]>([]);
@@ -562,8 +587,8 @@ function TeamsPanel({ institutionId, notify, canWrite }: { institutionId: string
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 14, padding: "0 32px 32px" }}>
           {list.map((t) => (
-            <div key={t.id} style={{ ...cardStyle, padding: 18 }}>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 10 }}>
+            <div key={t.id} onClick={() => setOpenTeam(t)} className="hover:shadow-md" style={{ ...cardStyle, padding: 18, cursor: "pointer", transition: "box-shadow .15s" }}>
+              <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 10 }}>
                 <div style={{ width: 38, height: 38, borderRadius: 10, background: "#F1F5F9", display: "grid", placeItems: "center" }}><Shield size={18} color="#374151" /></div>
                 {canWrite ? <DotMenu options={["Editar", "Eliminar"]} onPick={(o) => {
                   if (o === "Editar") setModal({ mode: "edit", team: t });
@@ -580,6 +605,55 @@ function TeamsPanel({ institutionId, notify, canWrite }: { institutionId: string
           ))}
         </div>
       )}
+
+      {openTeam ? (
+        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(15,23,42,0.25)" }} onClick={() => setOpenTeam(null)}>
+          <aside onClick={(e) => e.stopPropagation()} style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: 440, maxWidth: "100vw", background: "#FFF", boxShadow: "-12px 0 40px rgba(15,23,42,0.12)", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "18px 22px", borderBottom: "1px solid #E2E8F0" }}>
+              <div style={{ width: 38, height: 38, borderRadius: 10, background: "#F1F5F9", display: "grid", placeItems: "center" }}><Shield size={18} color="#374151" /></div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#111827" }}>{openTeam.name}</div>
+                <div style={{ fontSize: 12, color: "#94A3B8" }}>{countFor(openTeam.id)} atletas · {openTeam.coachName ?? "Sin entrenador/a"}</div>
+              </div>
+              <button type="button" aria-label="Cerrar" onClick={() => setOpenTeam(null)}><X size={18} color="#94A3B8" /></button>
+            </div>
+            <div style={{ flex: 1, overflowY: "auto", padding: "8px 22px 20px" }}>
+              {members.filter((m) => m.teamId === openTeam.id).length === 0 ? (
+                <p style={{ fontSize: 13, color: "#94A3B8", padding: "16px 0" }}>Este equipo todavía no tiene atletas.</p>
+              ) : (
+                members
+                  .filter((m) => m.teamId === openTeam.id)
+                  .sort((a, b) => a.fullName.localeCompare(b.fullName))
+                  .map((m) => (
+                    <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid #F8FAFC" }}>
+                      <Av name={m.fullName} size={32} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{m.fullName}</div>
+                        <div style={{ fontSize: 11, color: "#94A3B8" }}>{[m.position, m.email].filter(Boolean).join(" · ") || "—"}</div>
+                      </div>
+                      {canLoadInjuries ? (
+                        <button type="button" onClick={() => setInjuryFor({ id: m.id, name: m.fullName })} style={{ fontSize: 12, color: "#0272B7", fontWeight: 600 }}>
+                          Cargar lesión
+                        </button>
+                      ) : null}
+                      {canNutrition ? (
+                        <button type="button" onClick={() => setNutritionFor({ id: m.id, name: m.fullName })} style={{ fontSize: 12, color: "#0272B7", fontWeight: 600 }}>
+                          Nutrición
+                        </button>
+                      ) : null}
+                    </div>
+                  ))
+              )}
+            </div>
+          </aside>
+        </div>
+      ) : null}
+      {injuryFor ? (
+        <QuickInjury institutionId={institutionId} memberId={injuryFor.id} name={injuryFor.name} onClose={() => setInjuryFor(null)} />
+      ) : null}
+      {nutritionFor ? (
+        <QuickNutrition memberId={nutritionFor.id} name={nutritionFor.name} canManage onClose={() => setNutritionFor(null)} />
+      ) : null}
 
       {modal ? (
         <TeamModal
@@ -1460,7 +1534,6 @@ const STAFF_STATUS_LABEL: Record<StaffStatus, string> = { pending: "Invitación 
 
 function InviteStaffModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose: () => void; onSave: (input: { email: string; fullName: string | null; permission: StaffPermission }) => Promise<void> }) {
   const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
   const [permission, setPermission] = useState<StaffPermission>("reception");
   const [saving, setSaving] = useState(false);
   return (
@@ -1469,7 +1542,7 @@ function InviteStaffModal({ mode, onClose, onSave }: { mode: InstitutionMode; on
       <button
         type="button"
         disabled={saving || !email.trim()}
-        onClick={async () => { setSaving(true); try { await onSave({ email: email.trim(), fullName: fullName.trim() || null, permission }); } finally { setSaving(false); } }}
+        onClick={async () => { setSaving(true); try { await onSave({ email: email.trim().toLowerCase(), fullName: null, permission }); } finally { setSaving(false); } }}
         style={{ background: "#111827", color: "#FFFFFF", borderRadius: 8, padding: "0 16px", fontSize: 12, fontWeight: 600, border: 0, height: 36 }}
       >
         {saving ? "..." : "Invitar"}
@@ -1477,9 +1550,6 @@ function InviteStaffModal({ mode, onClose, onSave }: { mode: InstitutionMode; on
     </>}>
       <Field label="Email">
         <input style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@email.com" />
-      </Field>
-      <Field label="Nombre (opcional)">
-        <input style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </Field>
       <Field label="Permiso">
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1971,19 +2041,43 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
         {active === "Entrenadores" ? (
           <CoachesPanel institutionId={institution.id} institutionMode={institution.mode} notify={notify} goToSuscripcion={goToSuscripcion} canWrite={canWrite} />
         ) : active === "Equipos" ? (
-          <TeamsPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
+          <TeamsPanel institutionId={institution.id} notify={notify} canWrite={canWrite} canLoadInjuries={permission === "medical"} canNutrition={permission === "nutrition"} />
         ) : active === "Clases" ? (
           <ClassesPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Calendario" ? (
           <PracticesPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Atletas" || active === "Socios" ? (
-          <MembersPanel institutionId={institution.id} mode={institution.mode} notify={notify} goToSuscripcion={goToSuscripcion} canWrite={canEditMembers} canDelete={canWrite} />
+          <MembersPanel institutionId={institution.id} mode={institution.mode} notify={notify} goToSuscripcion={goToSuscripcion} canWrite={canEditMembers} canDelete={canWrite} canLoadInjuries={club && permission === "medical"} canNutrition={club && permission === "nutrition"} />
         ) : active === "Partidos" && club && canWrite ? (
           <InstMatchesPanel institutionId={institution.id} />
         ) : active === "Nutrición" && club && (canWrite || permission === "nutrition") ? (
-          <InstNutritionPanel institutionId={institution.id} canManage={canWrite || permission === "nutrition"} />
+          <InstNutritionPanel
+            institutionId={institution.id}
+            canManage={permission === "nutrition"}
+            staffBar={canWrite ? (
+              <StaffTeamBar
+                institutionId={institution.id}
+                permission="nutrition"
+                title="Nutricionistas"
+                addLabel="Agregar nutricionista"
+                roleHint="Va a poder cargar mediciones y pautas de los jugadores. Al invitarlo copiamos un link para que cree su cuenta."
+              />
+            ) : null}
+          />
         ) : active === "Lesiones" && canSeeInjuries ? (
-          <InjuriesPanel institutionId={institution.id} canManage={canWrite || permission === "medical"} />
+          <InjuriesPanel
+            institutionId={institution.id}
+            canManage={permission === "medical"}
+            staffBar={canWrite ? (
+              <StaffTeamBar
+                institutionId={institution.id}
+                permission="medical"
+                title="Cuerpo médico"
+                addLabel="Agregar médico/a o kinesiólogo/a"
+                roleHint="Va a poder cargar lesiones, evoluciones y altas, y ver a todos los jugadores. Al invitarlo copiamos un link para que cree su cuenta."
+              />
+            ) : null}
+          />
         ) : active === "Reportes" ? (
           <ReportsPanel institutionId={institution.id} mode={institution.mode} />
         ) : active === "Configuración" ? (

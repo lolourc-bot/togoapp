@@ -468,6 +468,41 @@ select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
 select pg_temp.check('El entrenador sí carga prácticas',
   pg_temp.try($q$insert into public.institution_practices (institution_id, team_id, practice_date, start_time, end_time) values ('20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000016', '2026-12-10', '18:00', '19:00')$q$));
 
+-- 19. Lesiones: solo el cuerpo médico carga (migración 0059) --------------------------------------------
+select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.check('El club ve las lesiones', exists (select 1 from public.athlete_injuries where id = '90000000-0000-0000-0000-000000000001'));
+select pg_temp.check('El club NO carga lesiones',
+  not pg_temp.try(format($q$insert into public.athlete_injuries (athlete_id, body_zone) values (%L, 'Rodilla')$q$, (select v from pg_temp.ids where k = 'j16'))));
+select pg_temp.check('El club NO edita lesiones', pg_temp.affected($q$update public.athlete_injuries set diagnosis = 'x' where id = '90000000-0000-0000-0000-000000000001'$q$) = 0);
+select pg_temp.act('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.check('El cuerpo médico sigue cargando lesiones',
+  pg_temp.try(format($q$insert into public.athlete_injuries (athlete_id, body_zone) values (%L, 'Tobillo')$q$, (select v from pg_temp.ids where k = 'j16'))));
+
+-- 20. Nutrición: solo nutricionistas cargan (migración 0060) ---------------------------------------------
+select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.check('El club ve la nutrición', exists (select 1 from public.athlete_measurements));
+select pg_temp.check('El club NO carga mediciones',
+  not pg_temp.try(format($q$insert into public.athlete_measurements (athlete_id, weight_kg) values (%L, 70)$q$, (select v from pg_temp.ids where k = 'j16'))));
+select pg_temp.check('El club NO carga pautas',
+  not pg_temp.try(format($q$insert into public.athlete_nutrition_notes (athlete_id, title) values (%L, 'x')$q$, (select v from pg_temp.ids where k = 'j16'))));
+select pg_temp.act('00000000-0000-0000-0000-0000000000b1');
+select pg_temp.check('El nutricionista sigue cargando',
+  pg_temp.try(format($q$insert into public.athlete_measurements (athlete_id, weight_kg) values (%L, 71)$q$, (select v from pg_temp.ids where k = 'j16'))));
+
+-- 21. "Me invitó un club" (migración 0061) ---------------------------------------------------------------
+select pg_temp.admin();
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b9', 'kine@test');
+insert into public.institution_staff (institution_id, email, permission) values ('20000000-0000-0000-0000-000000000001', 'kine@test', 'medical');
+select pg_temp.act('00000000-0000-0000-0000-0000000000b9');
+select pg_temp.check('Una kinesióloga invitada entra con su mail y queda vinculada como cuerpo médico',
+  (select staff and not coach and not member from public.claim_my_invitations()));
+select pg_temp.check('…y ya puede ver las lesiones', exists (select 1 from public.athlete_injuries));
+select pg_temp.admin();
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b8', 'libre@test');
+select pg_temp.act('00000000-0000-0000-0000-0000000000b8');
+select pg_temp.check('Un jugador invitado queda vinculado y va a la app de club',
+  (select member and member_mode = 'club' from public.claim_my_invitations()));
+
 -- Resultado -----------------------------------------------------------------------------------------------
 select pg_temp.admin();
 \pset format aligned

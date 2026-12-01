@@ -62,6 +62,15 @@ function Index() {
           .limit(1)
           .maybeSingle();
         if (athleteRow) { navigate({ to: "/hoy" }); return; }
+        // Club/gym staff (medical, nutrition, reception, full access) work in the institution panel.
+        const { data: staffRow } = await supabase
+          .from("institution_staff")
+          .select("id")
+          .eq("auth_user_id", session.user.id)
+          .eq("status", "active")
+          .limit(1)
+          .maybeSingle();
+        if (staffRow) { navigate({ to: "/institucion" }); return; }
         // En celular, el panel de coach es la app mobile (/coach-app), no el panel grande de
         // escritorio — el panel grande sigue existiendo tal cual para usar desde una compu.
         if (window.innerWidth < 768) { navigate({ to: "/coach-app" }); return; }

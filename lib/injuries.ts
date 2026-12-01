@@ -44,6 +44,8 @@ export type Injury = {
   availability: Availability;
   allowedWork: string | null;
   returnedAt: string | null;
+  /** Needs / had surgery (null = not specified). */
+  surgical: boolean | null;
 };
 
 export type InjuryUpdate = {
@@ -60,9 +62,10 @@ type Row = {
   id: string; institution_id: string; athlete_id: string; injury_date: string; body_zone: string; side: Injury["side"];
   injury_type: string | null; context: Injury["context"]; severity: Injury["severity"]; diagnosis: string | null;
   estimated_return: string | null; phase: InjuryPhase; availability: Availability; allowed_work: string | null;
-  returned_at: string | null; athletes?: { full_name: string } | null;
+  returned_at: string | null; athletes?: { full_name: string } | null; surgical?: boolean | null;
 };
-const SELECT = "id, institution_id, athlete_id, injury_date, body_zone, side, injury_type, context, severity, diagnosis, estimated_return, phase, availability, allowed_work, returned_at, athletes(full_name)";
+// "*" keeps optional columns (surgical, migration 0062) from breaking the query while a migration is pending.
+const SELECT = "*, athletes(full_name)";
 
 const toInjury = (r: Row): Injury => ({
   id: r.id,
@@ -81,6 +84,7 @@ const toInjury = (r: Row): Injury => ({
   availability: r.availability,
   allowedWork: r.allowed_work,
   returnedAt: r.returned_at,
+  surgical: r.surgical ?? null,
 });
 
 /** All injuries of an institution (medical panel), most recent first. */
@@ -151,6 +155,7 @@ export type NewInjury = {
   estimatedReturn: string | null;
   phase: InjuryPhase;
   allowedWork: string | null;
+  surgical: boolean | null;
 };
 
 export async function createInjury(institutionId: string, input: NewInjury): Promise<string> {
@@ -172,6 +177,7 @@ export async function createInjury(institutionId: string, input: NewInjury): Pro
       phase: input.phase,
       availability,
       allowed_work: input.allowedWork,
+      ...(input.surgical != null ? { surgical: input.surgical } : {}),
     })
     .select("id")
     .single();

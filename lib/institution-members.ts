@@ -1,3 +1,4 @@
+import { inviteeName } from "@/lib/invitee-name";
 import { supabase } from "@/lib/supabase";
 
 export type MemberBillingStatus = "none" | "pending" | "active" | "past_due" | "canceled";
@@ -41,10 +42,10 @@ export async function fetchInstitutionMembers(institutionId: string): Promise<In
   return (data as unknown as Row[]).map(rowToMember);
 }
 
-export async function createInstitutionMember(institutionId: string, input: { fullName: string; email: string | null; plan: string | null }): Promise<InstitutionMember> {
+export async function createInstitutionMember(institutionId: string, input: { fullName?: string | null; email: string | null; plan: string | null }): Promise<InstitutionMember> {
   const { data, error } = await supabase
     .from("institution_members")
-    .insert({ institution_id: institutionId, full_name: input.fullName, email: input.email, plan: input.plan })
+    .insert({ institution_id: institutionId, full_name: inviteeName(input.email, input.fullName), email: input.email, plan: input.plan })
     .select(SELECT)
     .single();
   if (error) throw error;

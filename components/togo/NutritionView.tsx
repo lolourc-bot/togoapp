@@ -18,6 +18,10 @@ import {
   type NoteKind,
   type NutritionNote,
 } from "@/lib/nutrition";
+import { supabase } from "@/lib/supabase";
+import { ageOn } from "@/lib/isak";
+import { IsakForm, saveErrorText } from "./IsakForm";
+import { IsakReport } from "./IsakReport";
 
 /**
  * A player's nutrition: evolution chart (one metric at a time), the measurements table and the guidelines.
@@ -100,6 +104,15 @@ export function NutritionView({ athleteId, canManage, viewer = "staff" }: { athl
   const [form, setForm] = useState<Record<string, string>>({ measuredAt: todayIso() });
   const [noteForm, setNoteForm] = useState<{ kind: NoteKind; title: string; body: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isakOpen, setIsakOpen] = useState(false);
+  const [athlete, setAthlete] = useState<{ name: string; birthdate: string | null } | null>(null);
+  useEffect(() => {
+    if (!canManage) return;
+    supabase.from("athletes").select("*").eq("id", athleteId).maybeSingle().then(({ data }) => {
+      const a = data as { full_name?: string; birthdate?: string | null } | null;
+      if (a) setAthlete({ name: a.full_name ?? "", birthdate: a.birthdate ?? null });
+    });
+  }, [athleteId, canManage]);
 
   const load = () =>
     Promise.all([fetchMeasurements([athleteId]), fetchNutritionNotes([athleteId])]).then(([m, n]) => {
@@ -141,8 +154,8 @@ export function NutritionView({ athleteId, canManage, viewer = "staff" }: { athl
       setForm({ measuredAt: todayIso() });
       setShowForm(false);
       load();
-    } catch {
-      toast.error("No se pudo guardar. Revisá que los valores sean razonables.");
+    } catch (e) {
+      toast.error(saveErrorText(e));
     } finally {
       setSaving(false);
     }
@@ -150,8 +163,23 @@ export function NutritionView({ athleteId, canManage, viewer = "staff" }: { athl
 
   const empty = measurements.length === 0 && notes.length === 0;
 
+  const lastIsak = [...measurements].reverse().find((m) => m.protocol === "isak") ?? null;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {isakOpen ? (
+        <IsakForm
+          athleteId={athleteId}
+          athleteName={athlete?.name}
+          defaultAge={ageOn(athlete?.birthdate, todayIso())}
+          previous={lastIsak?.isak ?? null}
+          onClose={() => setIsakOpen(false)}
+          onSaved={() => {
+            setIsakOpen(false);
+            load();
+          }}
+        />
+      ) : null}
       {empty && !canManage ? (
         <div style={{ ...card, padding: 24, textAlign: "center" }}>
           <Apple size={22} color="#CBD5E1" style={{ margin: "0 auto 8px" }} />
@@ -159,41 +187,10 @@ export function NutritionView({ athleteId, canManage, viewer = "staff" }: { athl
         </div>
       ) : null}
 
-      {last ? (
-        <div className="flex" style={{ ...card, overflow: "hidden" }}>
-          {METRICS.filter((mt) => mt.key !== "heightCm" && last[mt.key] != null).slice(0, 4).map((mt, i, arr) => {
-            const d = delta(last[mt.key], prev?.[mt.key] ?? null);
-            return (
-              <div key={mt.key} style={{ flex: 1, padding: "12px 0", textAlign: "center", borderRight: i < arr.length - 1 ? "1px solid #F1F5F9" : 0 }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: "#111827" }}>{fmtNum(last[mt.key], mt.unit)}</div>
-                <div style={{ fontSize: 11, color: "#94A3B8" }}>
-                  {mt.label}
-                  {d ? <span style={{ color: "#475569" }}> · {d > 0 ? "+" : ""}{String(d).replace(".", ",")}</span> : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {measurements.length > 0 ? (
-        <div style={{ ...card, padding: 14 }}>
-          <div className="flex items-center" style={{ gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", marginRight: 6 }}>Evolución · {meta.label}</span>
-            {available.map((mt) => (
-              <button key={mt.key} type="button" onClick={() => setMetric(mt.key)} style={{ height: 26, padding: "0 10px", borderRadius: 13, fontSize: 11.5, cursor: "pointer", border: `1px solid ${metric === mt.key ? BLUE : "#E2E8F0"}`, background: metric === mt.key ? "#E8F3FA" : "#FFF", color: metric === mt.key ? BLUE : "#475569" }}>
-                {mt.label}
-              </button>
-            ))}
-          </div>
-          <MetricChart points={points} unit={meta.unit} label={meta.label} />
-        </div>
-      ) : null}
-
       {canManage ? (
         showForm ? (
           <div style={{ ...card, padding: 14, background: "#F8FAFC" }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", marginBottom: 10 }}>Nueva medición</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", marginBottom: 10 }}>Medición rápida</div>
             <div className="grid" style={{ gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
               <label style={{ fontSize: 11, color: "#64748B" }}>Fecha<input type="date" style={{ ...input, marginTop: 4 }} value={form["measuredAt"] ?? ""} onChange={(e) => setForm((f) => ({ ...f, measuredAt: e.target.value }))} /></label>
               {METRICS.map((mt) => (
@@ -215,10 +212,48 @@ export function NutritionView({ athleteId, canManage, viewer = "staff" }: { athl
             </div>
           </div>
         ) : (
-          <button type="button" onClick={() => setShowForm(true)} style={{ height: 38, borderRadius: 10, border: "1px dashed #CBD5E1", background: "#FFF", fontSize: 13, color: "#374151", cursor: "pointer" }}>
-            + Cargar medición
-          </button>
+          <div className="flex" style={{ gap: 8 }}>
+            <button type="button" onClick={() => setIsakOpen(true)} style={{ flex: 1, height: 38, borderRadius: 10, border: 0, background: "#111827", fontSize: 13, fontWeight: 600, color: "#FFF", cursor: "pointer" }}>
+              + Medición completa (ISAK)
+            </button>
+            <button type="button" onClick={() => setShowForm(true)} style={{ flex: 1, height: 38, borderRadius: 10, border: "1px dashed #CBD5E1", background: "#FFF", fontSize: 13, color: "#374151", cursor: "pointer" }}>
+              + Medición rápida
+            </button>
+          </div>
         )
+      ) : null}
+
+      {last ? (
+        <div className="flex" style={{ ...card, overflow: "hidden" }}>
+          {METRICS.filter((mt) => mt.key !== "heightCm" && last[mt.key] != null).slice(0, 4).map((mt, i, arr) => {
+            const d = delta(last[mt.key], prev?.[mt.key] ?? null);
+            return (
+              <div key={mt.key} style={{ flex: 1, padding: "12px 0", textAlign: "center", borderRight: i < arr.length - 1 ? "1px solid #F1F5F9" : 0 }}>
+                <div style={{ fontSize: 18, fontWeight: 800, color: "#111827" }}>{fmtNum(last[mt.key], mt.unit)}</div>
+                <div style={{ fontSize: 11, color: "#94A3B8" }}>
+                  {mt.label}
+                  {d ? <span style={{ color: "#475569" }}> · {d > 0 ? "+" : ""}{String(d).replace(".", ",")}</span> : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <IsakReport key={measurements.filter((m) => m.protocol === "isak").length} measurements={measurements} />
+
+      {measurements.length > 0 ? (
+        <div style={{ ...card, padding: 14 }}>
+          <div className="flex items-center" style={{ gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", marginRight: 6 }}>Evolución · {meta.label}</span>
+            {available.map((mt) => (
+              <button key={mt.key} type="button" onClick={() => setMetric(mt.key)} style={{ height: 26, padding: "0 10px", borderRadius: 13, fontSize: 11.5, cursor: "pointer", border: `1px solid ${metric === mt.key ? BLUE : "#E2E8F0"}`, background: metric === mt.key ? "#E8F3FA" : "#FFF", color: metric === mt.key ? BLUE : "#475569" }}>
+                {mt.label}
+              </button>
+            ))}
+          </div>
+          <MetricChart points={points} unit={meta.unit} label={meta.label} />
+        </div>
       ) : null}
 
       {measurements.length > 0 ? (
@@ -236,7 +271,10 @@ export function NutritionView({ athleteId, canManage, viewer = "staff" }: { athl
             <tbody>
               {[...measurements].reverse().map((m) => (
                 <tr key={m.id} style={{ borderTop: "1px solid #F1F5F9" }} title={m.notes ?? undefined}>
-                  <td style={{ padding: "8px 12px", color: "#374151" }}>{fmtDay(m.measuredAt)}</td>
+                  <td style={{ padding: "8px 12px", color: "#374151", whiteSpace: "nowrap" }}>
+                    {fmtDay(m.measuredAt)}
+                    {m.protocol === "isak" ? <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: BLUE, background: "#E8F3FA", borderRadius: 5, padding: "1px 5px" }}>ISAK</span> : null}
+                  </td>
                   {available.map((mt) => (
                     <td key={mt.key} style={{ padding: "8px 10px", textAlign: "right", color: "#111827" }}>{fmtNum(m[mt.key], mt.unit)}</td>
                   ))}

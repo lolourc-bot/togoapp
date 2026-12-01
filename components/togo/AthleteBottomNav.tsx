@@ -8,6 +8,7 @@ import { ME, useCoachRequests } from "@/lib/coach-requests";
 import { hasUnreadMessages } from "@/lib/chat";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { useInstitutionMemberAuth } from "@/hooks/useInstitutionMemberAuth";
+import { InstitutionConsentGate } from "./InstitutionConsentGate";
 
 export type AthleteTab = "Training" | "Mensajes" | "Marketplace" | "Entrenamiento" | "Clases" | "Timer" | "Progreso" | "Perfil" | "Inicio" | "Calendario";
 
@@ -69,7 +70,13 @@ export function AthleteBottomNav({ active }: { active?: AthleteTab }) {
         ? ["Marketplace", "Timer", "Perfil"]
         : ["Training", "Timer", "Progreso", "Perfil"];
   const labels: NavTab[] = [base[0]!, "Mensajes", ...base.slice(1)];
-  return <AthleteNavBar labels={labels} current={current} running={running} unread={unread} athleteId={athleteId} />;
+  return (
+    <>
+      {/* Club / gym athletes accept who sees their data before using the app (on every athlete screen, since they all carry this bar). */}
+      {athleteId ? null : <InstitutionConsentGate />}
+      <AthleteNavBar labels={labels} current={current} running={running} unread={unread} athleteId={athleteId} />
+    </>
+  );
 }
 
 /** The athlete tab bar itself. `demo` renders inert tabs (no navigation) for the landing mockup. */

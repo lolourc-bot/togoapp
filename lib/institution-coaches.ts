@@ -1,3 +1,4 @@
+import { inviteeName } from "@/lib/invitee-name";
 import { supabase } from "@/lib/supabase";
 
 export type InstitutionCoachRole = "coach" | "pf";
@@ -48,11 +49,11 @@ export async function fetchInstitutionCoaches(institutionId: string): Promise<In
 
 export async function createInstitutionCoach(
   institutionId: string,
-  input: { fullName: string; email: string | null; specialty: string | null; role: InstitutionCoachRole; gender: "m" | "f" | null },
+  input: { fullName?: string | null; email: string | null; specialty: string | null; role: InstitutionCoachRole; gender: "m" | "f" | null },
 ): Promise<InstitutionCoach> {
   const { data, error } = await supabase
     .from("institution_coaches")
-    .insert({ institution_id: institutionId, full_name: input.fullName, email: input.email, specialty: input.specialty, role: input.role, gender: input.gender })
+    .insert({ institution_id: institutionId, full_name: inviteeName(input.email, input.fullName), email: input.email, specialty: input.specialty, role: input.role, gender: input.gender })
     .select("*")
     .single();
   if (error) throw error;

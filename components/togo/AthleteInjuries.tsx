@@ -123,6 +123,7 @@ export function AthleteInjuries({ athleteIds, viewer }: { athleteIds: string[]; 
               <div style={{ marginTop: 12, paddingLeft: 26, display: "flex", flexDirection: "column", gap: 12 }}>
                 {current ? <PhaseBar phase={i.phase} /> : null}
                 {i.diagnosis ? <div style={{ fontSize: 13, color: "#374151" }}><b>Diagnóstico:</b> {i.diagnosis}</div> : null}
+                {i.surgical ? <div style={{ fontSize: 13, color: "#374151" }}><b>Quirúrgica:</b> sí</div> : null}
                 {current && returnHint(i) ? <div style={{ fontSize: 13, color: "#374151" }}><b>Vuelta:</b> {returnHint(i)}</div> : null}
                 {current && i.allowedWork ? <div style={{ fontSize: 13, color: "#0272B7" }}><b>Puede trabajar:</b> {i.allowedWork}</div> : null}
                 <div>

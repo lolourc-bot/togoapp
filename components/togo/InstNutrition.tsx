@@ -13,7 +13,7 @@ const fmtDay = (iso: string) => {
   return `${Number(d)}/${Number(m)}/${y?.slice(2)}`;
 };
 
-export function InstNutritionPanel({ institutionId, canManage }: { institutionId: string; canManage: boolean }) {
+export function InstNutritionPanel({ institutionId, canManage, staffBar }: { institutionId: string; canManage: boolean; staffBar?: React.ReactNode }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Row | null>(null);
@@ -49,6 +49,7 @@ export function InstNutritionPanel({ institutionId, canManage }: { institutionId
       <Header title="Nutrición" count={`${measured}/${rows?.length ?? 0} con mediciones`}>
         <SearchBox q={q} setQ={setQ} />
       </Header>
+      {staffBar}
       <div style={{ margin: "0 32px 32px", background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 14, overflow: "hidden" }}>
         <div className="grid" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr", padding: "10px 20px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0", fontSize: 11, fontWeight: 600, color: "#94A3B8" }}>
           <span>Jugador</span>
@@ -108,6 +109,35 @@ export function InstNutritionPanel({ institutionId, canManage }: { institutionId
           </aside>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** One player's nutrition (drawer), opened from the club's Atletas or a team's roster. `memberId` is the club member. */
+export function QuickNutrition({ memberId, name, canManage, onClose }: { memberId: string; name: string; canManage: boolean; onClose: () => void }) {
+  const [athleteId, setAthleteId] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    supabase.from("athletes").select("id").eq("institution_member_id", memberId).maybeSingle()
+      .then(({ data }) => setAthleteId((data?.id as string | undefined) ?? null));
+  }, [memberId]);
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(15,23,42,0.25)" }} onClick={onClose}>
+      <aside onClick={(e) => e.stopPropagation()} style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: 640, maxWidth: "100vw", background: "#F8FAFC", boxShadow: "-12px 0 40px rgba(15,23,42,0.12)", display: "flex", flexDirection: "column" }}>
+        <div className="flex items-center" style={{ gap: 12, padding: "18px 22px", background: "#FFF", borderBottom: "1px solid #E2E8F0" }}>
+          <Av name={name} size={40} />
+          <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "#111827" }}>{name}</div>
+          <button type="button" aria-label="Cerrar" onClick={onClose}><X size={18} color="#94A3B8" /></button>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "16px 22px" }}>
+          {athleteId === undefined ? (
+            <p style={{ fontSize: 13, color: "#94A3B8" }}>Cargando…</p>
+          ) : athleteId === null ? (
+            <p style={{ fontSize: 13, color: "#94A3B8" }}>No encontramos a este jugador en TOGO todavía.</p>
+          ) : (
+            <NutritionView athleteId={athleteId} canManage={canManage} />
+          )}
+        </div>
+      </aside>
     </div>
   );
 }

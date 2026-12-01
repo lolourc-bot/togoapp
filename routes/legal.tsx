@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CLUB_VISIBILITY, GYM_VISIBILITY, type RoleVisibility } from "@/lib/data-consent";
 
 export const Route = createFileRoute("/legal")({
   head: () => ({
@@ -14,6 +15,20 @@ const h2: React.CSSProperties = { fontSize: 18, fontWeight: 700, color: "#111827
 const h3: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: "#111827", marginTop: 20, marginBottom: 6 };
 const p: React.CSSProperties = { fontSize: 14, color: "#374151", lineHeight: 1.7, marginBottom: 10 };
 const li: React.CSSProperties = { fontSize: 14, color: "#374151", lineHeight: 1.7, marginBottom: 6 };
+
+function RoleTable({ title, rows }: { title: string; rows: RoleVisibility[] }) {
+  return (
+    <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, overflow: "hidden", marginTop: 12 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", padding: "10px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>{title}</div>
+      {rows.map((r, i) => (
+        <div key={r.role} style={{ padding: "10px 14px", borderTop: i ? "1px solid #F1F5F9" : 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{r.role}</div>
+          <div style={{ fontSize: 13, color: "#475569", lineHeight: 1.6 }}>{r.sees}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function LegalPage() {
   return (
@@ -93,6 +108,24 @@ function LegalPage() {
         <h3 style={h3}>3. Con quién los compartimos</h3>
         <p style={p}>No vendemos tus datos. Los compartimos únicamente con los proveedores que hacen funcionar la Plataforma: Supabase (base de datos), Stripe y Mercado Pago (pagos), Anthropic (el modelo de IA detrás de Toguito), Strava, Google y Meta/WhatsApp (solo si vos activás esas integraciones).</p>
 
+        <h3 id="instituciones" style={h3}>3 bis. Si entrenás en un club o gimnasio</h3>
+        <p style={p}>
+          Cuando un club o gimnasio te suma a TOGO, la institución es la <strong>responsable</strong> de tus datos y TOGO actúa como <strong>encargado
+          del tratamiento</strong>: guardamos y mostramos los datos solo a las personas que la institución habilitó, según su rol. Algunos de esos datos son
+          <strong> datos de salud</strong> (lesiones, nutrición, mediciones corporales, bienestar y carga de entrenamiento), que la Ley 25.326 considera datos
+          sensibles: por eso, la primera vez que entrás, te pedimos que aceptes de forma expresa quién los ve, y guardamos la fecha y la versión de lo que
+          aceptaste. Esto es lo que puede ver cada rol:
+        </p>
+        <RoleTable title="Clubes" rows={CLUB_VISIBILITY} />
+        <RoleTable title="Gimnasios" rows={GYM_VISIBILITY} />
+        <ul style={{ paddingLeft: 20, margin: "10px 0 0" }}>
+          <li style={li}>Siempre ves todo lo tuyo.</li>
+          <li style={li}>Ninguna persona de otra institución, ni otros atletas, ven tus datos. TOGO no los vende ni los usa para publicidad.</li>
+          <li style={li}>Los datos de salud los cargan profesionales del club (cuerpo médico y nutricionistas), que son responsables de su confidencialidad.</li>
+          <li style={li}>Podés pedir acceder, corregir o borrar tus datos, o retirar tu consentimiento, escribiendo a tu institución o a soporte@togo.app. Si lo retirás, puede que la institución no pueda seguir tu entrenamiento por la app.</li>
+          <li style={li}>Si cambiamos qué ve cada rol, te lo vamos a volver a mostrar para que lo aceptes.</li>
+        </ul>
+
         <h3 style={h3}>4. Seguridad</h3>
         <p style={p}>Usamos conexiones cifradas y control de acceso por fila en la base de datos, de forma que cada usuario solo puede ver los datos que le corresponden.</p>
 
@@ -103,7 +136,7 @@ function LegalPage() {
         <p style={p}>Guardamos tus datos mientras tu cuenta esté activa. Si la eliminás, borramos o anonimizamos tus datos salvo que debamos conservar algo por obligación legal (ej: registros de facturación).</p>
 
         <h3 style={h3}>7. Menores de edad</h3>
-        <p style={p}>Los atletas menores de edad usan la Plataforma bajo la supervisión de su coach o institución, que es responsable de contar con el consentimiento correspondiente de madres, padres o tutores.</p>
+        <p style={p}>Los atletas menores de edad usan la Plataforma bajo la supervisión de su coach o institución, que es responsable de contar con el consentimiento correspondiente de madres, padres o tutores. Al entrar, el atleta declara ser mayor de 18 años o contar con esa autorización.</p>
 
         <h3 style={h3}>8. Cambios a esta política</h3>
         <p style={p}>Si hacemos cambios importantes, te vamos a avisar dentro de la Plataforma.</p>

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { FatEquation, IsakResults, Sex, Takes } from "@/lib/isak";
 
 /** Club nutrition (migration 0054): measurements over time and guidelines, loaded by the nutritionists. */
 
@@ -14,7 +15,13 @@ export type Measurement = {
   waistCm: number | null;
   notes: string | null;
   authorName: string | null;
+  /** "isak" = full measurement (raw takes + computed results, migration 0064). */
+  protocol: "rapida" | "isak";
+  isak: IsakRaw | null;
+  results: IsakResults | null;
 };
+
+export type IsakRaw = { sex: Sex | null; age: number | null; equation: FatEquation; takes: Takes };
 
 export type NoteKind = "pauta" | "suplementacion" | "objetivo" | "nota";
 export const NOTE_KIND_LABEL: Record<NoteKind, string> = { pauta: "Pauta", suplementacion: "Suplementación", objetivo: "Objetivo", nota: "Nota" };
@@ -46,6 +53,7 @@ const n = (v: unknown) => (v == null ? null : Number(v));
 type MRow = {
   id: string; athlete_id: string; measured_at: string; weight_kg: unknown; height_cm: unknown; body_fat_pct: unknown;
   muscle_mass_kg: unknown; skinfold_sum_mm: unknown; waist_cm: unknown; notes: string | null; author_name: string | null;
+  protocol?: string | null; isak?: IsakRaw | null; results?: IsakResults | null;
 };
 const toMeasurement = (r: MRow): Measurement => ({
   id: r.id,
@@ -59,6 +67,9 @@ const toMeasurement = (r: MRow): Measurement => ({
   waistCm: n(r.waist_cm),
   notes: r.notes,
   authorName: r.author_name,
+  protocol: r.protocol === "isak" ? "isak" : "rapida",
+  isak: r.isak ?? null,
+  results: r.results ?? null,
 });
 
 /** Oldest → newest, for charts. */
@@ -91,7 +102,7 @@ export async function fetchLatestMeasurements(institutionId: string): Promise<Ma
   return map;
 }
 
-export type MeasurementInput = Omit<Measurement, "id" | "athleteId" | "authorName">;
+export type MeasurementInput = Omit<Measurement, "id" | "athleteId" | "authorName" | "protocol" | "isak" | "results">;
 
 async function authorName() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -110,6 +121,30 @@ export async function addMeasurement(athleteId: string, m: MeasurementInput) {
     skinfold_sum_mm: m.skinfoldSumMm,
     waist_cm: m.waistCm,
     notes: m.notes,
+    author_name: await authorName(),
+  });
+  if (error) throw error;
+}
+
+const inRange = (v: number | null, lo: number, hi: number) => (v != null && v >= lo && v <= hi ? v : null);
+const r1 = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d);
+
+/** Full ISAK measurement: raw takes + results; the headline numbers also go to the usual columns. */
+export async function addIsakMeasurement(athleteId: string, input: { measuredAt: string; notes: string | null; raw: IsakRaw; results: IsakResults }) {
+  const v = input.results.values;
+  const { error } = await supabase.from("athlete_measurements").insert({
+    athlete_id: athleteId,
+    measured_at: input.measuredAt,
+    protocol: "isak",
+    isak: input.raw,
+    results: input.results,
+    weight_kg: r1(v.weight, 2),
+    height_cm: r1(v.height),
+    // The column only takes 2–70 %; an equation can land outside it with very low skinfolds (kept in `results`).
+    body_fat_pct: inRange(r1(input.results.fatPct), 2, 70),
+    skinfold_sum_mm: inRange(r1(input.results.sum6), 5, 400),
+    waist_cm: r1(v.waist),
+    notes: input.notes,
     author_name: await authorName(),
   });
   if (error) throw error;
