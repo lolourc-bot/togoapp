@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { STRIPE_ENABLED } from "@/lib/payments-config";
 import { isProgramCurrency, parsePriceInput } from "./program-price";
 import { MercadoPagoConfig, Preference } from "mercadopago";
 import { getStripeClient } from "@/lib/stripe-admin";
@@ -244,6 +245,7 @@ export const createDirectProgramPurchase = createServerFn({ method: "POST" })
       const { data: profile } = await admin.from("profiles").select("currency").eq("id", data.coachId).maybeSingle();
       currency = profile?.["currency"] === "ARS" ? "ARS" : "USD";
     }
+    if (!STRIPE_ENABLED) currency = "ARS";
     const processor = currency === "ARS" ? "mercadopago" : "stripe";
     const amountTotal = Math.round(priceNum * 100);
     const commissionAmount = Math.round(amountTotal * 0.15);

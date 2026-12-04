@@ -18,15 +18,21 @@ export const Route = createFileRoute("/api/stripe-webhook")({
       POST: async (ctx) => {
         const raw = await ctx.request.text();
         const sig = ctx.request.headers.get("stripe-signature");
-        const webhookSecret = process.env["STRIPE_WEBHOOK_SECRET"];
+        // Two Stripe destinations post here: "Your account" (TOGO's own events) and "Connected
+        // accounts" (club/gym member fees charged on their connected account). Each has its own secret.
+        const secrets = [process.env["STRIPE_WEBHOOK_SECRET"], process.env["STRIPE_CONNECT_WEBHOOK_SECRET"]].filter((s): s is string => !!s);
         const stripe = getStripeClient();
 
-        let event: Stripe.Event;
-        try {
-          event = stripe.webhooks.constructEvent(raw, sig!, webhookSecret!);
-        } catch {
-          return new Response("Webhook signature verification failed", { status: 400 });
+        let event: Stripe.Event | null = null;
+        for (const secret of secrets) {
+          try {
+            event = stripe.webhooks.constructEvent(raw, sig!, secret);
+            break;
+          } catch {
+            // try the next destination's secret
+          }
         }
+        if (!event) return new Response("Webhook signature verification failed", { status: 400 });
 
         const admin = getSupabaseAdmin();
 

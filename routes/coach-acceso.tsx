@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { BILLING_CURRENCIES } from "@/lib/payments-config";
 import { useRef, useState } from "react";
 import {
   Building2,
@@ -1228,7 +1229,7 @@ function CoachAccessFlow() {
                     ["ARS", "ARS $"],
                     ["USD", "USD $"],
                   ] as const
-                ).map(([c, label]) => {
+                ).filter(([c]) => BILLING_CURRENCIES.includes(c)).map(([c, label]) => {
                   const selected = currency === c;
                   return (
                     <button

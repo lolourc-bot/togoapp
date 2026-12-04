@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BILLING_CURRENCIES, billingCurrency } from "@/lib/payments-config";
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -246,7 +247,7 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
     fetchCoachAccount(coachId).then((acc) => {
       if (!acc) return;
       setEmail(acc.email);
-      setMoneda(acc.currency === "USD" ? "USD $" : "ARS $");
+      setMoneda(billingCurrency(acc.currency) === "USD" ? "USD $" : "ARS $");
       setZona(acc.timezone === "America/Argentina/Buenos_Aires" ? "América/Buenos Aires (UTC-3)" : acc.timezone);
     });
   }, [coachId]);
@@ -403,7 +404,7 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
           <div>
             <label style={FIELD_LABEL}>Moneda de cobro</label>
             <div style={{ display: "flex", gap: 8 }}>
-              {["ARS $", "USD $"].map((m) => {
+              {BILLING_CURRENCIES.map((c) => `${c} $`).map((m) => {
                 const sel = m === moneda;
                 return (
                   <button
@@ -588,7 +589,7 @@ function CobrosMarketplaceSection({ coachId }: { coachId: string | null }) {
       fetchCoachAccount(coachId),
     ]);
     setAccount(acc);
-    if (prof?.currency) setCurrency(prof.currency);
+    if (prof?.currency) setCurrency(billingCurrency(prof.currency));
     setLoading(false);
   };
 
@@ -836,7 +837,7 @@ function SuscripcionTab({ coachId }: { coachId: string | null }) {
     setSub(row as CoachSubscriptionRow | null);
     setAthleteCount(Number(count ?? 0));
     setPreviewCount(Number(count ?? 0));
-    if (account?.currency) setCurrency(account.currency);
+    if (account?.currency) setCurrency(billingCurrency(account.currency));
     setLoading(false);
   };
 

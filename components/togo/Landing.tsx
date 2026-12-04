@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { CONSUMER_CLAIMS_URL } from "@/lib/legal";
 import { useNavigate } from "@tanstack/react-router";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { ArrowRight, Building2, CalendarClock, Receipt, Users } from "@/components/togo/icons";
@@ -566,6 +567,9 @@ export function Landing() {
             <button type="button" onClick={() => navigate({ to: "/legal" })} className="hover:text-[#011726]">
               Términos y privacidad
             </button>
+            <button type="button" onClick={() => navigate({ to: "/arrepentimiento" })} className="hover:text-[#011726]">Botón de arrepentimiento</button>
+            <button type="button" onClick={() => navigate({ to: "/baja" })} className="hover:text-[#011726]">Botón de baja</button>
+            <a href={CONSUMER_CLAIMS_URL} target="_blank" rel="noreferrer" className="hover:text-[#011726]">Defensa del consumidor</a>
           </nav>
           <span>© TOGO {new Date().getFullYear()}</span>
         </div>

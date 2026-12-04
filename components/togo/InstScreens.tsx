@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { STRIPE_ENABLED } from "@/lib/payments-config";
 import {
   Search, Download, Plus, Calendar, MessageCircle, MoreHorizontal, X, Check, UserCheck, Users,
   TrendingUp, TrendingDown, Star, Upload, Link2, ArrowRight,
@@ -1164,7 +1165,7 @@ function BillingSection({ billing, setBilling, notify }: { billing: boolean; set
       {billing && (
         <>
           <Field label="Moneda">
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ ...inputStyle, width: 160 }}>{["ARS", "USD", "BRL", "CLP"].map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ ...inputStyle, width: 160 }}>{(STRIPE_ENABLED ? ["ARS", "USD", "BRL", "CLP"] : ["ARS"]).map((c) => <option key={c}>{c}</option>)}</select>
           </Field>
           <div>
             <div style={{ fontSize: 12, fontWeight: 500, color: "#374151", marginBottom: 6 }}>Precios de membresía</div>

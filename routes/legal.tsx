@@ -1,25 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CLUB_VISIBILITY, GYM_VISIBILITY, type RoleVisibility } from "@/lib/data-consent";
+import { CONSUMER_CLAIMS_URL, LEGAL, MARKETPLACE_COMMISSION_PCT } from "@/lib/legal";
 
 export const Route = createFileRoute("/legal")({
   head: () => ({
     meta: [
       { title: "Términos y Privacidad · TOGO" },
-      { name: "description", content: "Términos y condiciones de uso y política de privacidad de TOGO." },
+      { name: "description", content: "Términos y condiciones de uso, política de privacidad, arrepentimiento y baja de TOGO." },
     ],
   }),
   component: LegalPage,
 });
 
-const h2: React.CSSProperties = { fontSize: 18, fontWeight: 700, color: "#111827", marginTop: 32, marginBottom: 10 };
-const h3: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: "#111827", marginTop: 20, marginBottom: 6 };
+const h2: React.CSSProperties = { fontSize: 20, fontWeight: 600, color: "#111827", marginTop: 40, marginBottom: 10, scrollMarginTop: 20 };
+const h3: React.CSSProperties = { fontSize: 15, fontWeight: 600, color: "#111827", marginTop: 22, marginBottom: 6, scrollMarginTop: 20 };
 const p: React.CSSProperties = { fontSize: 14, color: "#374151", lineHeight: 1.7, marginBottom: 10 };
 const li: React.CSSProperties = { fontSize: 14, color: "#374151", lineHeight: 1.7, marginBottom: 6 };
+const a: React.CSSProperties = { color: "#0272B7" };
+const ul: React.CSSProperties = { paddingLeft: 20, margin: "0 0 10px" };
 
 function RoleTable({ title, rows }: { title: string; rows: RoleVisibility[] }) {
   return (
     <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, overflow: "hidden", marginTop: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", padding: "10px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>{title}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: "#111827", padding: "10px 14px", background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>{title}</div>
       {rows.map((r, i) => (
         <div key={r.role} style={{ padding: "10px 14px", borderTop: i ? "1px solid #F1F5F9" : 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{r.role}</div>
@@ -30,119 +33,320 @@ function RoleTable({ title, rows }: { title: string; rows: RoleVisibility[] }) {
   );
 }
 
+const Mail = () => <a href={`mailto:${LEGAL.email}`} style={a}>{LEGAL.email}</a>;
+
+/** "Nombre, CUIT …, domicilio …" with whatever is filled in lib/legal.ts. */
+const provider = () =>
+  [LEGAL.name || "TOGO", LEGAL.cuit && `CUIT ${LEGAL.cuit}`, LEGAL.address && `con domicilio en ${LEGAL.address}`].filter(Boolean).join(", ");
+
+const TOC: [string, string][] = [
+  ["terminos", "Términos y condiciones"],
+  ["arrepentimiento", "Arrepentimiento"],
+  ["baja", "Baja de suscripciones"],
+  ["marketplace", "Marketplace"],
+  ["privacidad", "Política de privacidad"],
+  ["instituciones", "Clubes y gimnasios"],
+  ["derechos", "Tus derechos"],
+];
+
 function LegalPage() {
   return (
     <div style={{ minHeight: "100vh", background: "#F8FAFC" }}>
-      <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 24px 80px" }}>
-        <Link to="/" style={{ fontSize: 13, color: "#2563EB", textDecoration: "none" }}>← Volver a TOGO</Link>
-        <h1 style={{ fontSize: 26, fontWeight: 800, color: "#111827", marginTop: 16 }}>Términos y Privacidad</h1>
-        <p style={{ ...p, color: "#94A3B8", marginTop: 6 }}>Última actualización: noviembre de 2026</p>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "40px 20px 80px" }}>
+        <Link to="/" style={{ fontSize: 13, color: "#0272B7", textDecoration: "none" }}>← Volver a TOGO</Link>
+        <h1 style={{ fontSize: 28, fontWeight: 600, color: "#111827", marginTop: 16 }}>Términos y Privacidad</h1>
+        <p style={{ ...p, color: "#64748B", marginTop: 6 }}>Última actualización: {LEGAL.updated}</p>
 
-        <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 12, padding: 14, marginTop: 20 }}>
-          <p style={{ fontSize: 13, color: "#92400E", lineHeight: 1.6, margin: 0 }}>
-            Este texto cubre los puntos esenciales del servicio de buena fe. Antes de operar con pagos reales a gran escala,
-            te recomendamos que un abogado lo revise y lo ajuste a tu situación específica (razón social, CUIT, domicilio legal).
+        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: "14px 16px", marginTop: 16 }}>
+          <p style={{ ...p, marginBottom: 6 }}>
+            TOGO es un servicio prestado por <strong>{provider()}</strong>. Contacto: <Mail />.
           </p>
+          <div className="flex flex-wrap" style={{ gap: "6px 14px", fontSize: 13 }}>
+            {TOC.map(([id, label]) => (
+              <a key={id} href={`#${id}`} style={{ ...a, textDecoration: "none" }}>{label}</a>
+            ))}
+          </div>
         </div>
 
-        <h2 id="terminos" style={h2}>Términos y Condiciones de uso</h2>
+        <div className="flex flex-wrap" style={{ gap: 10, marginTop: 14 }}>
+          <Link to="/arrepentimiento" style={{ fontSize: 13, fontWeight: 600, color: "#111827", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 10, padding: "8px 12px", textDecoration: "none" }}>Botón de arrepentimiento</Link>
+          <Link to="/baja" style={{ fontSize: 13, fontWeight: 600, color: "#111827", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 10, padding: "8px 12px", textDecoration: "none" }}>Botón de baja</Link>
+          <a href={CONSUMER_CLAIMS_URL} target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 600, color: "#111827", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 10, padding: "8px 12px", textDecoration: "none" }}>Defensa del consumidor</a>
+        </div>
 
-        <h3 style={h3}>1. Aceptación</h3>
-        <p style={p}>Al crear una cuenta o usar TOGO (la "Plataforma"), aceptás estos Términos y la Política de Privacidad descripta más abajo. Si no estás de acuerdo, no uses la Plataforma.</p>
+        {/* ───────────────────────── TÉRMINOS ───────────────────────── */}
+        <h2 id="terminos" style={h2}>Términos y condiciones de uso</h2>
 
-        <h3 style={h3}>2. Qué es TOGO</h3>
-        <p style={p}>TOGO es una plataforma de coaching deportivo que conecta coaches, atletas e instituciones (gimnasios/clubes) para planificar entrenamientos, hacer seguimiento de progreso, y —opcionalmente— comprar y vender programas de entrenamiento a través de un marketplace.</p>
-
-        <h3 style={h3}>3. Cuentas</h3>
-        <ul style={{ paddingLeft: 20, margin: 0 }}>
-          <li style={li}>Sos responsable de mantener la confidencialidad de tu contraseña y de toda actividad que ocurra en tu cuenta.</li>
-          <li style={li}>Los datos que cargues (nombre, email, datos de entrenamiento) tienen que ser reales y propios, o de un atleta que esté bajo tu supervisión directa como coach.</li>
-          <li style={li}>Si sos menor de edad, necesitás el consentimiento de un padre, madre o tutor para usar la Plataforma; el coach o la institución a cargo son responsables de gestionar ese consentimiento.</li>
-        </ul>
-
-        <h3 style={h3}>4. Planes, pagos y comisiones</h3>
-        <ul style={{ paddingLeft: 20, margin: 0 }}>
-          <li style={li}>Los pagos de suscripciones (coach/institución) y del marketplace se procesan a través de Stripe y/o Mercado Pago. TOGO no almacena números de tarjeta.</li>
-          <li style={li}>La venta de programas en el marketplace tiene una comisión de plataforma sobre cada transacción, informada en el momento de la publicación del programa.</li>
-          <li style={li}>Las suscripciones se renuevan automáticamente salvo que las canceles antes del próximo período de facturación.</li>
-          <li style={li}>No hay reembolsos automáticos por períodos ya iniciados, salvo que la ley aplicable indique lo contrario.</li>
-        </ul>
-
-        <h3 style={h3}>5. Contenido</h3>
-        <p style={p}>Los programas, sesiones, videos y textos que un coach carga en la Plataforma son de su autoría o cuentan con los derechos necesarios para publicarlos. Al publicar un programa en el marketplace, el coach le da a TOGO una licencia para mostrarlo y procesarlo dentro de la Plataforma, sin ceder la titularidad del contenido.</p>
-
-        <h3 style={h3}>6. Toguito (asistente con inteligencia artificial)</h3>
-        <p style={p}>Toguito es una herramienta de asistencia para planificar sesiones más rápido. Las sugerencias que genera no reemplazan el criterio profesional del coach, que sigue siendo el único responsable de revisar y validar cada sesión antes de que su atleta la reciba.</p>
-
-        <h3 style={h3}>7. Integraciones de terceros</h3>
-        <p style={p}>La Plataforma permite conectar servicios externos (Strava, Google Calendar, Mercado Pago, WhatsApp Business, entre otros). El uso de esos servicios está sujeto a sus propios términos y políticas; TOGO no controla ni es responsable de su funcionamiento.</p>
-
-        <h3 style={h3}>8. Uso aceptable</h3>
-        <p style={p}>No está permitido usar la Plataforma para actividades ilegales, para suplantar identidad, para subir contenido dañino u ofensivo, ni para intentar vulnerar su seguridad.</p>
-
-        <h3 style={h3}>9. Cancelación</h3>
-        <p style={p}>Podés dar de baja tu cuenta en cualquier momento escribiendo a soporte. TOGO puede suspender cuentas que incumplan estos Términos.</p>
-
-        <h3 style={h3}>10. Responsabilidad</h3>
-        <p style={p}>El entrenamiento físico conlleva riesgos. Cada coach es responsable del contenido y la seguridad de los programas que arma para sus atletas. TOGO provee la herramienta de planificación y seguimiento, pero no supervisa ni valida médicamente los programas cargados por los coaches. Usá la Plataforma bajo tu propio criterio y consultá a un profesional de la salud ante cualquier duda médica.</p>
-
-        <h3 style={h3}>11. Cambios a estos Términos</h3>
-        <p style={p}>Podemos actualizar estos Términos. Si el cambio es significativo, te vamos a avisar dentro de la Plataforma antes de que entre en vigencia.</p>
-
-        <h3 style={h3}>12. Ley aplicable</h3>
-        <p style={p}>Estos Términos se rigen por las leyes de la República Argentina.</p>
-
-        <h2 id="privacidad" style={h2}>Política de Privacidad</h2>
-
-        <h3 style={h3}>1. Qué datos recolectamos</h3>
-        <ul style={{ paddingLeft: 20, margin: 0 }}>
-          <li style={li}><strong>De cuenta:</strong> nombre, email, rol (coach/atleta/institución).</li>
-          <li style={li}><strong>De perfil y entrenamiento:</strong> peso, altura, fecha de nacimiento, sesiones, progreso, check-ins de bienestar (energía, sueño, estado del cuerpo) — los carga el propio usuario o su coach.</li>
-          <li style={li}><strong>De pago:</strong> procesado directamente por Stripe/Mercado Pago; TOGO guarda solo el estado de la transacción, nunca el número de tarjeta completo.</li>
-          <li style={li}><strong>De integraciones conectadas:</strong> si conectás Strava, traemos tus actividades para reflejarlas en tus sesiones de campo. Podés desconectarlo cuando quieras desde tu perfil.</li>
-        </ul>
-
-        <h3 style={h3}>2. Para qué los usamos</h3>
-        <p style={p}>Para darte el servicio (mostrarte tus sesiones, calcular tu progreso, procesar pagos), para comunicarnos con vos (notificaciones, soporte), y para mejorar la Plataforma.</p>
-
-        <h3 style={h3}>3. Con quién los compartimos</h3>
-        <p style={p}>No vendemos tus datos. Los compartimos únicamente con los proveedores que hacen funcionar la Plataforma: Supabase (base de datos), Stripe y Mercado Pago (pagos), Anthropic (el modelo de IA detrás de Toguito), Strava, Google y Meta/WhatsApp (solo si vos activás esas integraciones).</p>
-
-        <h3 id="instituciones" style={h3}>3 bis. Si entrenás en un club o gimnasio</h3>
+        <h3 style={h3}>1. Quién presta el servicio</h3>
         <p style={p}>
-          Cuando un club o gimnasio te suma a TOGO, la institución es la <strong>responsable</strong> de tus datos y TOGO actúa como <strong>encargado
-          del tratamiento</strong>: guardamos y mostramos los datos solo a las personas que la institución habilitó, según su rol. Algunos de esos datos son
-          <strong> datos de salud</strong> (lesiones, nutrición, mediciones corporales, bienestar y carga de entrenamiento), que la Ley 25.326 considera datos
-          sensibles: por eso, la primera vez que entrás, te pedimos que aceptes de forma expresa quién los ve, y guardamos la fecha y la versión de lo que
-          aceptaste. Esto es lo que puede ver cada rol:
+          La plataforma TOGO (la "Plataforma"), disponible en togo-training.com y sus aplicaciones, es operada por {provider()} ("TOGO", "nosotros").
+          Podés escribirnos a <Mail /> por cualquier consulta, reclamo o pedido.
+        </p>
+
+        <h3 style={h3}>2. Aceptación</h3>
+        <p style={p}>
+          Al crear una cuenta, ingresar o usar la Plataforma aceptás estos Términos y la Política de Privacidad. Si no estás de acuerdo, no la uses.
+          Si usás TOGO en nombre de un club, gimnasio u otra organización, declarás que tenés facultades para obligarla, y la aceptación vale también para ella.
+        </p>
+
+        <h3 style={h3}>3. Qué es TOGO</h3>
+        <p style={p}>TOGO es un software de planificación y seguimiento deportivo. Según tu cuenta, lo usás como:</p>
+        <ul style={ul}>
+          <li style={li}><strong>Coach:</strong> arma sesiones y programas, sigue a sus atletas y puede vender programas en el marketplace.</li>
+          <li style={li}><strong>Institución</strong> (club o gimnasio): gestiona planteles, socios, clases, prácticas, cuotas y su staff.</li>
+          <li style={li}><strong>Atleta, jugador o socio:</strong> recibe y registra sus entrenamientos, reserva clases y ve su progreso.</li>
+        </ul>
+        <p style={p}>
+          TOGO provee la herramienta. La relación de entrenamiento, el servicio deportivo y las cuotas son entre cada atleta y su coach o institución,
+          que son los responsables de esa relación.
+        </p>
+
+        <h3 style={h3}>4. Cuentas</h3>
+        <ul style={ul}>
+          <li style={li}>Tenés que tener 18 años o más, o usar la Plataforma con autorización de tu madre, padre o tutor (ver "Menores de edad").</li>
+          <li style={li}>Los datos que cargues tienen que ser verdaderos. Sos responsable de cuidar tu contraseña y de lo que se haga desde tu cuenta.</li>
+          <li style={li}>Un coach o institución solo puede cargar datos de personas con las que tiene una relación real de entrenamiento o membresía, y debe contar con su autorización.</li>
+          <li style={li}>Si detectás un uso no autorizado de tu cuenta, avisanos enseguida a <Mail />.</li>
+        </ul>
+
+        <h3 style={h3}>5. Planes pagos de TOGO</h3>
+        <ul style={ul}>
+          <li style={li}>Coaches e instituciones pueden contratar planes mensuales. El precio, la moneda y lo que incluye cada plan se informan antes de contratar, con impuestos incluidos cuando corresponda.</li>
+          <li style={li}>Los pagos se procesan con Mercado Pago o Stripe. TOGO no ve ni guarda los datos completos de tu tarjeta.</li>
+          <li style={li}>La suscripción se renueva automáticamente cada mes y se debita del medio de pago que autorizaste, hasta que la des de baja.</li>
+          <li style={li}>Si cambiamos el precio de un plan, te avisamos con al menos 30 días de anticipación, por mail o dentro de la Plataforma. Si no estás de acuerdo, podés dar de baja antes de que entre en vigencia, sin costo.</li>
+          <li style={li}>Si un cobro es rechazado, podemos reintentarlo y, si sigue sin pagarse, limitar las funciones pagas hasta que se regularice.</li>
+          <li style={li}>Al cambiar a un plan más chico, puede que tengas que reducir la cantidad de atletas o socios activos para ajustarte al nuevo límite.</li>
+        </ul>
+
+        <h3 id="arrepentimiento" style={h3}>6. Derecho de arrepentimiento</h3>
+        <p style={p}>
+          Si sos consumidor, podés revocar la contratación de un plan o la compra de un programa dentro de los <strong>10 días corridos</strong> desde
+          que contrataste, sin dar explicaciones y sin costo (art. 34 de la Ley 24.240 y art. 1110 del Código Civil y Comercial). Hacelo desde
+          el <Link to="/arrepentimiento" style={a}>Botón de arrepentimiento</Link>, sin necesidad de ingresar a tu cuenta, o escribiendo a <Mail />.
+          Te enviamos un código de trámite dentro de las 24 horas y te devolvemos el total pagado por el mismo medio de pago.
+        </p>
+
+        <h3 id="baja" style={h3}>7. Baja de suscripciones</h3>
+        <p style={p}>
+          Podés dar de baja tu plan en cualquier momento, por el mismo medio en que lo contrataste: desde Configuración → Suscripción (coaches y
+          clubes o gimnasios), o desde el <Link to="/baja" style={a}>Botón de baja</Link>. La baja frena los próximos
+          cobros; conservás el acceso pago hasta el final del período que ya abonaste. No se cobran cargos por dar de baja.
+        </p>
+
+        <h3 id="marketplace" style={h3}>8. Marketplace de programas</h3>
+        <ul style={ul}>
+          <li style={li}>En el marketplace, cada coach publica y vende sus propios programas. <strong>El vendedor es el coach</strong>; TOGO actúa como intermediario que provee la vidriera y el cobro.</li>
+          <li style={li}>TOGO cobra una comisión del <strong>{MARKETPLACE_COMMISSION_PCT}%</strong> del precio de cada venta. El coach recibe el resto, menos los cargos del procesador de pagos (Mercado Pago o Stripe), en la cuenta de cobro que conectó.</li>
+          <li style={li}>El coach es responsable de la descripción, el contenido y la calidad del programa, de cumplir lo que ofrece, y de sus obligaciones fiscales, incluida la facturación al comprador. TOGO factura su comisión al coach.</li>
+          <li style={li}>El comprador tiene derecho de arrepentimiento según el punto 6. Si corresponde un reembolso, se devuelve el total y la comisión de TOGO se revierte.</li>
+          <li style={li}>Los reclamos sobre un programa se dirigen primero al coach por el chat de la Plataforma; si no se resuelven, escribinos a <Mail /> y mediamos.</li>
+          <li style={li}>TOGO puede despublicar programas que incumplan estos Términos o generen reclamos reiterados.</li>
+        </ul>
+
+        <h3 style={h3}>9. Cuotas de clubes y gimnasios</h3>
+        <p style={p}>
+          Cuando un club o gimnasio cobra cuotas a sus socios a través de TOGO, el cobro se hace en la cuenta de Mercado Pago o Stripe de la
+          institución y el dinero va directamente a ella. TOGO no cobra comisión sobre esas cuotas ni interviene en el precio, los aumentos o
+          los reintegros, que son responsabilidad de la institución. Los reclamos por cuotas se dirigen a la institución.
+        </p>
+
+        <h3 style={h3}>10. Contenido y propiedad intelectual</h3>
+        <ul style={ul}>
+          <li style={li}>El software, la marca TOGO, el logo y el diseño de la Plataforma pertenecen a TOGO. No podés copiarlos, revenderlos ni hacer ingeniería inversa.</li>
+          <li style={li}>Lo que cargás (sesiones, programas, videos, textos, fotos) sigue siendo tuyo. Nos das una licencia no exclusiva y gratuita para guardarlo, mostrarlo y procesarlo solo para prestarte el servicio, y, si lo publicás en el marketplace, para mostrarlo a posibles compradores.</li>
+          <li style={li}>Declarás que tenés los derechos sobre lo que cargás. Si alguien considera que un contenido infringe sus derechos, puede escribirnos a <Mail /> y lo revisamos.</li>
+          <li style={li}>Quien compra un programa obtiene una licencia personal para usarlo; no puede revenderlo ni distribuirlo.</li>
+        </ul>
+
+        <h3 style={h3}>11. Salud y actividad física</h3>
+        <p style={p}>
+          La actividad física implica riesgos. Antes de empezar o cambiar un plan de entrenamiento, consultá a un médico y contá con el apto físico
+          que exija la normativa de tu jurisdicción. TOGO no presta servicios médicos ni de entrenamiento: los programas los arman coaches e
+          instituciones, que son responsables de su adecuación y seguridad, y la información de lesiones y nutrición la cargan los profesionales
+          de cada institución. Nada en la Plataforma reemplaza la consulta con un profesional de la salud. Ante dolor o malestar, detené la actividad.
+        </p>
+
+        <h3 style={h3}>12. Toguito (asistente con inteligencia artificial)</h3>
+        <p style={p}>
+          Toguito genera sugerencias automáticas para planificar más rápido. Puede equivocarse: el coach o la institución deben revisar y validar
+          cada sesión antes de asignarla. Las respuestas de Toguito no son consejo médico ni profesional.
+        </p>
+
+        <h3 style={h3}>13. Integraciones de terceros</h3>
+        <p style={p}>
+          Podés conectar servicios externos como Strava, Google Calendar, Mercado Pago, Stripe o WhatsApp. Su uso se rige por sus propios términos.
+          TOGO no es responsable por su funcionamiento, pero solo usa los datos que te pedimos autorizar y para lo que se indica en la Política de Privacidad.
+        </p>
+
+        <h3 style={h3}>14. Uso aceptable</h3>
+        <p style={p}>No está permitido:</p>
+        <ul style={ul}>
+          <li style={li}>usar la Plataforma para actividades ilegales, fraudes o para suplantar a otra persona;</li>
+          <li style={li}>cargar contenido ofensivo, discriminatorio, que infrinja derechos de terceros o datos de personas sin su autorización;</li>
+          <li style={li}>intentar acceder a cuentas o datos ajenos, vulnerar la seguridad o sobrecargar el servicio;</li>
+          <li style={li}>extraer datos de forma automatizada o revender el acceso a la Plataforma.</li>
+        </ul>
+
+        <h3 style={h3}>15. Suspensión y eliminación de la cuenta</h3>
+        <p style={p}>
+          Podés eliminar tu cuenta cuando quieras desde Perfil → Eliminar cuenta, o pidiéndolo a <Mail />. Podemos suspender o cerrar cuentas que
+          incumplan estos Términos, avisándote el motivo salvo que la ley o la seguridad lo impidan. Si cerramos tu cuenta sin que hayas incumplido
+          nada, te devolvemos la parte proporcional del período pago que no usaste.
+        </p>
+
+        <h3 style={h3}>16. Disponibilidad y responsabilidad</h3>
+        <p style={p}>
+          Trabajamos para que TOGO funcione siempre, pero puede haber interrupciones por mantenimiento, fallas de proveedores o causas ajenas.
+          En la medida en que la ley lo permita, TOGO no responde por daños indirectos ni por decisiones de entrenamiento tomadas por coaches,
+          instituciones o atletas. Nada de esto limita los derechos que te da la Ley 24.240 de Defensa del Consumidor.
+        </p>
+
+        <h3 style={h3}>17. Cambios a estos Términos</h3>
+        <p style={p}>
+          Podemos actualizar estos Términos. Si el cambio es importante, te avisamos dentro de la Plataforma o por mail al menos 15 días antes de
+          que entre en vigencia. Si no estás de acuerdo, podés dar de baja tu cuenta y tu plan sin costo.
+        </p>
+
+        <h3 style={h3}>18. Ley aplicable y reclamos</h3>
+        <p style={p}>
+          Estos Términos se rigen por las leyes de la República Argentina. Si sos consumidor, son competentes los tribunales de tu domicilio.
+          {LEGAL.courts ? ` Para coaches e instituciones que usan TOGO en su actividad profesional, son competentes los tribunales ordinarios de ${LEGAL.courts}.` : ""}
+        </p>
+        <p style={p}>
+          Podés hacer reclamos a <Mail />. Si sos consumidor, también podés hacerlos ante la autoridad de aplicación, en la{" "}
+          <a href={CONSUMER_CLAIMS_URL} target="_blank" rel="noreferrer" style={a}>Ventanilla Única Federal de Defensa del Consumidor</a>.
+        </p>
+
+        {/* ───────────────────────── PRIVACIDAD ───────────────────────── */}
+        <h2 id="privacidad" style={h2}>Política de privacidad</h2>
+
+        <h3 style={h3}>1. Responsable</h3>
+        <p style={p}>
+          El responsable de las bases de datos de TOGO es {provider()}. Para todo lo relacionado con tus datos personales, escribinos a <Mail />.
+          Cuando entrenás en un club o gimnasio, esa institución es responsable de los datos que carga sobre vos, y TOGO actúa como encargado del
+          tratamiento (ver "Clubes y gimnasios").
+        </p>
+
+        <h3 style={h3}>2. Qué datos tratamos</h3>
+        <ul style={ul}>
+          <li style={li}><strong>De cuenta:</strong> nombre, mail, teléfono si lo cargás, foto, tipo de cuenta y contraseña (guardada cifrada).</li>
+          <li style={li}><strong>De perfil y entrenamiento:</strong> fecha de nacimiento, peso, altura, objetivos, sesiones, series, cargas, marcas, asistencia, partidos y minutos jugados.</li>
+          <li style={li}><strong>De salud (datos sensibles):</strong> bienestar diario (sueño, energía, dolor), lesiones y su evolución, mediciones corporales y pautas de nutrición.</li>
+          <li style={li}><strong>De pagos:</strong> plan contratado, montos, fechas y estado de cada cobro. Los datos de tarjeta los procesan Mercado Pago o Stripe; TOGO no los recibe.</li>
+          <li style={li}><strong>De integraciones:</strong> actividades de Strava, eventos de Google Calendar o datos de WhatsApp, solo si las conectás.</li>
+          <li style={li}><strong>De mensajes:</strong> lo que escribís en el chat con tu coach, tu equipo o tu institución.</li>
+          <li style={li}><strong>Técnicos:</strong> dirección IP, dispositivo, navegador y registros de uso necesarios para la seguridad y el funcionamiento.</li>
+        </ul>
+
+        <h3 style={h3}>3. Para qué los usamos</h3>
+        <ul style={ul}>
+          <li style={li}>Prestarte el servicio: mostrar sesiones, calcular progreso, gestionar reservas, equipos y cuotas.</li>
+          <li style={li}>Procesar pagos, facturar y cumplir obligaciones legales y fiscales.</li>
+          <li style={li}>Enviarte avisos del servicio (sesiones, prácticas, pagos) según tus preferencias de notificación.</li>
+          <li style={li}>Dar soporte, prevenir fraudes y proteger la seguridad de la Plataforma.</li>
+          <li style={li}>Mejorar TOGO con estadísticas de uso agregadas, que no te identifican.</li>
+        </ul>
+        <p style={p}>No vendemos tus datos ni los usamos para publicidad de terceros.</p>
+
+        <h3 style={h3}>4. Datos de salud</h3>
+        <p style={p}>
+          Los datos de salud son datos sensibles según la Ley 25.326. Solo los tratamos con tu consentimiento expreso, que te pedimos la primera
+          vez que entrás a una institución, y guardamos la fecha y la versión de lo que aceptaste. Nadie está obligado a proporcionar datos sensibles:
+          podés no cargarlos o retirar tu consentimiento, aunque eso puede impedir que tu coach o institución hagan el seguimiento.
+        </p>
+
+        <h3 style={h3}>5. Con quién los compartimos</h3>
+        <p style={p}>Solo con quien necesita verlos para prestarte el servicio:</p>
+        <ul style={ul}>
+          <li style={li}><strong>Tu coach o institución</strong>, según los permisos de cada rol (ver "Clubes y gimnasios").</li>
+          <li style={li}><strong>Proveedores que hacen funcionar TOGO:</strong> Supabase (base de datos y autenticación), Hostinger (servidores), Mercado Pago y Stripe (pagos), Anthropic (el modelo de IA de Toguito), y Strava, Google y Meta/WhatsApp solo si activás esas integraciones.</li>
+          <li style={li}><strong>Autoridades</strong>, cuando una ley u orden judicial lo exija.</li>
+        </ul>
+        <p style={p}>
+          Algunos de estos proveedores guardan datos en servidores fuera de Argentina, principalmente en Estados Unidos. Elegimos proveedores
+          con niveles de seguridad adecuados y que se comprometen a usar los datos solo para prestarnos el servicio, conforme al art. 12 de la
+          Ley 25.326. Al aceptar esta política, consentís esa transferencia.
+        </p>
+
+        <h3 style={h3}>6. Inteligencia artificial</h3>
+        <p style={p}>
+          Cuando usás Toguito, enviamos a Anthropic lo que escribís y los datos necesarios para responder (por ejemplo, el historial de
+          entrenamiento del atleta sobre el que preguntás). Según sus condiciones comerciales, Anthropic no usa esos datos para entrenar sus modelos.
+        </p>
+
+        <h3 style={h3}>7. Google y Strava</h3>
+        <p style={p}>
+          Si conectás Google Calendar, usamos tu acceso solo para crear y actualizar en tu calendario los eventos de tus sesiones y clases. El uso
+          y la transferencia de la información recibida de las APIs de Google cumple con la{" "}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer" style={a}>Política de datos de usuario de los servicios de API de Google</a>,
+          incluidos los requisitos de uso limitado. Si conectás Strava, importamos tus actividades para registrar tus sesiones de campo y mostrárselas
+          a tu coach. Podés desconectar cualquiera de las dos desde tu perfil, y dejamos de acceder a ellas.
+        </p>
+
+        <h3 id="instituciones" style={h3}>8. Clubes y gimnasios</h3>
+        <p style={p}>
+          Cuando un club o gimnasio te suma a TOGO, la institución es la <strong>responsable</strong> de tus datos y TOGO actúa como{" "}
+          <strong>encargado del tratamiento</strong>: guardamos y mostramos los datos solo a las personas que la institución habilitó, según su rol.
+          La primera vez que entrás te pedimos que aceptes de forma expresa quién ve tus datos de salud. Esto es lo que puede ver cada rol:
         </p>
         <RoleTable title="Clubes" rows={CLUB_VISIBILITY} />
         <RoleTable title="Gimnasios" rows={GYM_VISIBILITY} />
-        <ul style={{ paddingLeft: 20, margin: "10px 0 0" }}>
+        <ul style={{ ...ul, marginTop: 10 }}>
           <li style={li}>Siempre ves todo lo tuyo.</li>
-          <li style={li}>Ninguna persona de otra institución, ni otros atletas, ven tus datos. TOGO no los vende ni los usa para publicidad.</li>
-          <li style={li}>Los datos de salud los cargan profesionales del club (cuerpo médico y nutricionistas), que son responsables de su confidencialidad.</li>
-          <li style={li}>Podés pedir acceder, corregir o borrar tus datos, o retirar tu consentimiento, escribiendo a tu institución o a togo.training@gmail.com. Si lo retirás, puede que la institución no pueda seguir tu entrenamiento por la app.</li>
+          <li style={li}>Nadie de otra institución ni otros atletas ven tus datos, salvo tu nombre y foto para tus compañeros de equipo.</li>
+          <li style={li}>Los datos de salud los cargan profesionales de la institución (cuerpo médico y nutricionistas), que deben guardar el secreto profesional.</li>
           <li style={li}>Si cambiamos qué ve cada rol, te lo vamos a volver a mostrar para que lo aceptes.</li>
+          <li style={li}>La institución se compromete a cargar solo datos de personas vinculadas a ella, con su autorización, y a usarlos solo para la actividad deportiva.</li>
         </ul>
 
-        <h3 style={h3}>4. Seguridad</h3>
-        <p style={p}>Usamos conexiones cifradas y control de acceso por fila en la base de datos, de forma que cada usuario solo puede ver los datos que le corresponden.</p>
+        <h3 style={h3}>9. Seguridad</h3>
+        <p style={p}>
+          Usamos conexiones cifradas (HTTPS), contraseñas cifradas y reglas de acceso en la base de datos para que cada persona vea solo lo que
+          le corresponde. Ningún sistema es 100% seguro: si ocurre un incidente que afecte tus datos, te vamos a avisar y vamos a informar a la
+          autoridad cuando corresponda.
+        </p>
 
-        <h3 style={h3}>5. Tus derechos</h3>
-        <p style={p}>Conforme a la Ley 25.326 de Protección de Datos Personales de Argentina, podés pedirnos acceder, corregir o eliminar tus datos escribiéndonos a soporte. El titular de los datos personales tiene la facultad de ejercer el derecho de acceso de forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo.</p>
+        <h3 style={h3}>10. Cuánto tiempo los guardamos</h3>
+        <p style={p}>
+          Mientras tu cuenta esté activa. Si la eliminás, borramos o anonimizamos tus datos en un plazo de 30 días, salvo lo que debamos conservar
+          por obligación legal (por ejemplo, los registros de pagos y facturación, durante los plazos que fija la ley fiscal). Las copias de
+          seguridad se eliminan en sus ciclos normales.
+        </p>
 
-        <h3 style={h3}>6. Retención</h3>
-        <p style={p}>Guardamos tus datos mientras tu cuenta esté activa. Si la eliminás, borramos o anonimizamos tus datos salvo que debamos conservar algo por obligación legal (ej: registros de facturación).</p>
+        <h3 style={h3}>11. Cookies y almacenamiento local</h3>
+        <p style={p}>
+          Usamos cookies y almacenamiento del navegador solo para mantener tu sesión iniciada y recordar preferencias. No usamos cookies de
+          publicidad ni de rastreo de terceros.
+        </p>
 
-        <h3 style={h3}>7. Menores de edad</h3>
-        <p style={p}>Los atletas menores de edad usan la Plataforma bajo la supervisión de su coach o institución, que es responsable de contar con el consentimiento correspondiente de madres, padres o tutores. Al entrar, el atleta declara ser mayor de 18 años o contar con esa autorización.</p>
+        <h3 style={h3}>12. Menores de edad</h3>
+        <p style={p}>
+          Los menores de 18 años pueden usar TOGO solo con autorización de su madre, padre o tutor. Cuando un club o gimnasio suma a un menor, la
+          institución es responsable de contar con esa autorización. Si sos madre, padre o tutor y querés acceder a los datos de un menor a tu
+          cargo, corregirlos o borrarlos, escribinos a <Mail />.
+        </p>
 
-        <h3 style={h3}>8. Cambios a esta política</h3>
-        <p style={p}>Si hacemos cambios importantes, te vamos a avisar dentro de la Plataforma.</p>
+        <h3 id="derechos" style={h3}>13. Tus derechos</h3>
+        <p style={p}>
+          Podés pedir <strong>acceso</strong> a tus datos, su <strong>rectificación</strong>, <strong>actualización</strong> o{" "}
+          <strong>supresión</strong>, y retirar tu consentimiento, escribiendo a <Mail /> desde el mail de tu cuenta. Respondemos los pedidos de
+          acceso dentro de los 10 días corridos y los de rectificación o supresión dentro de los 5 días hábiles, como indica la Ley 25.326. También
+          podés eliminar tu cuenta directamente desde Perfil.
+        </p>
+        <p style={{ ...p, fontSize: 13, color: "#475569", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 10, padding: "12px 14px" }}>
+          El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no
+          inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la
+          Ley N° 25.326. La AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N° 25.326, tiene la
+          atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las
+          normas vigentes en materia de protección de datos personales.
+        </p>
 
-        <h3 style={h3}>9. Contacto</h3>
-        <p style={p}>Para cualquier consulta sobre estos Términos o tus datos personales, escribinos a <a href="mailto:togo.training@gmail.com" style={{ color: "#2563EB" }}>togo.training@gmail.com</a>.</p>
+        <h3 style={h3}>14. Cambios a esta política</h3>
+        <p style={p}>Si hacemos cambios importantes, te avisamos dentro de la Plataforma o por mail antes de que entren en vigencia.</p>
+
+        <h3 style={h3}>15. Contacto</h3>
+        <p style={p}>Para cualquier consulta sobre estos Términos o tus datos personales, escribinos a <Mail />.</p>
       </div>
     </div>
   );

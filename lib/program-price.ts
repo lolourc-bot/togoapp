@@ -1,3 +1,5 @@
+import { STRIPE_ENABLED } from "@/lib/payments-config";
+
 /**
  * Marketplace program prices. The amount is stored as a plain number string ("8500", "24.99") plus a currency code;
  * older rows may hold free text like "$8.500", which parsePriceInput still understands.
@@ -8,6 +10,8 @@ export const PROGRAM_CURRENCIES = [
   { code: "USD", label: "Dólares (USD)", note: "Se cobra con Stripe" },
   { code: "EUR", label: "Euros (EUR)", note: "Se cobra con Stripe" },
 ] as const;
+/** What a coach can pick today (only pesos while Stripe is off). */
+export const PROGRAM_CURRENCY_OPTIONS = PROGRAM_CURRENCIES.filter((c) => STRIPE_ENABLED || c.code === "ARS");
 export type ProgramCurrency = (typeof PROGRAM_CURRENCIES)[number]["code"];
 
 export const isProgramCurrency = (c: unknown): c is ProgramCurrency =>

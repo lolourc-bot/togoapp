@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BILLING_CURRENCIES } from "@/lib/payments-config";
 import { CreditCard, RefreshCw } from "@/components/togo/icons";
 
 export function PricingSection({
@@ -81,7 +82,7 @@ export function PricingSection({
           Precio
         </label>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {["ARS", "USD"].map((c) => (
+          {BILLING_CURRENCIES.map((c) => (
             <button
               key={c}
               type="button"

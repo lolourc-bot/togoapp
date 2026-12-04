@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/mp-webhook")({
         const accessToken = process.env["MERCADOPAGO_ACCESS_TOKEN"]!;
         const client = new MercadoPagoConfig({ accessToken });
 
-        if (topic === "preapproval") {
+        if (topic === "preapproval" || topic === "subscription_preapproval") {
           const preapproval = new PreApproval(client);
           const result = await preapproval.get({ id: dataId });
           const statusMap: Record<string, string> = { authorized: "active", paused: "canceled", cancelled: "canceled", pending: "incomplete" };

@@ -1,4 +1,5 @@
 import { toast as sonnerToast } from "sonner";
+import { billingCurrency } from "@/lib/payments-config";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { InstOnboarding } from "@/components/togo/Onboarding";
@@ -1254,7 +1255,7 @@ function InstitutionSubscriptionSection({ institution }: { institution: Institut
     setMemberCount(members ?? 0);
     setCoachCount(coaches ?? 0);
     setPreviewCount(members ?? 0);
-    if (profile?.currency) setCurrency(profile.currency);
+    if (profile?.currency) setCurrency(billingCurrency(profile.currency));
     setLoading(false);
   };
 
@@ -1668,7 +1669,7 @@ function InstitutionCajaSection({ institutionId, mode, canWrite }: { institution
     ]);
     if (inst?.owner_id) {
       const { data: profile } = await supabase.from("profiles").select("currency").eq("id", inst.owner_id).maybeSingle();
-      if (profile?.currency) setCurrency(profile.currency);
+      if (profile?.currency) setCurrency(billingCurrency(profile.currency));
     }
     setAccount(acc);
     setMembers(m);

@@ -11,7 +11,7 @@ import {
   type ProgramLevel,
 } from "@/lib/marketplace";
 import { COVER_MAX_MB, uploadProgramCover } from "@/lib/program-covers";
-import { PROGRAM_CURRENCIES, formatProgramPrice, isProgramCurrency, parsePriceInput, type ProgramCurrency } from "@/lib/program-price";
+import { PROGRAM_CURRENCIES, PROGRAM_CURRENCY_OPTIONS, formatProgramPrice, isProgramCurrency, parsePriceInput, type ProgramCurrency } from "@/lib/program-price";
 
 /**
  * Lab → program menu → "Publicar en marketplace": name, sport/discipline (athletes filter by it), level, price and
@@ -199,7 +199,7 @@ export function PublishProgramModal({
                   className="rounded-[10px] border px-3 text-[13px] outline-none focus:border-[#0272B7]"
                   style={{ ...fieldStyle, width: 190, flexShrink: 0 }}
                 >
-                  {PROGRAM_CURRENCIES.map((c) => (
+                  {PROGRAM_CURRENCY_OPTIONS.map((c) => (
                     <option key={c.code} value={c.code}>{c.label}</option>
                   ))}
                 </select>
