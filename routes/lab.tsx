@@ -19,7 +19,7 @@ import {
   Clock,
   X,
   Check,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { LabCanvas, type LabCanvasHandle } from "@/components/togo/LabCanvas";

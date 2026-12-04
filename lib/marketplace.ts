@@ -2,6 +2,8 @@ import { supabase } from "@/lib/supabase";
 import { parsePriceInput } from "@/lib/program-price";
 
 export type Modality = "Online" | "Presencial" | "Ambas";
+/** How a modality reads to athletes ("Ambas" alone is unclear outside the coach's editor). */
+export const modalityLabel = (m: Modality | null | undefined) => (m === "Ambas" ? "Online y presencial" : m ?? "");
 export type ProgramLevel = "Principiante" | "Intermedio" | "Avanzado";
 export type PaymentType = "unico" | "sub";
 

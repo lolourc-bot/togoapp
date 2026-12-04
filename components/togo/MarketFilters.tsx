@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "@/components/togo/icons";
 
 export type MktCoach = { name: string; spec: string; athletes: number; online: boolean; tags: string[]; mod: "Online" | "Presencial" | "Ambas"; price: number; years: number; days: string[] };
 export type SortKey = "priceAsc" | "priceDesc" | "athletes" | "years";

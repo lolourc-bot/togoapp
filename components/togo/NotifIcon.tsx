@@ -1,4 +1,4 @@
-import { AlertCircle, Bell, Calendar, CheckCircle, Clock, CreditCard, MessageCircle, Star, UserCheck, UserPlus, Users } from "lucide-react";
+import { AlertCircle, Bell, Calendar, CheckCircle, Clock, CreditCard, MessageCircle, Star, UserCheck, UserPlus, Users } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { NOTIF_STYLE } from "@/lib/notifications";
 

@@ -1,4 +1,4 @@
-import { Clock, Zap } from "lucide-react";
+import { Clock, Zap } from "@/components/togo/icons";
 import { Link } from "@tanstack/react-router";
 import type { FeedItem } from "@/lib/dashboard";
 

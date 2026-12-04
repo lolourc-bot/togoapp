@@ -8,7 +8,7 @@ import {
   Plus,
   Trash2,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { EditPriceModal } from "@/components/togo/MarketplacePricing";
 import { ProgramCalendar } from "@/components/togo/ProgramCalendar";
 

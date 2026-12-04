@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ImagePlus, Link as LinkIcon, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { ImagePlus, Link as LinkIcon, Pencil, Play, Plus, Search, Trash2, X } from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { BrandLogo } from "@/components/togo/BrandLogo";
 import { VideoField } from "@/components/togo/VideoField";

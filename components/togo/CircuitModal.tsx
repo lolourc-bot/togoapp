@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NAME_TAKEN_MSG, isNameTaken } from "@/lib/unique-name";
-import { Check, GripVertical, Link, Play, Trash2 } from "lucide-react";
+import { Check, GripVertical, Link, Play, Trash2 } from "@/components/togo/icons";
 import { fetchLibraryExercises, type LibraryExercise } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, HeartPulse } from "lucide-react";
+import { ChevronDown, ChevronRight, HeartPulse } from "@/components/togo/icons";
 import {
   AVAILABILITY,
   PHASES,

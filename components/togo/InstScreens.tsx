@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Download, Plus, Calendar, MessageCircle, MoreHorizontal, X, Check, UserCheck, Users,
   TrendingUp, TrendingDown, Star, Upload, Link2, ArrowRight,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { COACHES as GYM_COACHES, MEMBER_NAMES, initials } from "@/lib/gym-classes";
 import { useCoachRequests, assignCoach, type CoachRequest } from "@/lib/coach-requests";
 import { AssignModal } from "./GymMembers";

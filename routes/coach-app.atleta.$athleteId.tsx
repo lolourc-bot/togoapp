@@ -4,7 +4,7 @@ import { AvailabilityBadge } from "@/components/togo/AthleteInjuries";
 import { PHASE_LABEL, fetchActiveInjuriesByAthlete, returnHint, type Injury } from "@/lib/injuries";
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, MoreVertical, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, MoreVertical, Plus, Trash2 } from "@/components/togo/icons";
 import { toast } from "sonner";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";

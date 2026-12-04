@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NAME_TAKEN_MSG, isNameTaken } from "@/lib/unique-name";
-import { Link as LinkIcon, X } from "lucide-react";
+import { Link as LinkIcon, X } from "@/components/togo/icons";
 import { VideoField } from "./VideoField";
 import { MOVEMENT_PATTERNS, EQUIPMENT_OPTIONS, LATERALITY_OPTIONS } from "@/lib/exercise-data";
 

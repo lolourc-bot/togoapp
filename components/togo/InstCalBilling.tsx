@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Trash2, X, Calendar, MapPin, User, Download, DollarSign, CheckCircle, AlertCircle, Clock, Users, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Trash2, X, Calendar, MapPin, User, Download, DollarSign, CheckCircle, AlertCircle, Clock, Users, Search } from "@/components/togo/icons";
 import {
   Av, Header, FChip, Pill, DotMenu, Modal, ModalFooter, Field, ChipPicker, Toggle36,
   card, outlineBtn, darkBtn, inputStyle, INITIAL_TEAMS, CLUB_COACHES, SPORT_COLORS, PLAN_STYLE,

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { LoginShowcase } from "@/components/togo/LoginShowcase";
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, User, Users, Building2 } from "lucide-react";
+import { Eye, EyeOff, User, Users, Building2 } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 
 type LoginSearch = { modo?: "registro" | "invitacion"; rol?: "institucion" };

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, ChevronDown, Search, X, Zap } from "lucide-react";
+import { CheckCircle2, ChevronDown, Search, X, Zap } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { EMPTY_FILTERS, FilterSheet, FiltersButton, activeChips, matchFilters, sortCoaches, type MktCoach, type MktFilters } from "./MarketFilters";
 import { AthleteBottomNav } from "./AthleteBottomNav";

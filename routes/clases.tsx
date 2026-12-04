@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, CalendarCheck, CheckCircle, ChevronLeft, Clock, MapPin, User, Users } from "lucide-react";
+import { Calendar, CalendarCheck, CheckCircle, ChevronLeft, Clock, MapPin, User, Users } from "@/components/togo/icons";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { useInstitutionMemberAuth } from "@/hooks/useInstitutionMemberAuth";
 import { fetchInstitutionById, type Institution } from "@/lib/institutions";

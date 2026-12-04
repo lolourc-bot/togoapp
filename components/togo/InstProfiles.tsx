@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   ChevronLeft, ChevronRight, MessageCircle, MoreHorizontal, CreditCard, Calendar, User, Mail, Phone, Users, Shirt,
   Briefcase, CheckCircle, AlertCircle,
-} from "lucide-react";
+} from "@/components/togo/icons";
 
 type Notify = (m: string) => void;
 type Row = [React.ComponentType<{ size?: number; color?: string }>, string, React.ReactNode];

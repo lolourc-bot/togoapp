@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Compass } from "lucide-react";
+import { Compass } from "@/components/togo/icons";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { MarketplaceSearchBar } from "@/components/togo/MarketplaceSearchBar";
@@ -8,7 +8,7 @@ import {
   FiltersButton, FilterSheet, matchFilters, sortCoaches, activeChips, EMPTY_FILTERS,
   type MktCoach, type MktFilters,
 } from "@/components/togo/MarketFilters";
-import { fetchPublicCoaches, type PublicCoachSummary } from "@/lib/marketplace";
+import { fetchPublicCoaches, modalityLabel, type PublicCoachSummary } from "@/lib/marketplace";
 
 const SHORT_DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -119,7 +119,7 @@ export function ExplorarScreen() {
                   <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{c.specialty || "Sin especialidad"}</div>
                   <div className="flex items-center" style={{ gap: 6, marginTop: 4 }}>
                     <span style={{ fontSize: 11, color: "#64748B" }}>{c.athleteCount} atletas</span>
-                    {c.modality ? <span style={{ fontSize: 11, color: "#CBD5E1" }}>· {c.modality}</span> : null}
+                    {c.modality ? <span style={{ fontSize: 11, color: "#CBD5E1" }}>· {modalityLabel(c.modality)}</span> : null}
                   </div>
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#111827", flexShrink: 0, textAlign: "right" }}>{money(c.minPrice ?? 0)}</div>

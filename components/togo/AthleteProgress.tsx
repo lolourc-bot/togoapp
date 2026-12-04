@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, ChevronDown, Search, Trophy, X, Zap } from "lucide-react";
+import { Calendar, ChevronDown, Search, Trophy, X, Zap } from "@/components/togo/icons";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchAthleteProgress, computeProfileStats, parseWeight, type AthleteProgressRaw } from "@/lib/athlete-progress";
 

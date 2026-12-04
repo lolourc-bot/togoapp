@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Monitor } from "lucide-react";
+import { Monitor } from "@/components/togo/icons";
 import { SessionEditor, type LoadedExercise } from "../SessionEditor";
 import { fetchTogoLibrary, type LibraryExercise } from "@/lib/exercise-data";
 import { LookOnly } from "./LookOnly";

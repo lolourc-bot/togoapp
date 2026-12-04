@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import {
   Camera, Building2, Plus, Trash2, CheckCircle, ChevronRight, UserPlus, LayoutDashboard, Users,
-} from "lucide-react";
+} from "@/components/togo/icons";
 
 const label: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: "#374151", marginBottom: 6, display: "block" };
 const input: React.CSSProperties = { width: "100%", height: 40, border: "1px solid #E2E8F0", borderRadius: 9, padding: "0 12px", fontSize: 13, color: "#374151", outline: "none", background: "#FFF" };

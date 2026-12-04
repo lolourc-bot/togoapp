@@ -13,7 +13,7 @@ import {
   Star,
   User,
   Users,
-} from "lucide-react";
+} from "@/components/togo/icons";
 
 export const Route = createFileRoute("/coach-acceso")({
   head: () => ({
@@ -565,7 +565,7 @@ function CoachAccessFlow() {
     ? {
         minHeight: "100vh",
         background: screen === 6 ? "#FFFFFF" : "#F8FAFC",
-        fontFamily: "Inter, sans-serif",
+        fontFamily: "Montserrat, sans-serif",
       }
     : {
         minHeight: "100vh",
@@ -575,7 +575,7 @@ function CoachAccessFlow() {
         alignItems: "center",
         justifyContent: "center",
         padding: 24,
-        fontFamily: "Inter, sans-serif",
+        fontFamily: "Montserrat, sans-serif",
       };
 
 

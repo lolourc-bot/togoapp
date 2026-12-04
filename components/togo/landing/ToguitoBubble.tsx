@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, X } from "lucide-react";
+import { ArrowUp, X } from "@/components/togo/icons";
 import { askToguitoPublic, type PublicToguitoMessage } from "@/lib/toguito-public";
 import type { ToguitoQA } from "./Interactive";
 

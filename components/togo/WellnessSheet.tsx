@@ -16,7 +16,7 @@ import {
   Meh,
   Smile,
   type LucideIcon,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 
 type Question = {

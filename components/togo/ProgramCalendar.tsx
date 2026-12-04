@@ -1,7 +1,7 @@
 import { sessionTitle } from "@/lib/session-title";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, Layers, Link2 as LinkIcon, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Layers, Link2 as LinkIcon, Plus, Trash2, X } from "@/components/togo/icons";
 import { fetchLibraryExercises, type LibraryExercise } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 import { CircuitModal, circuitTimerLabel, type CircuitConfig } from "@/components/togo/CircuitModal";

@@ -14,7 +14,7 @@ import {
   Waves,
   X,
   Zap,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();

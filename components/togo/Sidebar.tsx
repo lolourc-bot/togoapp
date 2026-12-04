@@ -4,10 +4,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { BrandLogo } from "./BrandLogo";
 import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/lib/supabase";
+import { tierByKey } from "@/lib/billing-pricing";
 import {
   Home, Users, BookOpen, ShoppingBag, MessageCircle,
   Activity, FlaskConical, Receipt, Settings, LogOut, type LucideIcon,
-} from "lucide-react";
+} from "@/components/togo/icons";
 
 const navItems: { icon: LucideIcon; label: string; to: string }[] = [
   { icon: Home, label: "Inicio", to: "/" },
@@ -58,6 +59,19 @@ function useUnreadMessages(): number {
 export function Sidebar({ active = "Inicio" }: { active?: string }) {
   const navigate = useNavigate();
   const { profile } = useProfile();
+  // The account line under the name: the coach's real TOGO plan (profiles.plan was never kept in sync).
+  const [planLabel, setPlanLabel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!profile?.id) return;
+    let cancelled = false;
+    supabase.from("coach_subscriptions").select("status, selected_tier_key, tier_key").eq("coach_id", profile.id).maybeSingle()
+      .then(({ data }) => {
+        if (cancelled) return;
+        const t = data && data.status === "active" ? tierByKey((data.selected_tier_key ?? data.tier_key) as string) : null;
+        setPlanLabel(t && t.maxAthletes ? `Plan hasta ${t.maxAthletes} atletas` : t ? "Plan más de 100 atletas" : "Plan gratis · hasta 3 atletas");
+      });
+    return () => { cancelled = true; };
+  }, [profile?.id]);
   const unreadMessages = useUnreadMessages();
   const { kind } = useCoachKind();
   // Gym/club coaches: no marketplace or billing (the institution handles that). Club: work by teams (Equipos first,
@@ -122,7 +136,7 @@ export function Sidebar({ active = "Inicio" }: { active?: string }) {
               {profile?.full_name ?? "Coach"}
             </p>
             <p className="truncate text-[0.6875rem] text-subtle">
-              {profile?.plan ?? "free"}
+              {planLabel ?? "Coach"}
             </p>
           </div>
         </button>

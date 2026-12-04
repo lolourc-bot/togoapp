@@ -20,7 +20,7 @@ import {
   Smile,
   X,
   Zap,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { useMemo, useRef, useState } from "react";
 
 import { Sidebar } from "@/components/togo/Sidebar";

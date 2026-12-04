@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { TopBar } from "@/components/togo/TopBar";
-import { Plus, Search, ChevronRight, MoreVertical, Pause, Play, Trash2, Mail, KeyRound } from "lucide-react";
+import { Plus, Search, ChevronRight, MoreVertical, Pause, Play, Trash2, Mail, KeyRound } from "@/components/togo/icons";
 import { resendAthleteInvite, sendAthletePasswordReset } from "@/lib/athlete-invites";
 import { resyncBillingForCurrentCoach } from "@/lib/billing-sync";
 import { InviteModeTabs, InviteByCode, type InviteMode } from "@/components/togo/InviteModeTabs";

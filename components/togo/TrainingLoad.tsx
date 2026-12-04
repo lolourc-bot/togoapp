@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity } from "lucide-react";
+import { Activity } from "@/components/togo/icons";
 import { LOAD_STATUS, fetchLoadWindows, fetchWeeklyLoad, loadStatus, type LoadWindow, type WeekLoad } from "@/lib/load";
 
 /**

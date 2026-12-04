@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { formatProgramPrice, parsePriceInput } from "@/lib/program-price";
 import { useEffect, useState } from "react";
-import { Camera, CheckCircle, ChevronLeft, Eye, Share2, MapPin, MessageCircle, Pencil, X } from "lucide-react";
+import { Camera, CheckCircle, ChevronLeft, Eye, Share2, MapPin, MessageCircle, Pencil, X } from "@/components/togo/icons";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
@@ -16,6 +16,7 @@ import {
   fetchMyMarketplacePrograms,
   upsertCoachMarketplaceProfile,
   updateProgramMarketplace,
+  modalityLabel,
   type MarketplaceCoach,
   type MarketplaceProgram,
   type Modality,
@@ -470,7 +471,7 @@ function CoachProfile() {
               <div style={{ fontSize: 13, color: "#94A3B8" }}>{c.specialty || "Sin especialidad cargada"}</div>
               {c.modality ? (
                 <div className="flex items-center" style={{ gap: 6 }}>
-                  <span style={{ fontSize: 12, color: MOD_COLOR[c.modality] }}>{c.modality}</span>
+                  <span style={{ fontSize: 12, color: MOD_COLOR[c.modality] }}>{modalityLabel(c.modality)}</span>
                 </div>
               ) : null}
             </div>

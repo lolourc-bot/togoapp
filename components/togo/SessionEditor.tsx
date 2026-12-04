@@ -18,7 +18,7 @@ import {
   Trophy,
   Upload,
   X,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { ExercisePickerPanel } from "@/components/togo/ExercisePickerPanel";
 import {

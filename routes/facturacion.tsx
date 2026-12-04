@@ -9,7 +9,7 @@ import {
   TrendingUp,
   Package,
   type LucideIcon,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { getCoachId } from "@/lib/programs";
 import {

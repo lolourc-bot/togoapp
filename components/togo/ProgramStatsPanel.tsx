@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/togo/icons";
 
 const PERIODS = ["7 días", "30 días", "3 meses", "Todo"];
 const BARS = [

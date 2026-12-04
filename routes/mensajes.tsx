@@ -14,7 +14,7 @@ import {
   Send,
   UserCheck,
   Users2,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { toast } from "sonner";
@@ -63,6 +63,8 @@ type Conv = {
   fromCoach?: boolean | undefined;
   time: string;
   unread: number;
+  /** ISO time of the last message ("" when there are none), to keep the newest chats on top. */
+  lastAt?: string;
   messages: Msg[];
   /** Marketplace inquiry: someone who isn't the coach's athlete yet. */
   inquiry?: Inquiry;
@@ -93,6 +95,7 @@ function toConv(c: { athleteId: string; name: string; messages: { id: string; se
     fromCoach: last ? last.sender === "coach" : undefined,
     time: last ? timeLabel(last.createdAt) : "",
     unread,
+    lastAt: last?.createdAt ?? "",
     messages: c.messages.map((m): Msg => {
       const time = `${String(new Date(m.createdAt).getHours()).padStart(2, "0")}:${String(new Date(m.createdAt).getMinutes()).padStart(2, "0")}`;
       return m.sender === "coach" ? { kind: "out", text: m.body, time, read: !!m.readAt } : { kind: "in", text: m.body, time };
@@ -133,6 +136,7 @@ function toTeamConv(t: { teamId: string; name: string; memberNames: string[]; me
     fromCoach: last ? last.senderAthleteId === null : undefined,
     time: last ? timeLabel(last.createdAt) : "",
     unread: 0,
+    lastAt: last?.createdAt ?? "",
     messages: t.messages.map((m): Msg =>
       m.senderAthleteId === null
         ? { kind: "out", text: m.body, time: `${String(new Date(m.createdAt).getHours()).padStart(2, "0")}:${String(new Date(m.createdAt).getMinutes()).padStart(2, "0")}`, read: true }
@@ -183,7 +187,12 @@ function CoachMessages() {
     const inquiryConvs = inquiries
       .map(toInquiryConv)
       .sort((a, b) => (b.inquiry!.messages.at(-1)?.createdAt ?? "").localeCompare(a.inquiry!.messages.at(-1)?.createdAt ?? ""));
-    setConvs([...inquiryConvs, ...athleteConvs.map(toConv), ...teamConvs.map(toTeamConv)]);
+    // Then chats like any messaging app: unread first, then the most recent; empty threads last, by name.
+    const rest = [...athleteConvs.map(toConv), ...teamConvs.map(toTeamConv)].sort((a, b) =>
+      Number(b.unread > 0) - Number(a.unread > 0)
+      || (b.lastAt ?? "").localeCompare(a.lastAt ?? "")
+      || a.name.localeCompare(b.name));
+    setConvs([...inquiryConvs, ...rest]);
   };
 
   useEffect(() => {

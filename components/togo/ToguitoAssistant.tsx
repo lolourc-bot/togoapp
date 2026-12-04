@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { CalendarPlus, Send, X } from "lucide-react";
+import { CalendarPlus, Send, X } from "@/components/togo/icons";
 import { useAuth } from "@/hooks/useAuth";
 import { askToguito, type ToguitoMessage } from "@/lib/toguito";
 import {

@@ -90,6 +90,18 @@ export async function fetchTeamConversations(coachId: string, coachName: string)
 export type MyTeamLink = { teamId: string; coachId: string; name: string; members: { id: string; name: string }[] };
 
 /** Every team this logged-in athlete belongs to, across any of their coach relationships. */
+/** Everyone in these teams. my_team_roster (migration 0073) lets a player see teammates; without it the
+ *  player only sees their own row, so fall back to the plain query. */
+export async function fetchTeamRoster(teamIds: string[]): Promise<{ teamId: string; athleteId: string; name: string }[]> {
+  if (teamIds.length === 0) return [];
+  const { data, error } = await supabase.rpc("my_team_roster", { p_team_ids: teamIds });
+  if (!error && Array.isArray(data)) {
+    return (data as { team_id: string; athlete_id: string; full_name: string }[]).map((r) => ({ teamId: r.team_id, athleteId: r.athlete_id, name: r.full_name }));
+  }
+  const { data: rows } = await supabase.from("team_members").select("team_id, athlete_id, athletes(full_name)").in("team_id", teamIds);
+  return (rows ?? []).map((m) => ({ teamId: m.team_id as string, athleteId: m.athlete_id as string, name: (m.athletes as unknown as { full_name: string } | null)?.full_name ?? "Atleta" }));
+}
+
 export async function fetchMyTeamLinks(athleteIds: string[]): Promise<MyTeamLink[]> {
   if (athleteIds.length === 0) return [];
   const { data: memberships } = await supabase.from("team_members").select("team_id, coach_id").in("athlete_id", athleteIds);
@@ -97,15 +109,15 @@ export async function fetchMyTeamLinks(athleteIds: string[]): Promise<MyTeamLink
   const teamIds = [...new Set(memberships.map((m) => m.team_id as string))];
   const coachIdByTeam = new Map(memberships.map((m) => [m.team_id, m.coach_id as string]));
 
-  const [{ data: teams }, { data: allMembers }] = await Promise.all([
+  const [{ data: teams }, roster] = await Promise.all([
     supabase.from("teams").select("id, name").in("id", teamIds),
-    supabase.from("team_members").select("team_id, athlete_id, athletes(full_name)").in("team_id", teamIds),
+    fetchTeamRoster(teamIds),
   ]);
   const membersByTeam = new Map<string, { id: string; name: string }[]>();
-  for (const m of allMembers ?? []) {
-    const list = membersByTeam.get(m.team_id) ?? [];
-    list.push({ id: m.athlete_id, name: (m.athletes as unknown as { full_name: string } | null)?.full_name ?? "Atleta" });
-    membersByTeam.set(m.team_id, list);
+  for (const m of roster) {
+    const list = membersByTeam.get(m.teamId) ?? [];
+    list.push({ id: m.athleteId, name: m.name });
+    membersByTeam.set(m.teamId, list);
   }
   return (teams ?? []).map((t) => ({
     teamId: t.id, coachId: coachIdByTeam.get(t.id)!, name: t.name, members: membersByTeam.get(t.id) ?? [],

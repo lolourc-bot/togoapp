@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Search, UserMinus, UserPlus, X } from "lucide-react";
+import { Search, UserMinus, UserPlus, X } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { inviteeName } from "@/lib/invitee-name";
 import { AvailabilityBadge } from "./AthleteInjuries";

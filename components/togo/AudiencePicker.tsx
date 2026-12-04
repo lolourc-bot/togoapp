@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { myAthletesQuery } from "@/lib/coach-scope";
 import { fetchTeams } from "@/lib/teams";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Share2 } from "lucide-react";
+import { Copy, Share2 } from "@/components/togo/icons";
 import { toast } from "sonner";
 import { fetchMyCoachLinkCode } from "@/lib/inquiries";
 

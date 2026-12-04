@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/togo/icons";
 import { useUserContext } from "@/lib/user-context";
 import { useHasCoach } from "@/components/togo/AthleteBottomNav";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Play, Plus, Search, X } from "lucide-react";
+import { Check, Play, Plus, Search, X } from "@/components/togo/icons";
 import { toast } from "sonner";
 import {
   PICKER_PATTERN_CHIPS, EQUIPMENT_OPTIONS, LATERALITY_OPTIONS,

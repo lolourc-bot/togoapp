@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Droplets, Heart } from "lucide-react";
+import { CheckCircle2, Clock, Droplets, Heart } from "@/components/togo/icons";
 
 export type DenseRow = {
   label: string;

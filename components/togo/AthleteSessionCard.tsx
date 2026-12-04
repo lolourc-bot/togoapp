@@ -18,7 +18,7 @@ import {
   Trash2,
   X,
   Zap,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { fetchLibraryExercises, type LibraryExercise } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { animate, useInView } from "framer-motion";
-import { ArrowRight, Bell, CheckCheck, FileSpreadsheet, GripVertical, Phone, Search, Video } from "lucide-react";
+import { ArrowRight, Bell, CheckCheck, FileSpreadsheet, GripVertical, Phone, Search, Video } from "@/components/togo/icons";
 import { ActivityFeed } from "../ActivityFeed";
 import { UrgentCard } from "../RightPanel";
 import { LoadControlCard } from "../LoadControlCard";

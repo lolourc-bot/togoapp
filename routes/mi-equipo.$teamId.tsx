@@ -1,7 +1,7 @@
 import { sessionTitle } from "@/lib/session-title";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronLeft, MessageCircle } from "lucide-react";
+import { ChevronLeft, MessageCircle } from "@/components/togo/icons";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { supabase } from "@/lib/supabase";
@@ -91,7 +91,7 @@ function TeamDetail() {
           </span>
           <div>
             <div style={{ fontSize: 20, fontWeight: 800, color: "#111827" }}>{team.name}</div>
-            <div style={{ fontSize: 12, color: "#94A3B8" }}>{team.members.length} integrantes</div>
+            <div style={{ fontSize: 12, color: "#94A3B8" }}>{team.members.length} {team.members.length === 1 ? "integrante" : "integrantes"}</div>
           </div>
         </div>
 

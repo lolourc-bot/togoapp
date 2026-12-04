@@ -17,7 +17,7 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import {
   fetchProgramCanvases,

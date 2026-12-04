@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, X } from "@/components/togo/icons";
 import {
   FAT_EQUATIONS,
   GROUP_LABEL,

@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCoachKind } from "@/hooks/useCoachKind";
 import { myAthletesQuery } from "@/lib/coach-scope";
 import { useEffect, useState } from "react";
-import { ChevronRight, Plus, X } from "lucide-react";
+import { ChevronRight, Plus, X } from "@/components/togo/icons";
 import { toast } from "sonner";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";

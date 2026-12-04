@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trophy, X } from "lucide-react";
+import { Plus, Trophy, X } from "@/components/togo/icons";
 import {
   deleteMatch,
   fetchMatchPlayers,

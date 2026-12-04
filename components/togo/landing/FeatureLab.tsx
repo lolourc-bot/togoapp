@@ -11,7 +11,7 @@ import {
   HeartPulse,
   MessageCircle,
   type LucideIcon,
-} from "lucide-react";
+} from "@/components/togo/icons";
 
 /**
  * "Why TOGO" laid out as a Lab week: each day is a theme and each session card is a differentiator.

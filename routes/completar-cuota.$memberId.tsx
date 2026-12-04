@@ -1,6 +1,6 @@
 import { createFileRoute, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle, XCircle } from "@/components/togo/icons";
 import {
   fetchMemberBillingForPayment, createMemberStripeCheckout, createMemberMpPreapproval,
   type MemberBillingInfo,

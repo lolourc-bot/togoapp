@@ -30,7 +30,7 @@ import {
   Trophy,
   UserPlus,
   X,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { CalendarTopBar, denseCell } from "@/components/togo/DenseSession";
 import { SelectionToolbar, Selectable, dayDiff, mapOps, selId, useDragSelect } from "@/components/togo/CalendarSelection";
@@ -50,7 +50,7 @@ import {
   type RosterMember,
 } from "@/lib/teams";
 import { uploadTeamPhoto } from "@/lib/team-photos";
-import { Camera } from "lucide-react";
+import { Camera } from "@/components/togo/icons";
 import {
   fetchTeamSessions,
   addTeamSession,

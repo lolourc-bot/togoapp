@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, CopyPlus, EyeOff, Send, Trash2, X } from "lucide-react";
+import { Check, Copy, CopyPlus, EyeOff, Send, Trash2, X } from "@/components/togo/icons";
 
 /** Sel id = `${cellKey}::${sessionId}`; cellKey ends with YYYY-MM-DD */
 export const selId = (key: string, id: string) => `${key}::${id}`;

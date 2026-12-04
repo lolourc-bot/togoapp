@@ -1,5 +1,5 @@
 import { Toaster as Sonner } from "sonner";
-import { AlertCircle, CheckCircle, Info } from "lucide-react";
+import { AlertCircle, CheckCircle, Info } from "@/components/togo/icons";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 

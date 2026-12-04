@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/togo/icons";
 import { CoachNotifList } from "@/components/togo/CoachNotifList";
 import { useNotifs } from "@/lib/notifications";
 

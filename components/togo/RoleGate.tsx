@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { User, Users } from "lucide-react";
+import { User, Users } from "@/components/togo/icons";
 import { BrandLogo } from "./BrandLogo";
 
 export function RoleGate() {

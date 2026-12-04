@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { Av, Header, SearchBox } from "./InstScreens";
 import { NutritionView } from "./NutritionView";
@@ -34,7 +34,8 @@ export function InstNutritionPanel({ institutionId, canManage, staffBar }: { ins
           const t = a.institution_member_id ? teamOf.get(a.institution_member_id) : null;
           return { athleteId: a.id, name: a.full_name, team: t ? (teamName.get(t) ?? null) : null, last: l?.last ?? null, prev: l?.prev ?? null, count: l?.count ?? 0 };
         })
-        .sort((x, y) => x.name.localeCompare(y.name)),
+        // Players with measurements first (what the nutritionist follows), then the rest; each group by name.
+        .sort((x, y) => Number(y.count > 0) - Number(x.count > 0) || x.name.localeCompare(y.name)),
     );
   };
   useEffect(() => {

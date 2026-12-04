@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { ArrowRight, Building2, CalendarClock, Receipt, Users } from "lucide-react";
+import { ArrowRight, Building2, CalendarClock, Receipt, Users } from "@/components/togo/icons";
 import { PRICING_TIERS, monthlyPriceArs, monthlyPriceUsd, resolveTier, type PricingTier } from "@/lib/billing-pricing";
 import { BrandLogo } from "./BrandLogo";
 import { INSTITUTION_PRICING_TIERS } from "@/lib/institution-billing-pricing";

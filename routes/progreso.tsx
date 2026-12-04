@@ -1,5 +1,5 @@
 import { sessionTitle } from "@/lib/session-title";
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/togo/icons";
 import { Link as RLink } from "@tanstack/react-router";
 import { useUserContext } from "@/lib/user-context";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
@@ -14,7 +14,7 @@ import {
   MessageCircle,
   TrendingUp,
   User,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { fetchAthleteProgress, countBlocks, parseWeight, type AthleteProgressRaw } from "@/lib/athlete-progress";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { useMyMemberships } from "@/lib/my-institution";
@@ -136,12 +136,14 @@ function Dropdown({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div style={{ position: "relative" }}>
+    <div style={{ position: "relative", minWidth: 0 }}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex items-center"
         style={{
+          maxWidth: "100%",
+          whiteSpace: "nowrap",
           gap: 4,
           fontSize: small ? 11 : 12,
           fontWeight: 500,
@@ -153,8 +155,8 @@ function Dropdown({
           cursor: "pointer",
         }}
       >
-        {value}
-        <ChevronDown size={small ? 11 : 12} color="#94A3B8" />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{value}</span>
+        <ChevronDown size={small ? 11 : 12} color="#94A3B8" style={{ flexShrink: 0 }} />
       </button>
       {open && (
         <div
@@ -425,9 +427,9 @@ function ProgressContent({ athleteId }: { athleteId?: string | undefined }) {
               padding: 16,
             }}
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center" style={{ gap: 4 }}>
-                <h2 style={{ fontSize: 13, fontWeight: 600, color: "#111827", margin: 0 }}>
+            <div className="flex items-center justify-between" style={{ gap: 8 }}>
+              <div className="flex items-center" style={{ gap: 4, flexShrink: 0 }}>
+                <h2 style={{ fontSize: 13, fontWeight: 600, color: "#111827", margin: 0, whiteSpace: "nowrap" }}>
                   Evolución de RM
                 </h2>
                 <span

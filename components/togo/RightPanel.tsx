@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/togo/icons";
 import { Link } from "@tanstack/react-router";
 import type { NameItem } from "@/lib/dashboard";
 

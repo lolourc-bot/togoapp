@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Check, CloudRain, Frown, Meh, Smile, Flame, Home, type LucideIcon } from "lucide-react";
+import { Check, CloudRain, Frown, Meh, Smile, Flame, Home, type LucideIcon } from "@/components/togo/icons";
 import { fetchCompletionSummary, type CompletionSummary, setSessionFeeling, setSessionRpe } from "@/lib/session-execution";
 import { RPE_LABEL } from "@/lib/load";
 

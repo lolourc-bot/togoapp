@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NAME_TAKEN_MSG, isNameTaken } from "@/lib/unique-name";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, X } from "@/components/togo/icons";
 import {
   PROGRAM_SPORTS,
   fetchProgramPublishState,

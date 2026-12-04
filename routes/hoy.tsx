@@ -20,7 +20,11 @@ import {
   ShoppingBag,
   TrendingUp,
   User,
-} from "lucide-react";
+  Ruler,
+  Timer,
+  Flame,
+  RefreshCw,
+} from "@/components/togo/icons";
 import { DayColumn, HoyTopBar, SessionPreviewCard, type BlockPreview, type Day, type Session } from "@/components/togo/AthleteHomeParts";
 import WellnessSheet from "@/components/togo/WellnessSheet";
 import { fetchAthleteSessions } from "@/lib/athlete-sessions";
@@ -242,10 +246,10 @@ function daySessionToPreview(ds: DaySession, coachName: string, equipmentByExerc
     // Field session: the plan (what to do) instead of a list of exercises.
     const f = ds.field;
     const plan: BlockPreview[] = [];
-    if (f.distance) plan.push({ label: "📏", content: "Distancia", right: `${f.distance} ${f.unit}` });
-    if (f.duration) plan.push({ label: "⏱", content: "Duración", right: f.duration });
-    if (f.effort) plan.push({ label: "🔥", content: "Intensidad", right: `${f.effort}${f.rpe ? ` · RPE ${f.rpe}` : ""}` });
-    (f.intervals ?? []).forEach((iv) => plan.push({ label: "↻", content: `${iv.reps} × ${iv.len}`, right: `Z${iv.zone}${iv.rest ? ` · pausa ${iv.rest}` : ""}` }));
+    if (f.distance) plan.push({ label: "dist", icon: Ruler, content: "Distancia", right: `${f.distance} ${f.unit}` });
+    if (f.duration) plan.push({ label: "dur", icon: Timer, content: "Duración", right: f.duration });
+    if (f.effort) plan.push({ label: "rpe", icon: Flame, content: "Intensidad", right: `${f.effort}${f.rpe ? ` · RPE ${f.rpe}` : ""}` });
+    (f.intervals ?? []).forEach((iv, k) => plan.push({ label: `iv${k}`, icon: RefreshCw, content: `${iv.reps} × ${iv.len}`, right: `Z${iv.zone}${iv.rest ? ` · pausa ${iv.rest}` : ""}` }));
     return { id: ds.id, title: ds.name, minutes: ds.minutes, coach: coachName, blocks: plan, equipment: [], done, field: true };
   }
   const blocks: BlockPreview[] = ds.items.map((item, i) => ({
@@ -426,6 +430,8 @@ function AthleteHome() {
             onNextWeek={() => goWeek(1)}
             onNotifications={() => navigate({ to: "/notificaciones", search: athleteId ? { athleteId } : {} })}
             onMarketplace={() => navigate({ to: "/marketplace" })}
+            name={athlete?.full_name}
+            onProfile={() => navigate({ to: "/perfil" })}
           />
 
           {/* SECTION 2 — WEEKLY MINI CALENDAR */}

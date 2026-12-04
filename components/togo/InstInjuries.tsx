@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Activity, Plus, X } from "lucide-react";
+import { Activity, Plus, X } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { Av, Field, Header, Modal, ModalFooter, SearchBox, darkBtn, inputStyle, outlineBtn } from "./InstScreens";
 import {

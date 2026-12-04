@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, X } from "@/components/togo/icons";
 import { COACHES, MEMBER_NAMES, initials } from "@/lib/gym-classes";
 import { assignCoach, useCoachRequests, type CoachRequest } from "@/lib/coach-requests";
 

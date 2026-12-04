@@ -1,7 +1,7 @@
 import { sessionTitle } from "@/lib/session-title";
 import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, MoreVertical, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, MoreVertical, Plus, Search, Trash2 } from "@/components/togo/icons";
 import { toast } from "sonner";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";

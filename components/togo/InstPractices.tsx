@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { divisionLabel, fetchDivisions, type Division } from "@/lib/divisions";
-import { ChevronLeft, ChevronRight, Clock, Edit2, MapPin, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Edit2, MapPin, Plus, Trash2, X } from "@/components/togo/icons";
 import { Av, Field, Modal, ModalFooter, darkBtn, inputStyle, outlineBtn } from "./InstScreens";
 import { DAY_ABBR, dayLabel, iso } from "@/lib/gym-classes";
 import { fetchInstitutionTeams, type InstitutionTeam } from "@/lib/institution-teams";
@@ -312,6 +312,7 @@ export function PracticesPanel({ institutionId, notify, canWrite, onlyTeamIds, t
                     <div style={{ fontSize: 10, color: "#CBD5E1", textAlign: "right", paddingRight: 8, paddingTop: 4, borderRight: "1px solid #F1F5F9" }}>{String(h).padStart(2, "0")}:00</div>
                     {days.map((d) => {
                       const starting = visible.filter((p) => p.date === d && Math.floor(practiceToMin(p.start) / 60) === h);
+                      const lanes = practiceLanes(visible.filter((p) => p.date === d));
                       return (
                         <div key={d} style={{ height: PRACTICE_SLOT, borderRight: "1px solid #F1F5F9", borderBottom: "1px solid #F8FAFC", position: "relative" }}>
                           {starting.map((p) => {
@@ -319,7 +320,7 @@ export function PracticesPanel({ institutionId, notify, canWrite, onlyTeamIds, t
                             const height = Math.max(36, ((practiceToMin(p.end) - practiceToMin(p.start)) / 60) * PRACTICE_SLOT - 4);
                             const c = teamColor(teams, p.teamId);
                             return (
-                              <button key={p.id} onClick={() => setOpenId(p.id)} style={{ position: "absolute", top, left: 3, right: 3, height, zIndex: 2, overflow: "hidden", textAlign: "left", borderRadius: 8, padding: "6px 8px", background: `${c}1A`, border: 0, borderLeft: `3px solid ${c}`, cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }}>
+                              <button key={p.id} onClick={() => setOpenId(p.id)} style={{ position: "absolute", top, left: `calc(3px + ${lanes.get(p.id)?.[0] ?? 0} * (100% - 6px) / ${lanes.get(p.id)?.[1] ?? 1})`, width: `calc((100% - 6px) / ${lanes.get(p.id)?.[1] ?? 1} - ${(lanes.get(p.id)?.[1] ?? 1) > 1 ? 2 : 0}px)`, height, zIndex: 2, overflow: "hidden", textAlign: "left", borderRadius: 8, padding: "6px 8px", background: `${c}1A`, border: 0, borderLeft: `3px solid ${c}`, cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }}>
                                 <span style={{ fontSize: 11, fontWeight: 700, color: "#111827", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{divisionLabel(p.teamName, divName.get(p.divisionId ?? ""))}</span>
                                 {height > 40 ? <span style={{ fontSize: 10, color: c, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.start} – {p.end}</span> : null}
                               </button>
@@ -383,4 +384,26 @@ export function PracticesPanel({ institutionId, notify, canWrite, onlyTeamIds, t
       ) : null}
     </div>
   );
+}
+
+/** Practices that overlap in time share the day's width side by side: id → [lane, lanes in its overlap group]. */
+function practiceLanes(ps: { id: string; start: string; end: string }[]): Map<string, [number, number]> {
+  const m = new Map<string, [number, number]>();
+  const sorted = [...ps].sort((a, b) => practiceToMin(a.start) - practiceToMin(b.start));
+  let group: string[] = [];
+  let ends: number[] = [];
+  let maxEnd = -1;
+  const flush = () => { group.forEach((id) => m.set(id, [m.get(id)![0], ends.length])); group = []; ends = []; };
+  for (const p of sorted) {
+    const s0 = practiceToMin(p.start);
+    if (s0 >= maxEnd) flush();
+    let lane = ends.findIndex((e) => e <= s0);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = practiceToMin(p.end);
+    maxEnd = Math.max(maxEnd, practiceToMin(p.end));
+    m.set(p.id, [lane, 0]);
+    group.push(p.id);
+  }
+  flush();
+  return m;
 }

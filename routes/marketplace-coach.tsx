@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { formatProgramPrice, parsePriceInput } from "@/lib/program-price";
 import { useEffect, useState } from "react";
-import { Eye, ImageIcon, Pencil } from "lucide-react";
+import { Eye, ImageIcon, Pencil } from "@/components/togo/icons";
 import { PublishProgramModal } from "@/components/togo/PublishProgramModal";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { TopBar } from "@/components/togo/TopBar";

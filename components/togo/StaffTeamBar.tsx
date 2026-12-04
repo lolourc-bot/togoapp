@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Plus, X } from "lucide-react";
+import { Copy, Plus, X } from "@/components/togo/icons";
 import {
   fetchInstitutionStaff,
   inviteInstitutionStaff,

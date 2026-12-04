@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Bell, Building2, Camera, ChevronRight, Compass, Edit2, FileText, Globe, HelpCircle, Lock, LogOut, Phone, Ruler, Scale, Trash2, User, Users, X } from "lucide-react";
+import { Bell, Building2, Camera, ChevronRight, Compass, Edit2, FileText, Globe, HelpCircle, Lock, LogOut, Phone, Ruler, Scale, Trash2, User, Users, X } from "@/components/togo/icons";
 import { AthleteBottomNav, useHasCoach } from "@/components/togo/AthleteBottomNav";
 import { useUserContext } from "@/lib/user-context";
 import { useMyCoachRequest } from "@/components/togo/CoachPlanRequest";

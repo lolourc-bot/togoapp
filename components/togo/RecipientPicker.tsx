@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Search, Users, X } from "lucide-react";
+import { Search, Users, X } from "@/components/togo/icons";
 
 /**
  * "¿Para quién es esta sesión?" in a team session: everyone, or a subset picked by name or position

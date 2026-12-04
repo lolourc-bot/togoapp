@@ -1,4 +1,4 @@
-import { MessageCircle, Calendar } from "lucide-react";
+import { MessageCircle, Calendar } from "@/components/togo/icons";
 
 export type Athlete = {
   name: string;

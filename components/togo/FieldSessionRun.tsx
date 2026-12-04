@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CheckCircle2, ChevronLeft } from "lucide-react";
+import { CheckCircle2, ChevronLeft } from "@/components/togo/icons";
 import { toast } from "sonner";
 import type { FieldData } from "@/components/togo/AthleteSessionCard";
 import { completeFieldSession } from "@/lib/session-execution";

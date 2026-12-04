@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Video, X } from "lucide-react";
+import { Video, X } from "@/components/togo/icons";
 
 /** Two-option video selector: YouTube link (passed as children) or local upload (simulated progress). */
 export function VideoField({ children }: { children: ReactNode }) {

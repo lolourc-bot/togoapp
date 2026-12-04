@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Users, Mic, User, Shield } from "lucide-react";
+import { Users, Mic, User, Shield } from "@/components/togo/icons";
 import { useCoachKind } from "@/hooks/useCoachKind";
 
 export type CoachAppTab = "Atletas" | "Equipos" | "Toguito" | "Perfil";

@@ -1,9 +1,9 @@
 import { toast } from "sonner";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Paperclip, Send } from "lucide-react";
+import { ChevronLeft, Paperclip, Send } from "@/components/togo/icons";
 import { fetchMessages, sendMessage, markRead, type ChatMessage } from "@/lib/chat";
-import { fetchTeamMessages, sendTeamMessage, type TeamMessage } from "@/lib/team-chat";
+import { fetchTeamMessages, fetchTeamRoster, sendTeamMessage, type TeamMessage } from "@/lib/team-chat";
 import { supabase } from "@/lib/supabase";
 import { fetchMyInquiryWith, sendInquiryAsExplorer, markInquiryRead } from "@/lib/inquiries";
 import { ChatAvatar } from "./index";
@@ -72,12 +72,12 @@ function ChatScreen() {
     if (!athleteId) { setLoading(false); return; }
     (async () => {
       if (isTeam && teamId) {
-        const [{ data: team }, { data: members }] = await Promise.all([
+        const [{ data: team }, members] = await Promise.all([
           supabase.from("teams").select("name").eq("id", teamId).single(),
-          supabase.from("team_members").select("athlete_id, athletes(full_name)").eq("team_id", teamId),
+          fetchTeamRoster([teamId]),
         ]);
         const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", coachId).maybeSingle();
-        const nameById = new Map((members ?? []).map((m) => [m.athlete_id as string, (m.athletes as unknown as { full_name: string } | null)?.full_name ?? "Atleta"]));
+        const nameById = new Map(members.map((m) => [m.athleteId, m.name]));
         const msgs: TeamMessage[] = await fetchTeamMessages(teamId, nameById, profile?.full_name ?? "Coach");
         if (cancelled) return;
         setName(team?.name ?? "Equipo");

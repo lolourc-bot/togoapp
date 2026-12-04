@@ -1,6 +1,6 @@
 import type React from "react";
 import { useMemo, useState } from "react";
-import { Activity, CheckCircle, CheckSquare, ChevronDown, Clock, Edit2, Info, Lock, MapPin, User, UserCheck, Users, X } from "lucide-react";
+import { Activity, CheckCircle, CheckSquare, ChevronDown, Clock, Edit2, Info, Lock, MapPin, User, UserCheck, Users, X } from "@/components/togo/icons";
 import {
   buildClasses, CLASS_TYPES, COACHES, DAY_ABBR, dayLabel, endTime, initials, iso, MEMBER_NAMES, TODAY, toMin, WEEK_START,
   type ClassType, type GymClass,

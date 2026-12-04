@@ -1,4 +1,4 @@
-import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, PlayCircle, ShoppingBag, User } from "lucide-react";
+import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, PlayCircle, ShoppingBag, User, type LucideIcon } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 
 /**
@@ -8,6 +8,8 @@ import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 
 export type BlockPreview = {
   label: string;
+  /** Shown instead of the label (field sessions: distance, duration, effort). */
+  icon?: LucideIcon;
   content: React.ReactNode;
   right?: React.ReactNode;
 };
@@ -204,7 +206,7 @@ export function SessionPreviewCard({
                 textAlign: "center",
               }}
             >
-              {block.label}
+              {block.icon ? <block.icon size={14} color="#64748B" style={{ display: "block", margin: "1px auto" }} /> : block.label}
             </span>
             <span
               className="flex-1"
@@ -267,7 +269,11 @@ export function HoyTopBar({
   onNextWeek,
   onNotifications,
   onMarketplace,
+  name,
+  onProfile,
 }: {
+  name?: string | undefined;
+  onProfile?: () => void;
   range: string;
   unread: boolean;
   onPrevWeek: () => void;
@@ -280,17 +286,24 @@ export function HoyTopBar({
       className="flex items-center justify-between"
       style={{ padding: "16px 20px" }}
     >
-      <div
+      <button
+        type="button"
+        aria-label="Mi perfil"
+        onClick={onProfile}
         className="flex items-center justify-center"
         style={{
           width: 36,
           height: 36,
           borderRadius: "50%",
           backgroundColor: "#E2E8F0",
+          border: 0,
+          cursor: onProfile ? "pointer" : "default",
         }}
       >
-        <span style={{ fontSize: 12, color: "#94A3B8" }}>AT</span>
-      </div>
+        <span style={{ fontSize: 12, fontWeight: 600, color: "#64748B" }}>
+          {(name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?"}
+        </span>
+      </button>
 
       <div className="flex items-center" style={{ gap: 8 }}>
         <button

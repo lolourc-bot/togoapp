@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Apple, Trash2 } from "lucide-react";
+import { Apple, Trash2 } from "@/components/togo/icons";
 import {
   METRICS,
   NOTE_KIND_LABEL,
@@ -228,8 +228,10 @@ export function NutritionView({ athleteId, canManage, viewer = "staff" }: { athl
           {METRICS.filter((mt) => mt.key !== "heightCm" && last[mt.key] != null).slice(0, 4).map((mt, i, arr) => {
             const d = delta(last[mt.key], prev?.[mt.key] ?? null);
             return (
-              <div key={mt.key} style={{ flex: 1, padding: "12px 0", textAlign: "center", borderRight: i < arr.length - 1 ? "1px solid #F1F5F9" : 0 }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: "#111827" }}>{fmtNum(last[mt.key], mt.unit)}</div>
+              <div key={mt.key} style={{ flex: "1 1 0", minWidth: 0, padding: "12px 4px", textAlign: "center", borderRight: i < arr.length - 1 ? "1px solid #F1F5F9" : 0 }}>
+                <div style={{ fontSize: 16, fontWeight: 800, color: "#111827", whiteSpace: "nowrap" }}>
+                  {(() => { const t = fmtNum(last[mt.key], mt.unit); const k = t.lastIndexOf(" "); return k > 0 ? <>{t.slice(0, k)}<span style={{ fontSize: 11, fontWeight: 600, color: "#64748B" }}> {t.slice(k + 1)}</span></> : t; })()}
+                </div>
                 <div style={{ fontSize: 11, color: "#94A3B8" }}>
                   {mt.label}
                   {d ? <span style={{ color: "#475569" }}> · {d > 0 ? "+" : ""}{String(d).replace(".", ",")}</span> : null}

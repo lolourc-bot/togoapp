@@ -65,7 +65,7 @@ import {
   Upload,
   HeartPulse,
   Apple,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { InstNutritionPanel, QuickNutrition } from "@/components/togo/InstNutrition";
 import { StaffTeamBar } from "@/components/togo/StaffTeamBar";
 import { InjuriesPanel, QuickInjury } from "@/components/togo/InstInjuries";
@@ -1963,8 +1963,8 @@ function ComingSoon({ label }: { label: string }) {
 
 /** A member's monthly fee (cents) as typed in Caja: no thousands separator, so savePrice parses it back unchanged. */
 function formatCuota(cents: number): string {
-  const v = cents / 100;
-  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(".", ",");
+  // "38.000" / "38.000,50": how amounts are written in Argentina (savePrice reads both forms back).
+  return (cents / 100).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 /** One-line description of each section, for the quick-access cards on Resumen. */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, X } from "lucide-react";
+import { Plus, Search, X } from "@/components/togo/icons";
 import { circuitTimerLabel, type CircuitConfig } from "./CircuitModal";
 import { fetchCircuitTemplates } from "@/lib/circuit-templates";
 import { fetchSessionTemplates } from "@/lib/session-templates";

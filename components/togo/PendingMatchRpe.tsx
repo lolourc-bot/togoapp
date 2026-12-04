@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trophy } from "lucide-react";
+import { Trophy } from "@/components/togo/icons";
 import { RPE_LABEL, fetchMyUnratedMatches, rateMatch } from "@/lib/load";
 
 /**

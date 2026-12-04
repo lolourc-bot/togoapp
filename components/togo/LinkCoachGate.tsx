@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Compass, KeyRound } from "lucide-react";
+import { Compass, KeyRound } from "@/components/togo/icons";
 import { linkWithCoachCode } from "@/lib/inquiries";
 import { setUserContext } from "@/lib/user-context";
 import { syncStripeSubscriptionQuantity } from "@/lib/billing-stripe";

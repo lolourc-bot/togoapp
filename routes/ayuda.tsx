@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronDown, ChevronLeft, Mail, MessageCircle } from "lucide-react";
+import { ChevronDown, ChevronLeft, Mail, MessageCircle } from "@/components/togo/icons";
 import { useUserContext } from "@/lib/user-context";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 

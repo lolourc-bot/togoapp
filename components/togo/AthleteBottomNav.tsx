@@ -1,6 +1,6 @@
 import { Link, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CalendarCheck, MessageCircle, Clock, Compass, TrendingUp, User } from "lucide-react";
+import { CalendarCheck, MessageCircle, Clock, Compass, TrendingUp, User } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { useTimerRunning } from "./AthleteTimer";
 import { useUserContext } from "@/lib/user-context";
@@ -104,7 +104,7 @@ export function AthleteNavBar({
   return (
     <nav
       className="grid shrink-0 items-center"
-      style={{ height: 64, backgroundColor: "#FFFFFF", borderTop: "1px solid #E2E8F0", gridTemplateColumns: `repeat(${labels.length}, 1fr)`, zIndex: 100, position: "relative" }}
+      style={{ height: "calc(64px + max(env(safe-area-inset-bottom, 0px), 14px))", paddingBottom: "max(env(safe-area-inset-bottom, 0px), 14px)", paddingLeft: 12, paddingRight: 12, backgroundColor: "#FFFFFF", borderTop: "1px solid #E2E8F0", gridTemplateColumns: `repeat(${labels.length}, 1fr)`, zIndex: 100, position: "relative" }}
     >
       {labels.map((label) => {
         const { icon: Icon, to } = ALL[label];
@@ -112,7 +112,7 @@ export function AthleteNavBar({
         return (
           <Tab key={label} demo={demo} to={to} athleteId={athleteId} label={label} on={on}>
             <span className="relative" style={{ lineHeight: 0 }}>
-              <Icon size={22} color={on ? "#111827" : "#CBD5E1"} />
+              <Icon size={24} color={on ? "#0272B7" : "#64748B"} />
               {label === "Timer" && running ? (
                 <span style={{ position: "absolute", top: -1, right: -2, width: 6, height: 6, borderRadius: "50%", backgroundColor: "#22C55E" }} />
               ) : null}
@@ -120,7 +120,7 @@ export function AthleteNavBar({
                 <span style={{ position: "absolute", top: -2, right: -3, width: 8, height: 8, borderRadius: "50%", backgroundColor: "#DC2626" }} />
               ) : null}
             </span>
-            <span style={{ fontSize: on ? 10 : 9, fontWeight: on ? 600 : 500, color: on ? "#111827" : "#94A3B8" }}>{label}</span>
+            <span style={{ fontSize: 11, fontWeight: on ? 600 : 500, color: on ? "#111827" : "#64748B" }}>{label}</span>
           </Tab>
         );
       })}

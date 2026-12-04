@@ -1,7 +1,7 @@
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { fetchMyCoachLinks, fetchMessages, type ChatMessage } from "@/lib/chat";
 import { fetchMyTeamLinks, fetchTeamMessages, type TeamMessage } from "@/lib/team-chat";

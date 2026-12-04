@@ -20,7 +20,7 @@ import {
   Search,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { syncExerciseSets, completeSessionExecution } from "@/lib/session-execution";
 import { youtubeVideoId } from "@/lib/exercise-data";
 import { loadYoutubeIframeApi } from "@/lib/youtube-player";
@@ -367,14 +367,14 @@ function RestButton({
         </svg>
         {finished ? (
           <span
-            style={{ fontFamily: "Inter, sans-serif", fontSize: 18, fontWeight: 400, color: "#16A34A" }}
+            style={{ fontFamily: "Montserrat, sans-serif", fontSize: 18, fontWeight: 400, color: "#16A34A" }}
           >
             ¡Listo!
           </span>
         ) : (
           <span
             style={{
-              fontFamily: "Inter, sans-serif",
+              fontFamily: "Montserrat, sans-serif",
               fontSize: 28,
               fontWeight: 300,
               lineHeight: 1,
@@ -529,7 +529,7 @@ function CircuitTimer({ type, minutes }: { type: CircuitType; minutes: number })
       </span>
       <span
         style={{
-          fontFamily: "Inter, sans-serif",
+          fontFamily: "Montserrat, sans-serif",
           fontSize: 40,
           fontWeight: 300,
           lineHeight: 1,

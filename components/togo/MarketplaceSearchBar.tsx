@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Search } from "@/components/togo/icons";
 
 export function MarketplaceSearchBar({
   placeholder,

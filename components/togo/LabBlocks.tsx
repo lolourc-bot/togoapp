@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
 import { uniqueName } from "@/lib/unique-name";
 import { toast } from "sonner";
-import { Search, MoreHorizontal, Plus } from "lucide-react";
+import { Search, MoreHorizontal, Plus } from "@/components/togo/icons";
 import { CircuitModal, circuitTimerLabel, emptyCircuitConfig, type CircuitConfig } from "@/components/togo/CircuitModal";
 import {
   fetchCircuitTemplates,

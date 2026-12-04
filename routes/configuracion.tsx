@@ -8,7 +8,7 @@ import {
   EyeOff,
   Lock,
   Pencil,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { supabase } from "@/lib/supabase";
 import { getCoachId } from "@/lib/programs";

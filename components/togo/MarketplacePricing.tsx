@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CreditCard, RefreshCw } from "lucide-react";
+import { CreditCard, RefreshCw } from "@/components/togo/icons";
 
 export function PricingSection({
   showVisibility = false,

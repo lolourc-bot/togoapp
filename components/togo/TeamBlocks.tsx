@@ -1,10 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronRight, Info } from "lucide-react";
+import { ChevronRight, Info } from "@/components/togo/icons";
 import { useUserContext } from "@/lib/user-context";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { supabase } from "@/lib/supabase";
-import { fetchMyCoachLinks } from "@/lib/chat";
 import { fetchMyTeamLinks, type MyTeamLink } from "@/lib/team-chat";
 import { useMyMemberships } from "@/lib/my-institution";
 
@@ -23,8 +22,10 @@ export function TeamBlocks() {
       const { data: { session } } = await supabase.auth.getSession();
       const userId = session?.user.id;
       if (!userId) { if (!cancelled) setRealTeams([]); return; }
-      const coachLinks = await fetchMyCoachLinks(userId);
-      const teams = await fetchMyTeamLinks([...new Set(coachLinks.map((l) => l.athleteId))]);
+      // All of my athlete rows (personal coach + gym/club mirror). Going through my trainers missed a club
+      // player whose squad has no staff assigned yet.
+      const { data: rows } = await supabase.from("athletes").select("id").eq("auth_user_id", userId);
+      const teams = await fetchMyTeamLinks((rows ?? []).map((r) => r.id as string));
       if (!cancelled) setRealTeams(teams);
     })();
     return () => { cancelled = true; };
@@ -54,12 +55,12 @@ export function TeamBlocks() {
           >
             <span className="flex">
               {t.members.slice(0, 3).map((m, i) => (
-                <span key={m.id} className="flex items-center justify-center" style={{ width: 24, height: 24, borderRadius: "50%", background: "#F1F5F9", color: "#94A3B8", fontSize: 9, fontWeight: 600, border: "2px solid #FFF", marginLeft: i ? -6 : 0 }}>{ini(m.name)}</span>
+                <span key={m.id} className="flex items-center justify-center" style={{ width: 30, height: 30, borderRadius: "50%", background: "#F1F5F9", color: "#64748B", fontSize: 11, letterSpacing: "-0.02em", fontWeight: 600, border: "2px solid #FFF", marginLeft: i ? -6 : 0 }}>{ini(m.name)}</span>
               ))}
             </span>
             <span className="flex flex-col" style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>{t.name}</span>
-              <span style={{ fontSize: 11, color: "#94A3B8" }}>{t.members.length} integrantes</span>
+              <span style={{ fontSize: 11, color: "#94A3B8" }}>{t.members.length} {t.members.length === 1 ? "integrante" : "integrantes"}</span>
             </span>
             <ChevronRight size={14} color="#CBD5E1" />
           </Link>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@/components/togo/icons";
 import { acceptMyConsent, fetchMyConsent, visibilityFor, type MyConsent } from "@/lib/data-consent";
 
 /**

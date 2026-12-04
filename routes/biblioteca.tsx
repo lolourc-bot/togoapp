@@ -13,7 +13,7 @@ import {
   Search,
   UserPlus,
   X,
-} from "lucide-react";
+} from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { NewExerciseModal, type NewExerciseInitial } from "@/components/togo/NewExerciseModal";
 import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, youtubeThumbnail, youtubeEmbedUrl } from "@/lib/exercise-data";
