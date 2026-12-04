@@ -1,18 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { NutritionView } from "@/components/togo/NutritionView";
-import { PlayerMatchStats } from "@/components/togo/PlayerMatchStats";
-import { AthleteInjuries } from "@/components/togo/AthleteInjuries";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Bell, Building2, Camera, ChevronRight, Compass, Edit2, FileText, Globe, HelpCircle, Lock, LogOut, Phone, Ruler, Scale, Trash2, User, Users, X } from "lucide-react";
 import { AthleteBottomNav, useHasCoach } from "@/components/togo/AthleteBottomNav";
 import { useUserContext } from "@/lib/user-context";
 import { useMyCoachRequest } from "@/components/togo/CoachPlanRequest";
-import { MY_TEAMS } from "@/components/togo/TeamBlocks";
+import { useMyMemberships } from "@/lib/my-institution";
 import { fetchAthleteProfile, updateAthleteProfile, deleteAthleteAccount, type AthleteProfile } from "@/lib/profile";
 import { fetchAthleteProgress, computeProfileStats } from "@/lib/athlete-progress";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { supabase } from "@/lib/supabase";
+import { changePassword } from "@/lib/coach-settings";
 
 export const Route = createFileRoute("/perfil")({
   validateSearch: (search: Record<string, unknown>): { athleteId?: string } =>
@@ -50,10 +48,19 @@ function AthleteProfile() {
   const ctx = useUserContext();
   const hasCoach = useHasCoach();
   const myReq = useMyCoachRequest();
-  const kind = athlete ? "coached_athlete" : ctx.type === "gym_member" && hasCoach ? "mixed" : ctx.type;
+  const memberships = useMyMemberships();
+  const gymM = memberships?.find((m) => m.mode === "gym") ?? null;
+  const clubM = memberships?.find((m) => m.mode === "club") ?? null;
+  // A personal coach is an athletes row that isn't the gym/club mirror of a membership.
+  const personalCoach = !!athlete && !athlete.institution_id;
+  const kind = clubM ? "club_athlete"
+    : gymM ? (personalCoach ? "mixed" : "gym_member")
+    : athlete ? "coached_athlete" : ctx.type === "gym_member" && hasCoach ? "mixed" : ctx.type;
   const [editing, setEditing] = useState(false);
   const [units, setUnits] = useState<"metric" | "imperial">("metric");
   const [confirmDel, setConfirmDel] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw, setPw] = useState({ next: "", repeat: "", error: "", saving: false });
   const [photo, setPhoto] = useState<string | null>(null);
   const [profile, setProfile] = useState<AthleteProfile | null>(null);
   const [realStats, setRealStats] = useState<{ sessionsCount: number; weekStreak: number; prCount: number } | null>(null);
@@ -103,7 +110,6 @@ function AthleteProfile() {
 
   const name = `${p.nombre} ${p.apellido}`.trim();
   const initials = (p.nombre[0] ?? "") + (p.apellido[0] ?? "");
-  const team = MY_TEAMS[0];
   const coachName = profile?.coachName ?? myReq?.coach ?? "Sin coach asignado";
   const coachInitials = coachName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
@@ -141,7 +147,7 @@ function AthleteProfile() {
 
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div className="relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
+      <div className="togo-phone-frame relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
         <div className="flex-1 overflow-y-auto">
           {/* HEADER */}
           <div style={{ background: "#FFF", borderRadius: "0 0 20px 20px", padding: "44px 16px 24px", marginBottom: 12 }}>
@@ -163,20 +169,20 @@ function AthleteProfile() {
               )}
               {kind === "gym_member" && (
                 <div className="flex items-center" style={{ gap: 10 }}>
-                  <Building2 size={14} color="#94A3B8" /><span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: "#374151" }}>CrossFit Palermo</span>
-                  <span style={{ fontSize: 10, background: "#EFF6FF", color: "#3B82F6", borderRadius: 20, padding: "2px 8px" }}>Mensual</span>
+                  <Building2 size={14} color="#94A3B8" /><span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: "#374151" }}>{gymM?.institutionName ?? "Tu gimnasio"}</span>
+                  {gymM?.plan && <span style={{ fontSize: 10, background: "#EFF6FF", color: "#3B82F6", borderRadius: 20, padding: "2px 8px" }}>{gymM.plan}</span>}
                 </div>
               )}
               {kind === "mixed" && (
                 <div className="flex flex-col" style={{ gap: 8 }}>
-                  <div className="flex items-center" style={{ gap: 10 }}><Building2 size={14} color="#94A3B8" /><span style={{ fontSize: 12, color: "#374151" }}>CrossFit Palermo</span></div>
+                  <div className="flex items-center" style={{ gap: 10 }}><Building2 size={14} color="#94A3B8" /><span style={{ fontSize: 12, color: "#374151" }}>{gymM?.institutionName ?? "Tu gimnasio"}</span></div>
                   <div className="flex items-center" style={{ gap: 10 }}><User size={14} color="#94A3B8" /><span style={{ fontSize: 12, color: "#374151" }}>{coachName}</span></div>
                 </div>
               )}
               {kind === "club_athlete" && (
                 <div className="flex items-center" style={{ gap: 10 }}>
                   <Users size={14} color="#94A3B8" />
-                  <span style={{ flex: 1, fontSize: 12 }}><span style={{ fontWeight: 600, color: "#374151" }}>{team?.name ?? "Sin equipo"}</span><span style={{ color: "#94A3B8" }}> · {team?.club ?? "Club"}</span></span>
+                  <span style={{ flex: 1, fontSize: 12 }}><span style={{ fontWeight: 600, color: "#374151" }}>{clubM?.teamName ?? "Sin equipo asignado"}</span><span style={{ color: "#94A3B8" }}> · {clubM?.institutionName ?? "Tu club"}</span></span>
                 </div>
               )}
               {kind === "explorer" && (
@@ -210,19 +216,6 @@ function AthleteProfile() {
             ))}
           </div>
 
-          {athlete?.institution_id ? (
-            <div style={{ padding: "0 16px", marginBottom: 12 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: "4px 0 10px" }}>Mis partidos</div>
-              <div style={{ marginBottom: 16 }}>
-                <PlayerMatchStats athleteIds={[athlete.id]} compact />
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: "4px 0 10px" }}>Mis lesiones</div>
-              <AthleteInjuries athleteIds={[athlete.id]} viewer="athlete" />
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: "18px 0 10px" }}>Mi nutrición</div>
-              <NutritionView athleteId={athlete.id} canManage={false} viewer="athlete" />
-            </div>
-          ) : null}
-
           {kind !== "explorer" ? (
             <div style={card}>
               <div style={{ padding: "14px 16px", borderBottom: "1px solid #F8FAFC", fontSize: 13, fontWeight: 700, color: "#111827" }}>Conexiones</div>
@@ -246,7 +239,7 @@ function AthleteProfile() {
           <div style={card}>
             <div style={{ padding: "14px 16px", borderBottom: "1px solid #F8FAFC", fontSize: 13, fontWeight: 700, color: "#111827" }}>Configuración</div>
             {conf.map(([Icon, l], i) => (
-              <button key={l} onClick={l === "Notificaciones" ? () => navigate({ to: "/ajustes-notificaciones" }) : l === "Términos y privacidad" ? () => navigate({ to: "/legal" }) : undefined} className="flex items-center" style={{ width: "100%", padding: "14px 16px", gap: 12, background: "none", border: 0, borderBottom: i < conf.length - 1 ? "1px solid #F8FAFC" : "none", cursor: l === "Notificaciones" || l === "Términos y privacidad" ? "pointer" : "default", textAlign: "left" }}>
+              <button key={l} onClick={() => { if (l === "Notificaciones") navigate({ to: "/ajustes-notificaciones" }); else if (l === "Términos y privacidad") navigate({ to: "/legal" }); else if (l === "Ayuda y soporte") navigate({ to: "/ayuda" }); else if (l === "Cambiar contraseña") { setPw({ next: "", repeat: "", error: "", saving: false }); setPwOpen(true); } }} className="flex items-center" style={{ width: "100%", padding: "14px 16px", gap: 12, background: "none", border: 0, borderBottom: i < conf.length - 1 ? "1px solid #F8FAFC" : "none", cursor: "pointer", textAlign: "left" }}>
                 <Icon size={16} color="#CBD5E1" /><span style={{ flex: 1, fontSize: 13, color: "#374151" }}>{l}</span><ChevronRight size={14} color="#CBD5E1" />
               </button>
             ))}
@@ -315,6 +308,37 @@ function AthleteProfile() {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {pwOpen && (
+          <div className="absolute inset-0 flex flex-col justify-end" style={{ background: "rgba(17,24,39,0.5)", zIndex: 200 }} onClick={() => !pw.saving && setPwOpen(false)}>
+            <form
+              style={{ background: "#FFF", borderRadius: "20px 20px 0 0", padding: "20px 20px 28px" }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (pw.next.length < 6) { setPw({ ...pw, error: "La contraseña tiene que tener al menos 6 caracteres." }); return; }
+                if (pw.next !== pw.repeat) { setPw({ ...pw, error: "Las contraseñas no coinciden." }); return; }
+                setPw({ ...pw, error: "", saving: true });
+                changePassword(pw.next)
+                  .then(() => { setPwOpen(false); toast.success("Contraseña actualizada"); })
+                  .catch((err: { message?: string }) => setPw((s) => ({ ...s, saving: false, error: /different|same/i.test(err?.message ?? "") ? "La nueva contraseña tiene que ser distinta de la actual." : "No se pudo cambiar la contraseña. Probá de nuevo." })));
+              }}
+            >
+              <div className="flex items-center" style={{ marginBottom: 16 }}>
+                <span style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "#111827" }}>Cambiar contraseña</span>
+                <button type="button" onClick={() => setPwOpen(false)} aria-label="Cerrar" style={{ background: "none", border: 0, cursor: "pointer" }}><X size={20} color="#CBD5E1" /></button>
+              </div>
+              <div className="flex flex-col" style={{ gap: 12 }}>
+                <div><span style={lbl}>Nueva contraseña</span><input type="password" autoComplete="new-password" style={inp} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value, error: "" })} autoFocus /></div>
+                <div><span style={lbl}>Repetila</span><input type="password" autoComplete="new-password" style={inp} value={pw.repeat} onChange={(e) => setPw({ ...pw, repeat: e.target.value, error: "" })} /></div>
+                {pw.error && <div role="alert" style={{ fontSize: 12, color: "#EF4444" }}>{pw.error}</div>}
+              </div>
+              <button type="submit" disabled={pw.saving} style={{ marginTop: 18, width: "100%", height: 48, background: "#111827", color: "#FFF", borderRadius: 12, fontSize: 15, fontWeight: 600, border: 0, cursor: pw.saving ? "default" : "pointer", opacity: pw.saving ? 0.7 : 1 }}>
+                {pw.saving ? "Guardando…" : "Guardar contraseña"}
+              </button>
+            </form>
           </div>
         )}
 

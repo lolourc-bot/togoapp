@@ -11,6 +11,8 @@ import { TopBar } from "@/components/togo/TopBar";
 import { Plus, Search, ChevronRight, MoreVertical, Pause, Play, Trash2, Mail, KeyRound } from "lucide-react";
 import { resendAthleteInvite, sendAthletePasswordReset } from "@/lib/athlete-invites";
 import { resyncBillingForCurrentCoach } from "@/lib/billing-sync";
+import { InviteModeTabs, InviteByCode, type InviteMode } from "@/components/togo/InviteModeTabs";
+import { inviteeName } from "@/lib/invitee-name";
 
 const FREE_TIER_MAX_ATHLETES = 3;
 
@@ -38,9 +40,7 @@ function AtletasPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [newLevel, setNewLevel] = useState("intermedio");
   const [saving, setSaving] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -61,9 +61,15 @@ function AtletasPage() {
   const [injuries, setInjuries] = useState<Map<string, Injury>>(new Map());
 
   useEffect(() => { fetchAthletes(); }, []);
+  const [inviteMode, setInviteMode] = useState<InviteMode>("mail");
 
+  const inviteEmail = newEmail.trim().toLowerCase();
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail);
+
+  // Invite by email only: the name comes from their account when they sign in (until then, the part before the @).
   const addAthlete = async () => {
-    if (!newName.trim()) return;
+    if (!validEmail) return;
+    if (athletes.some((a) => a.email?.toLowerCase() === inviteEmail)) { toast.error("Ya invitaste a ese mail"); return; }
     setSaving(true);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setSaving(false); return; }
@@ -80,15 +86,20 @@ function AtletasPage() {
       return;
     }
 
-    await supabase.from("athletes").insert({
+    const { error } = await supabase.from("athletes").insert({
       coach_id: coachId,
-      full_name: newName.trim(),
-      level: newLevel,
-      email: newEmail.trim() || null,
+      full_name: inviteeName(inviteEmail),
+      level: "intermedio",
+      email: inviteEmail,
     });
-    setNewName("");
+    if (error) { toast.error("No se pudo invitar al atleta"); setSaving(false); return; }
+    try {
+      await resendAthleteInvite(inviteEmail);
+      toast.success(`Invitación enviada a ${inviteEmail}`);
+    } catch {
+      toast.error("Quedó agregado, pero no se pudo mandar el mail. Reenvialo desde el menú del atleta.");
+    }
     setNewEmail("");
-    setNewLevel("intermedio");
     setShowForm(false);
     setSaving(false);
     fetchAthletes();
@@ -180,11 +191,13 @@ function AtletasPage() {
             </div>
             {/* Gym/club coaches work with the institution's players: they're added by the institution (or the team's head coach). */}
             {coachKind === "independent" ? (
-              <button onClick={() => setShowForm(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white"
-                style={{ backgroundColor: "#111827" }}>
-                <Plus size={16} /> Agregar atleta
-              </button>
+              <div className="flex items-center gap-2">
+                <button onClick={() => setShowForm(true)}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white"
+                  style={{ backgroundColor: "#111827" }}>
+                  <Plus size={16} /> Invitar atleta
+                </button>
+              </div>
             ) : null}
           </div>
 
@@ -221,26 +234,27 @@ function AtletasPage() {
           {/* Formulario nuevo atleta */}
           {showForm && (
             <div className="mb-6 p-4 border border-border rounded-xl bg-surface" style={{ maxWidth: 480 }}>
-              <h3 className="text-sm font-semibold text-foreground mb-4">Nuevo atleta</h3>
+              <h3 className="text-sm font-semibold text-foreground mb-3">Invitar atleta</h3>
+              <div className="mb-3"><InviteModeTabs value={inviteMode} onChange={setInviteMode} /></div>
+              {inviteMode === "codigo" ? (
+                <div className="flex flex-col gap-3">
+                  <InviteByCode />
+                  <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm text-muted-foreground border border-border rounded-lg" style={{ alignSelf: "flex-start" }}>Cerrar</button>
+                </div>
+              ) : (
               <div className="flex flex-col gap-3">
-                <input value={newName} onChange={e => setNewName(e.target.value)}
-                  placeholder="Nombre completo"
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg outline-none bg-background" />
+                <p className="text-xs text-muted-foreground">Le llega un mail para entrar a la app. Su nombre se completa con el de su cuenta.</p>
                 <input value={newEmail} onChange={e => setNewEmail(e.target.value)}
-                  placeholder="Email (opcional, para que pueda crear su cuenta)"
+                  onKeyDown={e => { if (e.key === "Enter") addAthlete(); }}
+                  placeholder="Email del atleta"
                   type="email"
+                  autoFocus
                   className="w-full px-3 py-2 text-sm border border-border rounded-lg outline-none bg-background" />
-                <select value={newLevel} onChange={e => setNewLevel(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg outline-none bg-background">
-                  <option value="principiante">Principiante</option>
-                  <option value="intermedio">Intermedio</option>
-                  <option value="avanzado">Avanzado</option>
-                </select>
                 <div className="flex gap-2 mt-1">
-                  <button onClick={addAthlete} disabled={saving || !newName.trim()}
+                  <button onClick={addAthlete} disabled={saving || !validEmail}
                     className="px-4 py-2 text-sm font-medium text-white rounded-lg"
-                    style={{ backgroundColor: "#111827", opacity: saving ? 0.7 : 1 }}>
-                    {saving ? "Guardando..." : "Guardar"}
+                    style={{ backgroundColor: "#111827", opacity: saving || !validEmail ? 0.5 : 1 }}>
+                    {saving ? "Invitando..." : "Invitar"}
                   </button>
                   <button onClick={() => setShowForm(false)}
                     className="px-4 py-2 text-sm text-muted-foreground border border-border rounded-lg">
@@ -248,6 +262,7 @@ function AtletasPage() {
                   </button>
                 </div>
               </div>
+              )}
             </div>
           )}
 

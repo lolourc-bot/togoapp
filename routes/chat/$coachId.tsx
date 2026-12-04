@@ -5,6 +5,7 @@ import { ChevronLeft, Paperclip, Send } from "lucide-react";
 import { fetchMessages, sendMessage, markRead, type ChatMessage } from "@/lib/chat";
 import { fetchTeamMessages, sendTeamMessage, type TeamMessage } from "@/lib/team-chat";
 import { supabase } from "@/lib/supabase";
+import { fetchMyInquiryWith, sendInquiryAsExplorer, markInquiryRead } from "@/lib/inquiries";
 import { ChatAvatar } from "./index";
 
 export const Route = createFileRoute("/chat/$coachId")({
@@ -37,6 +38,8 @@ function ChatScreen() {
   const { coachId } = Route.useParams();
   const { athleteId, teamId } = Route.useSearch();
   const isTeam = !!teamId;
+  // No athlete link with this coach: it's a marketplace inquiry (someone writing before becoming their athlete).
+  const isInquiry = !athleteId && !teamId;
   const [name, setName] = useState(isTeam ? "Equipo" : "Tu coach");
   const [loading, setLoading] = useState(true);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
@@ -45,8 +48,28 @@ function ChatScreen() {
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!athleteId) { setLoading(false); return; }
     let cancelled = false;
+    if (isInquiry) {
+      (async () => {
+        const [{ data: { user } }, { data: profile }] = await Promise.all([
+          supabase.auth.getUser(),
+          supabase.from("profiles").select("full_name").eq("id", coachId).maybeSingle(),
+        ]);
+        const inq = user ? await fetchMyInquiryWith(user.id, coachId) : null;
+        if (cancelled) return;
+        setName(profile?.full_name ?? "Coach");
+        if (inq?.athleteId) {
+          // The coach already added them as an athlete: the conversation continues in the regular chat.
+          navigate({ to: "/chat/$coachId", params: { coachId }, search: { athleteId: inq.athleteId }, replace: true });
+          return;
+        }
+        setBubbles((inq?.messages ?? []).map((m) => ({ fromMe: m.sender === "explorer", text: m.body, time: toTime(m.createdAt) })));
+        if (inq) markInquiryRead(inq.id).catch(() => {});
+        setLoading(false);
+      })();
+      return () => { cancelled = true; };
+    }
+    if (!athleteId) { setLoading(false); return; }
     (async () => {
       if (isTeam && teamId) {
         const [{ data: team }, { data: members }] = await Promise.all([
@@ -72,7 +95,7 @@ function ChatScreen() {
       if (!cancelled) setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [coachId, athleteId, teamId, isTeam]);
+  }, [coachId, athleteId, teamId, isTeam, isInquiry, navigate]);
 
   useEffect(() => { end.current?.scrollIntoView(); }, [bubbles.length]);
   useEffect(() => {
@@ -82,25 +105,27 @@ function ChatScreen() {
 
   const submit = () => {
     const t = text.trim();
-    if (!t || !athleteId) return;
+    if (!t || (!athleteId && !isInquiry)) return;
     const time = toTime(new Date().toISOString());
     setBubbles((b) => [...b, { fromMe: true, text: t, time }]);
     setText("");
-    const task = isTeam && teamId
-      ? sendTeamMessage(coachId, teamId, athleteId, t)
-      : sendMessage(coachId, athleteId, "athlete", t);
+    const task = isInquiry
+      ? sendInquiryAsExplorer(coachId, t)
+      : isTeam && teamId
+        ? sendTeamMessage(coachId, teamId, athleteId!, t)
+        : sendMessage(coachId, athleteId!, "athlete", t);
     task.catch(() => toast.error("No se pudo enviar el mensaje"));
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div className="relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#FFFFFF", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
+      <div className="togo-phone-frame relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#FFFFFF", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
         <div className="flex shrink-0 items-center" style={{ gap: 10, padding: "28px 16px 12px", borderBottom: "1px solid #E2E8F0", background: "#FFFFFF" }}>
           <button type="button" aria-label="Volver" onClick={() => navigate({ to: "/chat" })}><ChevronLeft size={22} color="#111827" /></button>
           <ChatAvatar name={name} isTeam={isTeam} size={36} />
           <div className="flex flex-col" style={{ minWidth: 0 }}>
             <span className="truncate" style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>{name}</span>
-            <span style={{ fontSize: 11, color: "#94A3B8" }}>{isTeam ? "Equipo" : "Tu coach"}</span>
+            <span style={{ fontSize: 11, color: "#94A3B8" }}>{isTeam ? "Equipo" : isInquiry ? "Consulta" : "Tu coach"}</span>
           </div>
         </div>
 
@@ -108,7 +133,14 @@ function ChatScreen() {
           {loading ? (
             <p style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 24 }}>Cargando...</p>
           ) : bubbles.length === 0 ? (
-            <p style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 24 }}>Todavía no hay mensajes.</p>
+            isInquiry ? (
+              <div style={{ textAlign: "center", padding: "32px 20px" }}>
+                <p style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>Escribile a {name}</p>
+                <p style={{ fontSize: 13, color: "#64748B", marginTop: 6, lineHeight: 1.5 }}>Contale tu objetivo, cuántos días podés entrenar y tu experiencia. Te responde por acá y, si arrancan juntos, te suma como su atleta.</p>
+              </div>
+            ) : (
+              <p style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 24 }}>Todavía no hay mensajes.</p>
+            )
           ) : (
             bubbles.map((m, i) =>
               m.fromMe ? (

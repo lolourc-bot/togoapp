@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { sessionTitle } from "./session-title";
 import type { CircuitType } from "@/components/togo/CircuitModal";
+import type { FieldData } from "@/components/togo/AthleteSessionCard";
 import { fetchLibraryExercises } from "@/lib/exercise-data";
 
 export type ExecSetRow = { reps: string; weight: string; done: boolean; note: string; noteOpen: boolean; manual?: boolean };
@@ -15,6 +16,8 @@ export type SessionForExecution = {
   name: string;
   status: string;
   blocks: ExecBlock[];
+  /** Field session (run, ride, swim…): the plan and, once done, what the athlete logged. */
+  field: FieldData | null;
 };
 
 function plannedSets(sets: string, reps: string, weight: string): { reps: string; weight: string }[] {
@@ -25,7 +28,7 @@ function plannedSets(sets: string, reps: string, weight: string): { reps: string
 export async function fetchSessionForExecution(sessionId: string): Promise<SessionForExecution | null> {
   const { data, error } = await supabase
     .from("athlete_sessions")
-    .select("id, coach_id, athlete_id, name, status, items, circuits")
+    .select("id, coach_id, athlete_id, name, status, items, circuits, field")
     .eq("id", sessionId)
     .single();
   if (error || !data) return null;
@@ -93,33 +96,62 @@ export async function fetchSessionForExecution(sessionId: string): Promise<Sessi
     });
   }
 
-  return { id: data.id, coachId: data.coach_id, athleteId: data.athlete_id, name: sessionTitle(data), status: data.status, blocks };
+  return { id: data.id, coachId: data.coach_id, athleteId: data.athlete_id, name: sessionTitle(data), status: data.status, blocks, field: (data.field as FieldData | null) ?? null };
 }
 
-export async function syncExerciseSets(
-  coachId: string,
-  sessionId: string,
-  itemId: string,
-  sets: { reps: string; weight: string; done: boolean; note: string }[],
-) {
+type SetsPayload = { reps: string; weight: string; done: boolean; note: string }[];
+
+async function writeExerciseSets(coachId: string, sessionId: string, itemId: string, sets: SetsPayload) {
+  // The athlete saves their own sets through save_my_session_sets (migration 0070): one atomic replace, only on
+  // their own sessions. Writing the table directly is only allowed for the coach.
+  const payload = sets.map((s) => ({ reps: s.reps, weight: s.weight, done: s.done, note: s.note }));
+  const { error: rpcErr } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>)(
+    "save_my_session_sets", { p_session_id: sessionId, p_item_id: itemId, p_sets: payload },
+  );
+  if (!rpcErr) return;
+  if (!/No es tu sesi/.test(rpcErr.message) && !/function .* does not exist|Could not find the function/i.test(rpcErr.message)) throw rpcErr;
+  // Coach (or migration not applied yet): direct write.
   await supabase.from("athlete_session_sets").delete().eq("session_id", sessionId).eq("item_id", itemId);
   if (!sets.length) return;
   const { error } = await supabase.from("athlete_session_sets").insert(
-    sets.map((s, i) => ({
-      coach_id: coachId,
-      session_id: sessionId,
-      item_id: itemId,
-      set_index: i,
-      reps: s.reps,
-      weight: s.weight,
-      done: s.done,
-      note: s.note,
-    })),
+    sets.map((s, i) => ({ coach_id: coachId, session_id: sessionId, item_id: itemId, set_index: i, reps: s.reps, weight: s.weight, done: s.done, note: s.note })),
   );
   if (error) throw error;
 }
 
+// Typing "62.5" fires a save per keystroke: wait until the athlete pauses, and keep only the latest sets per exercise.
+type Waiter = { resolve: () => void; reject: (e: unknown) => void };
+const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> }>();
+
+export function syncExerciseSets(coachId: string, sessionId: string, itemId: string, sets: SetsPayload): Promise<void> {
+  const key = `${sessionId}:${itemId}`;
+  const prev = pending.get(key);
+  if (prev) clearTimeout(prev.timer);
+  return new Promise<void>((resolve, reject) => {
+    const waiter: Waiter = { resolve, reject };
+    // Earlier pending calls for this exercise are superseded by this one (their sets are older).
+    const run = async () => {
+      pending.delete(key);
+      try {
+        await writeExerciseSets(coachId, sessionId, itemId, sets);
+        waiter.resolve();
+      } catch (e) {
+        waiter.reject(e);
+      }
+    };
+    pending.set(key, { timer: setTimeout(run, 600), run });
+  });
+}
+
+/** Saves any sets still waiting for the pause (call before closing the session). */
+export async function flushExerciseSets(): Promise<void> {
+  const entries = [...pending.values()];
+  entries.forEach((e) => clearTimeout(e.timer));
+  await Promise.all(entries.map((e) => e.run()));
+}
+
 export async function completeSessionExecution(coachId: string, sessionId: string) {
+  await flushExerciseSets(); // the last kg typed right before tapping "Terminar"
   // complete_my_session (migration 0055) marks the session done and records the completion in one safe step: the
   // athlete can only close their own sessions. Before it, the "done" update was silently rejected.
   const { error } = await supabase.rpc("complete_my_session", { p_session_id: sessionId });
@@ -142,9 +174,16 @@ export async function setSessionRpe(sessionId: string, rpe: number) {
   if (error) throw error;
 }
 
-export async function fetchCompletionSummary(sessionId: string): Promise<{ name: string; blocks: number; sets: number } | null> {
-  const { data, error } = await supabase.from("athlete_sessions").select("name, items, circuits").eq("id", sessionId).single();
+export type CompletionSummary = { name: string; blocks: number; sets: number; field?: { distance: string; time: string } };
+
+export async function fetchCompletionSummary(sessionId: string): Promise<CompletionSummary | null> {
+  const { data, error } = await supabase.from("athlete_sessions").select("name, items, circuits, field").eq("id", sessionId).single();
   if (error || !data) return null;
+  const f = data.field as FieldData | null;
+  if (f) {
+    const distance = f.realDistance || f.distance;
+    return { name: sessionTitle(data), blocks: 0, sets: 0, field: { distance: distance ? `${distance} ${f.unit}` : "—", time: f.realTime || f.duration || "—" } };
+  }
   const items = (data.items ?? []) as { sets: string; chain: boolean }[];
   const circuits = (data.circuits ?? []) as unknown[];
   let blocks = 0;
@@ -158,4 +197,13 @@ export async function fetchCompletionSummary(sessionId: string): Promise<{ name:
   blocks += circuits.length;
   const sets = items.reduce((sum, it) => sum + Math.max(1, parseInt(it.sets, 10) || 1), 0);
   return { name: sessionTitle(data), blocks, sets };
+}
+
+/** Closes a field session with what the athlete actually did (migration 0070). */
+export async function completeFieldSession(sessionId: string, result: { realDistance: string; realTime: string; hrAvg: string; hrMax: string; notes: string; rpe: number | null }) {
+  const { error } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>)(
+    "complete_my_field_session",
+    { p_session_id: sessionId, p_real_distance: result.realDistance, p_real_time: result.realTime, p_hr_avg: result.hrAvg, p_hr_max: result.hrMax, p_notes: result.notes, p_rpe: result.rpe },
+  );
+  if (error) throw new Error(error.message);
 }

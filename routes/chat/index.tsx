@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { fetchMyCoachLinks, fetchMessages, type ChatMessage } from "@/lib/chat";
 import { fetchMyTeamLinks, fetchTeamMessages, type TeamMessage } from "@/lib/team-chat";
+import { fetchMyInquiries } from "@/lib/inquiries";
 
 export const Route = createFileRoute("/chat/")({
   head: () => ({
@@ -28,7 +29,7 @@ type Item = {
   preview: string;
   lastAt: string | null;
   unread: number;
-  nav: { coachId: string; athleteId: string; teamId?: string };
+  nav: { coachId: string; athleteId?: string; teamId?: string };
 };
 
 export function ChatAvatar({ name, isTeam, size }: { name: string; isTeam?: boolean; size: number }) {
@@ -100,7 +101,30 @@ function ChatListScreen() {
         };
       });
 
-      const all = [...coachItems, ...teamItems].sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
+      // Coaches they wrote to from the marketplace before becoming their athlete.
+      const inquiries = await fetchMyInquiries(userId);
+      const linkedCoaches = new Set(coachLinks.map((l) => l.coachId));
+      const coachIdsToName = inquiries.map((i) => i.coachId).filter((id) => !linkedCoaches.has(id));
+      const { data: coachProfiles } = coachIdsToName.length
+        ? await supabase.from("profiles").select("id, full_name").in("id", coachIdsToName)
+        : { data: [] as { id: string; full_name: string | null }[] };
+      const coachName = new Map(((coachProfiles ?? []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name ?? "Coach"]));
+      const inquiryItems: Item[] = inquiries.filter((i) => !linkedCoaches.has(i.coachId)).map((i) => {
+        const last = i.messages[i.messages.length - 1];
+        const name = coachName.get(i.coachId) ?? "Coach";
+        return {
+          key: `inquiry-${i.id}`,
+          name,
+          initials: name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase(),
+          isTeam: false,
+          preview: last?.body ?? "Todavía no hay mensajes",
+          lastAt: last?.createdAt ?? null,
+          unread: i.messages.filter((m) => m.sender === "coach" && !m.readAt).length,
+          nav: { coachId: i.coachId },
+        };
+      });
+
+      const all = [...coachItems, ...teamItems, ...inquiryItems].sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
       if (!cancelled) { setItems(all); setLoading(false); }
     })();
     return () => { cancelled = true; };
@@ -110,7 +134,7 @@ function ChatListScreen() {
 
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div className="relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#FFFFFF", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
+      <div className="togo-phone-frame relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#FFFFFF", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
         <div className="flex shrink-0 items-center" style={{ padding: "28px 20px 8px" }}>
           <span className="flex-1" style={{ fontSize: 22, fontWeight: 800, color: "#111827" }}>Mensajes</span>
         </div>
@@ -122,13 +146,13 @@ function ChatListScreen() {
           {loading ? (
             <p style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 24 }}>Cargando...</p>
           ) : list.length === 0 ? (
-            <p style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 24 }}>Todavía no tenés conversaciones.</p>
+            <p style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 24 }}>Todavía no tenés conversaciones. Escribile a un coach desde su perfil en el Marketplace.</p>
           ) : (
             list.map((c) => (
               <button
                 key={c.key}
                 type="button"
-                onClick={() => navigate({ to: "/chat/$coachId", params: { coachId: c.nav.coachId }, search: { athleteId: c.nav.athleteId, ...(c.nav.teamId ? { teamId: c.nav.teamId } : {}) } })}
+                onClick={() => navigate({ to: "/chat/$coachId", params: { coachId: c.nav.coachId }, search: { ...(c.nav.athleteId ? { athleteId: c.nav.athleteId } : {}), ...(c.nav.teamId ? { teamId: c.nav.teamId } : {}) } })}
                 className="flex w-full items-center text-left"
                 style={{ gap: 12, padding: "14px 16px", borderBottom: "1px solid #F8FAFC" }}
               >

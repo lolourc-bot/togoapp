@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, CalendarCheck, CheckCircle, ChevronLeft, Clock, MapPin, User, Users } from "lucide-react";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
@@ -6,7 +7,7 @@ import { useInstitutionMemberAuth } from "@/hooks/useInstitutionMemberAuth";
 import { fetchInstitutionById, type Institution } from "@/lib/institutions";
 import { fetchInstitutionClasses, type InstitutionClass } from "@/lib/institution-classes";
 import { fetchClassOccupancyBulk, fetchMyClassBookings, createClassBooking, deleteClassBooking, type MyBooking } from "@/lib/institution-class-bookings";
-import { CLASS_TYPES, type ClassType, DAY_ABBR, dayLabel, endTime, initials, iso, parseIso, shortName, toMin } from "@/lib/gym-classes";
+import { classTypeColor, DAY_ABBR, dayLabel, endTime, initials, iso, parseIso, shortName, toMin } from "@/lib/gym-classes";
 
 export const Route = createFileRoute("/clases")({
   head: () => ({
@@ -70,30 +71,48 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
   const todayIso = iso(new Date());
   const byDay = useMemo(() => classes.filter((c) => c.date === day).sort((a, b) => toMin(a.start) - toMin(b.start)), [classes, day]);
   const bookingFor = (classId: string) => myBookings.find((b) => b.classId === classId) ?? null;
+  // Re-render every minute so a class flips to "started" without reloading.
+  const [, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
+  const nowMin = (() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); })();
+  const hasStarted = (c: InstitutionClass) => c.date < todayIso || (c.date === todayIso && toMin(c.start) <= nowMin);
+  const hasEnded = (c: InstitutionClass) => c.date < todayIso || (c.date === todayIso && toMin(c.start) + c.durationMinutes <= nowMin);
 
   const confirmBook = async (c: InstitutionClass) => {
+    if (hasStarted(c)) { setSheet(null); toast.error("Esta clase ya empezó, no se puede reservar."); return; }
     const occ = occupancy[c.id]?.confirmed ?? 0;
     const status = occ < c.capacity ? "confirmed" : "waitlisted";
-    await createClassBooking(c.id, memberId, status);
+    try {
+      await createClassBooking(c.id, memberId, status);
+    } catch {
+      setSheet(null);
+      toast.error("No se pudo reservar. Puede que la clase ya haya empezado.");
+      load();
+      return;
+    }
     if (status === "confirmed") setSheet({ kind: "book", c, done: true });
     else setSheet(null);
     load();
   };
   const cancelBooking = async (bookingId: string) => {
-    await deleteClassBooking(bookingId);
+    try {
+      await deleteClassBooking(bookingId);
+    } catch {
+      toast.error("No se pudo cancelar. Una clase que ya empezó no se puede cancelar.");
+    }
     setSheet(null);
     load();
   };
 
   const myList = classes
     .filter((c) => bookingFor(c.id))
-    .filter((c) => c.date >= todayIso)
+    .filter((c) => !hasEnded(c))
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   let lastGroup = "";
 
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div className="relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
+      <div className="togo-phone-frame relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
         <div className="flex-1 overflow-y-auto" style={{ paddingTop: 28 }}>
           {loading ? (
             <div style={{ padding: 60, textAlign: "center", fontSize: 13, color: "#94A3B8" }}>Cargando...</div>
@@ -105,14 +124,16 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
                 {myList.length === 0 && <div style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 30 }}>No tenés turnos reservados.</div>}
                 {myList.map((c) => {
                   const booking = bookingFor(c.id)!;
-                  const color = CLASS_TYPES[(c.classType as ClassType) ?? "Personalizada"] ?? "#94A3B8";
+                  const color = classTypeColor(c.classType);
                   return (
                     <div key={c.id} style={{ background: "#FFF", borderRadius: 12, border: "1px solid #E2E8F0", borderLeft: `4px solid ${color}`, padding: "14px 16px", display: "flex", gap: 12, alignItems: "center" }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>{c.name}</div>
                         <div style={{ fontSize: 11, color: "#94A3B8" }}>{dayLabel(c.date, false)} · {c.start} hs{c.coachName ? ` · ${shortName(c.coachName)}` : ""}{booking.status === "waitlisted" ? " · En espera" : ""}</div>
                       </div>
-                      <button onClick={() => setSheet({ kind: "cancel", c, bookingId: booking.id })} style={{ fontSize: 11, color: "#EF4444" }}>Cancelar</button>
+                      {hasStarted(c)
+                        ? <span style={{ fontSize: 11, color: "#94A3B8" }}>En curso</span>
+                        : <button onClick={() => setSheet({ kind: "cancel", c, bookingId: booking.id })} style={{ fontSize: 11, color: "#EF4444" }}>Cancelar</button>}
                     </div>
                   );
                 })}
@@ -136,7 +157,7 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
                     <button key={d} onClick={() => setDay(d)} style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "8px 12px", borderRadius: 10, gap: 2, background: on ? "#111827" : "transparent", flexShrink: 0 }}>
                       <span style={{ fontSize: 10, fontWeight: 500, color: on ? "#FFF" : "#94A3B8" }}>{DAY_ABBR[(dt.getDay() + 6) % 7]}</span>
                       <span style={{ fontSize: 16, fontWeight: 700, color: on ? "#FFF" : "#374151", width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: d === todayIso && !on ? "#F1F5F9" : "transparent" }}>{dt.getDate()}</span>
-                      <span style={{ display: "flex", gap: 2, height: 4 }}>{types.map((t) => <span key={t} style={{ width: 4, height: 4, borderRadius: 2, background: CLASS_TYPES[t as ClassType] ?? "#94A3B8" }} />)}</span>
+                      <span style={{ display: "flex", gap: 2, height: 4 }}>{types.map((t) => <span key={t} style={{ width: 4, height: 4, borderRadius: 2, background: classTypeColor(t) }} />)}</span>
                     </button>
                   );
                 })}
@@ -157,7 +178,7 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
                   return (
                     <div key={c.id}>
                       {label && <div style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", textTransform: "uppercase", padding: "8px 0 4px" }}>{label}</div>}
-                      <ClassCard c={c} occ={occupancy[c.id] ?? { confirmed: 0, waitlisted: 0 }} booking={booking}
+                      <ClassCard c={c} occ={occupancy[c.id] ?? { confirmed: 0, waitlisted: 0 }} booking={booking} started={hasStarted(c)} ended={hasEnded(c)}
                         onBook={() => setSheet({ kind: "book", c })}
                         onCancel={() => booking && setSheet({ kind: "cancel", c, bookingId: booking.id })}
                         onWait={() => setSheet({ kind: "book", c })} />
@@ -175,13 +196,14 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
   );
 }
 
-function ClassCard({ c, occ, booking, onBook, onCancel, onWait }: { c: InstitutionClass; occ: { confirmed: number; waitlisted: number }; booking: MyBooking | null; onBook: () => void; onCancel: () => void; onWait: () => void }) {
+function ClassCard({ c, occ, booking, started, ended, onBook, onCancel, onWait }: { c: InstitutionClass; occ: { confirmed: number; waitlisted: number }; booking: MyBooking | null; started: boolean; ended: boolean; onBook: () => void; onCancel: () => void; onWait: () => void }) {
   const left = c.capacity - occ.confirmed;
   const full = left <= 0;
-  const color = CLASS_TYPES[(c.classType as ClassType) ?? "Personalizada"] ?? "#94A3B8";
+  const color = classTypeColor(c.classType);
   const isBooked = booking?.status === "confirmed";
   const isWaiting = booking?.status === "waitlisted";
-  const chip = isBooked ? ["#F1F5F9", "#94A3B8", "Reservado ✓"]
+  const chip = started ? (isBooked ? ["#F1F5F9", "#94A3B8", "Reservado ✓"] : ["#F1F5F9", "#94A3B8", ended ? "Finalizada" : "En curso"])
+    : isBooked ? ["#F1F5F9", "#94A3B8", "Reservado ✓"]
     : isWaiting ? ["#EFF6FF", "#3B82F6", "En espera"]
     : full && c.waitlistEnabled ? ["#EFF6FF", "#3B82F6", "Lista de espera"]
     : full ? ["#FEE2E2", "#EF4444", "Completo"]
@@ -204,7 +226,8 @@ function ClassCard({ c, occ, booking, onBook, onCancel, onWait }: { c: Instituti
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
           <div style={{ flex: 1, height: 4, borderRadius: 2, background: "#F1F5F9" }}><div style={{ width: `${Math.min(100, (occ.confirmed / c.capacity) * 100)}%`, height: 4, borderRadius: 2, background: color }} /></div>
           <span style={{ fontSize: 10, color: "#94A3B8" }}>{occ.confirmed}/{c.capacity}</span>
-          {isBooked ? <button onClick={onCancel} style={{ ...btn, border: "1px solid #E2E8F0", color: "#374151", padding: "0 12px" }}>Reservado ✓</button>
+          {started ? <button disabled style={{ ...btn, border: "1px solid #E2E8F0", color: "#94A3B8", padding: "0 12px" }}>{isBooked ? "Reservado ✓" : ended ? "Finalizada" : "En curso"}</button>
+            : isBooked ? <button onClick={onCancel} style={{ ...btn, border: "1px solid #E2E8F0", color: "#374151", padding: "0 12px" }}>Reservado ✓</button>
             : isWaiting ? <button onClick={onCancel} style={{ ...btn, border: "1px solid #E2E8F0", color: "#94A3B8", padding: "0 10px", fontSize: 11 }}>En espera</button>
             : full && c.waitlistEnabled ? <button onClick={onWait} style={{ ...btn, border: "1px solid #3B82F6", color: "#3B82F6", padding: "0 10px", fontWeight: 600 }}>Anotarme en espera</button>
             : full ? <button disabled style={{ ...btn, border: "1px solid #E2E8F0", color: "#94A3B8", padding: "0 12px" }}>Completo</button>
@@ -219,7 +242,7 @@ function BottomSheet({ sheet, onClose, onConfirm, onCancelBook, occ }: { sheet: 
   const c = sheet.c;
   const o = occ[c.id] ?? { confirmed: 0, waitlisted: 0 };
   const left = c.capacity - o.confirmed;
-  const color = CLASS_TYPES[(c.classType as ClassType) ?? "Personalizada"] ?? "#94A3B8";
+  const color = classTypeColor(c.classType);
   const when = `${dayLabel(c.date)} · ${c.start} – ${endTime({ start: c.start, duration: c.durationMinutes })} hs${c.room ? ` · ${c.room}` : ""}`;
   return (
     <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,0.35)", zIndex: 150, display: "flex", alignItems: "flex-end" }}>

@@ -6,6 +6,7 @@ import { EMPTY_FILTERS, FilterSheet, FiltersButton, activeChips, matchFilters, s
 import { AthleteBottomNav } from "./AthleteBottomNav";
 import { CoachPlanSheet, useMyCoachRequest } from "./CoachPlanRequest";
 import { setUserContext, useUserContext } from "@/lib/user-context";
+import { useMyMemberships } from "@/lib/my-institution";
 
 export function PhoneFrame({ children }: { children: React.ReactNode }) {
   return (
@@ -107,6 +108,7 @@ const BENEFITS = [
 ];
 
 function GymUpsellView() {
+  const gymName = useMyMemberships()?.find((m) => m.mode === "gym")?.institutionName ?? "tu gimnasio";
   const req = useMyCoachRequest();
   const pending = !!req && !req.coach;
   const [sheet, setSheet] = useState(false);
@@ -117,7 +119,7 @@ function GymUpsellView() {
       <div className="flex flex-col items-center" style={{ background: "linear-gradient(180deg, #111827 0%, #1F2937 100%)", padding: "72px 24px 32px", gap: 12 }}>
         <span className="flex items-center justify-center" style={{ width: 72, height: 72, borderRadius: 20, background: "rgba(255,255,255,0.10)" }}><Dumbbell size={40} color="#FFFFFF" /></span>
         <div style={{ fontSize: 22, fontWeight: 800, color: "#FFF", textAlign: "center", lineHeight: 1.2 }}>Tu entrenamiento personalizado</div>
-        <div style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", textAlign: "center", lineHeight: 1.6 }}>Pedile a CrossFit Palermo que te asigne un coach y empezá a entrenar con un plan diseñado para vos.</div>
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", textAlign: "center", lineHeight: 1.6 }}>Pedile a {gymName} que te asigne un coach y empezá a entrenar con un plan diseñado para vos.</div>
       </div>
       <div className="flex flex-col" style={{ padding: "28px 24px", gap: 14 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 4 }}>¿Qué incluye?</div>

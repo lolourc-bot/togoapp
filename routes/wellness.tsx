@@ -33,7 +33,7 @@ function WellnessCheckIn() {
       style={{ backgroundColor: "#F1F5F9", padding: 24 }}
     >
       <div
-        className="relative flex flex-col"
+        className="togo-phone-frame relative flex flex-col"
         style={{
           width: 375,
           height: 812,

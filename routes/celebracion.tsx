@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, CloudRain, Frown, Meh, Smile, Flame, Home, type LucideIcon } from "lucide-react";
-import { fetchCompletionSummary, setSessionFeeling, setSessionRpe } from "@/lib/session-execution";
+import { fetchCompletionSummary, type CompletionSummary, setSessionFeeling, setSessionRpe } from "@/lib/session-execution";
 import { RPE_LABEL } from "@/lib/load";
 
 export const Route = createFileRoute("/celebracion")({
@@ -75,17 +75,22 @@ function CelebrationScreen() {
   const navigate = useNavigate();
   const { sessionId } = Route.useSearch();
   const [feel, setFeel] = useState<number | null>(null);
-  const [summary, setSummary] = useState<{ name: string; blocks: number; sets: number } | null>(null);
+  const [summary, setSummary] = useState<CompletionSummary | null>(null);
 
   useEffect(() => {
     if (!sessionId) return;
     fetchCompletionSummary(sessionId).then(setSummary);
   }, [sessionId]);
 
-  const stats = [
-    { number: summary ? String(summary.blocks) : "—", label: "Bloques" },
-    { number: summary ? String(summary.sets) : "—", label: "Series" },
-  ];
+  const stats = summary?.field
+    ? [
+        { number: summary.field.distance, label: "Distancia" },
+        { number: summary.field.time, label: "Tiempo" },
+      ]
+    : [
+        { number: summary ? String(summary.blocks) : "—", label: "Bloques" },
+        { number: summary ? String(summary.sets) : "—", label: "Series" },
+      ];
 
   const [rpe, setRpe] = useState<number | null>(null);
   const pickRpe = (v: number) => {
@@ -116,7 +121,7 @@ function CelebrationScreen() {
         style={{ backgroundColor: "#F1F5F9", padding: 24 }}
       >
         <div
-          className="relative flex flex-col"
+          className="togo-phone-frame relative flex flex-col"
           style={{
             width: 375,
             height: 812,

@@ -51,7 +51,7 @@ export function InstitutionConsentGate() {
         </div>
 
         <p style={{ fontSize: 12, color: "#64748B", lineHeight: 1.6, marginTop: 14 }}>
-          Nadie fuera de {consent.institutionName} ve estos datos, y TOGO no los vende. {club ? "El club" : "El gimnasio"} es responsable de cómo los usa su personal. Podés pedir acceder, corregir o borrar tus datos, o retirar este consentimiento, escribiéndole a {club ? "tu club" : "tu gimnasio"} o a soporte@togo.app. Si lo retirás, puede que {club ? "el club" : "el gimnasio"} no pueda seguir tu entrenamiento por la app.{" "}
+          Nadie fuera de {consent.institutionName} ve estos datos, y TOGO no los vende. {club ? "El club" : "El gimnasio"} es responsable de cómo los usa su personal. Podés pedir acceder, corregir o borrar tus datos, o retirar este consentimiento, escribiéndole a {club ? "tu club" : "tu gimnasio"} o a togo.training@gmail.com. Si lo retirás, puede que {club ? "el club" : "el gimnasio"} no pueda seguir tu entrenamiento por la app.{" "}
           <a href="/legal#instituciones" target="_blank" rel="noreferrer" style={{ color: "#0272B7", textDecoration: "underline" }}>Términos y Privacidad</a>
         </p>
       </div>

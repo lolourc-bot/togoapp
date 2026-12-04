@@ -122,7 +122,7 @@ function LegalPage() {
           <li style={li}>Siempre ves todo lo tuyo.</li>
           <li style={li}>Ninguna persona de otra institución, ni otros atletas, ven tus datos. TOGO no los vende ni los usa para publicidad.</li>
           <li style={li}>Los datos de salud los cargan profesionales del club (cuerpo médico y nutricionistas), que son responsables de su confidencialidad.</li>
-          <li style={li}>Podés pedir acceder, corregir o borrar tus datos, o retirar tu consentimiento, escribiendo a tu institución o a soporte@togo.app. Si lo retirás, puede que la institución no pueda seguir tu entrenamiento por la app.</li>
+          <li style={li}>Podés pedir acceder, corregir o borrar tus datos, o retirar tu consentimiento, escribiendo a tu institución o a togo.training@gmail.com. Si lo retirás, puede que la institución no pueda seguir tu entrenamiento por la app.</li>
           <li style={li}>Si cambiamos qué ve cada rol, te lo vamos a volver a mostrar para que lo aceptes.</li>
         </ul>
 
@@ -142,7 +142,7 @@ function LegalPage() {
         <p style={p}>Si hacemos cambios importantes, te vamos a avisar dentro de la Plataforma.</p>
 
         <h3 style={h3}>9. Contacto</h3>
-        <p style={p}>Para cualquier consulta sobre estos Términos o tus datos personales, escribinos a <a href="mailto:soporte@togo.app" style={{ color: "#2563EB" }}>soporte@togo.app</a>.</p>
+        <p style={p}>Para cualquier consulta sobre estos Términos o tus datos personales, escribinos a <a href="mailto:togo.training@gmail.com" style={{ color: "#2563EB" }}>togo.training@gmail.com</a>.</p>
       </div>
     </div>
   );

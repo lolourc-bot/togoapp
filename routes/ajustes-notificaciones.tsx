@@ -58,7 +58,7 @@ function NotifSettings() {
 
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div className="relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
+      <div className="togo-phone-frame relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
         <div className="flex items-center" style={{ padding: "44px 20px 16px", gap: 8 }}>
           <button aria-label="Volver" onClick={() => navigate({ to: "/perfil" })} style={{ background: "none", border: 0, cursor: "pointer", display: "flex" }}><ChevronLeft size={22} color="#111827" /></button>
           <span style={{ fontSize: 20, fontWeight: 800, color: "#111827" }}>Notificaciones</span>
@@ -71,12 +71,12 @@ function NotifSettings() {
                 {rows.map(([l, d], i) => {
                   const on = !off.has(l);
                   return (
-                    <button key={l} onClick={() => toggle(l)} role="switch" aria-checked={on} className="flex items-center" style={{ width: "100%", textAlign: "left", gap: 12, padding: "14px 16px", background: "none", border: 0, borderBottom: i < rows.length - 1 ? "1px solid #F8FAFC" : "none", cursor: "pointer" }}>
+                    <button key={l} onClick={() => toggle(l)} aria-pressed={on} className="flex items-center" style={{ width: "100%", textAlign: "left", gap: 12, padding: "14px 16px", background: "none", border: 0, borderBottom: i < rows.length - 1 ? "1px solid #F8FAFC" : "none", cursor: "pointer" }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 13, color: "#374151" }}>{l}</div>
                         <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{d}</div>
                       </div>
-                      <span style={{ width: 36, height: 20, borderRadius: 10, background: on ? "#111827" : "#E2E8F0", position: "relative", flexShrink: 0, transition: "background .2s" }}>
+                      <span aria-hidden="true" style={{ width: 36, height: 20, borderRadius: 10, background: on ? "#111827" : "#E2E8F0", position: "relative", flexShrink: 0, transition: "background .2s" }}>
                         <span style={{ position: "absolute", top: 2, left: on ? 18 : 2, width: 16, height: 16, borderRadius: "50%", background: "#FFF", transition: "left .2s", boxShadow: "0 1px 2px rgba(0,0,0,0.15)" }} />
                       </span>
                     </button>

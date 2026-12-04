@@ -70,8 +70,8 @@ export function AthleteTimer() {
   const [hms, setHms] = useState({ h: 0, m: 3, s: 0 });
   const [amrapMin, setAmrapMin] = useState("10");
   const [rounds, setRounds] = useState(0);
-  const [tab, setTab] = useState({ work: "20", rest: "10", rounds: "8", ex: "" });
-  const [emom, setEmom] = useState({ min: "10", desc: "" });
+  const [tab, setTab] = useState({ work: "20", rest: "10", rounds: "8" });
+  const [emom, setEmom] = useState({ min: "10" });
   const [toast, setToast] = useState<string | null>(null);
   const lastMark = useRef<string>("");
 
@@ -276,7 +276,7 @@ export function AthleteTimer() {
           active ? (
             <div className="flex flex-col" style={{ gap: 14 }}>
               <div style={{ borderRadius: 12, padding: 12, textAlign: "center", backgroundColor: isWork ? "#DCFCE7" : "#DBEAFE", color: isWork ? "#16A34A" : "#1D4ED8", fontSize: 18, fontWeight: 800 }}>
-                {isWork ? "TRABAJO" : "DESCANSO"}{tab.ex && isWork ? ` · ${tab.ex}` : ""}
+                {isWork ? "TRABAJO" : "DESCANSO"}
               </div>
               <div style={{ fontSize: 80, fontWeight: 800, color: "#111827", textAlign: "center", lineHeight: 1, margin: "8px 0" }}>{Math.ceil(phaseLeft / 1000)}</div>
               <div style={{ height: 8, backgroundColor: "#F1F5F9", borderRadius: 4, overflow: "hidden" }}>
@@ -294,10 +294,6 @@ export function AthleteTimer() {
                   <span style={{ width: 28, fontSize: 14, color: "#94A3B8" }}>{u}</span>
                 </div>
               ))}
-              <label className="flex flex-col" style={{ gap: 6, fontSize: 14, color: "#374151", fontWeight: 500 }}>
-                Ejercicio (opcional):
-                <input value={tab.ex} onChange={(e) => setTab({ ...tab, ex: e.target.value })} placeholder="Ej. Burpees" style={{ height: 44, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 14, outline: "none", fontWeight: 400 }} />
-              </label>
               <button type="button" disabled={!work} onClick={start} style={{ ...primary(), opacity: work ? 1 : 0.5, marginTop: 6 }}>Iniciar</button>
             </div>
           )
@@ -313,16 +309,11 @@ export function AthleteTimer() {
                 <circle cx={60} cy={60} r={52} fill="none" stroke="#111827" strokeWidth={8} strokeLinecap="round" strokeDasharray={2 * Math.PI * 52} strokeDashoffset={2 * Math.PI * 52 * (1 - emomLeft / 60000)} transform="rotate(-90 60 60)" />
                 <text x={60} y={72} textAnchor="middle" fontSize={36} fontWeight={800} fill="#111827">{Math.ceil(emomLeft / 1000)}</text>
               </svg>
-              {emom.desc ? <p style={{ fontSize: 13, color: "#374151", padding: "0 24px", textAlign: "center" }}>{emom.desc}</p> : null}
               <div className="w-full">{runControls}</div>
             </div>
           ) : (
             <div className="flex flex-col" style={{ gap: 14 }}>
               <MinutePicker value={emom.min} onChange={(v) => setEmom({ ...emom, min: v })} />
-              <label className="flex flex-col" style={{ gap: 6, fontSize: 14, color: "#374151", fontWeight: 500 }}>
-                Descripción del ejercicio (opcional):
-                <textarea value={emom.desc} onChange={(e) => setEmom({ ...emom, desc: e.target.value })} placeholder="Ej. 5 pull-ups + 10 push-ups" style={{ height: 60, border: "1px solid #E2E8F0", borderRadius: 10, padding: 10, fontSize: 14, outline: "none", resize: "none", fontWeight: 400 }} />
-              </label>
               <button type="button" onClick={start} style={{ ...primary(), marginTop: 6 }}>Iniciar</button>
             </div>
           )

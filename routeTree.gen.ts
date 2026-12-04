@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AjustesNotificacionesRouteImport } from './routes/ajustes-notificaciones'
+import { Route as AyudaRouteImport } from './routes/ayuda'
 import { Route as BibliotecaRouteImport } from './routes/biblioteca'
 import { Route as BienestarRouteImport } from './routes/bienestar'
 import { Route as CelebracionRouteImport } from './routes/celebracion'
@@ -76,6 +77,11 @@ const IndexRoute = IndexRouteImport.update({
 const AjustesNotificacionesRoute = AjustesNotificacionesRouteImport.update({
   id: '/ajustes-notificaciones',
   path: '/ajustes-notificaciones',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AyudaRoute = AyudaRouteImport.update({
+  id: '/ayuda',
+  path: '/ayuda',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BibliotecaRoute = BibliotecaRouteImport.update({
@@ -363,6 +369,7 @@ const CoachAppSesionAthleteIdRoute = CoachAppSesionAthleteIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ajustes-notificaciones': typeof AjustesNotificacionesRoute
+  '/ayuda': typeof AyudaRoute
   '/biblioteca': typeof BibliotecaRoute
   '/bienestar': typeof BienestarRoute
   '/celebracion': typeof CelebracionRoute
@@ -423,6 +430,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ajustes-notificaciones': typeof AjustesNotificacionesRoute
+  '/ayuda': typeof AyudaRoute
   '/biblioteca': typeof BibliotecaRoute
   '/bienestar': typeof BienestarRoute
   '/celebracion': typeof CelebracionRoute
@@ -483,6 +491,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ajustes-notificaciones': typeof AjustesNotificacionesRoute
+  '/ayuda': typeof AyudaRoute
   '/biblioteca': typeof BibliotecaRoute
   '/bienestar': typeof BienestarRoute
   '/celebracion': typeof CelebracionRoute
@@ -545,6 +554,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ajustes-notificaciones'
+    | '/ayuda'
     | '/biblioteca'
     | '/bienestar'
     | '/celebracion'
@@ -605,6 +615,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/ajustes-notificaciones'
+    | '/ayuda'
     | '/biblioteca'
     | '/bienestar'
     | '/celebracion'
@@ -664,6 +675,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/ajustes-notificaciones'
+    | '/ayuda'
     | '/biblioteca'
     | '/bienestar'
     | '/celebracion'
@@ -725,6 +737,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AjustesNotificacionesRoute: typeof AjustesNotificacionesRoute
+  AyudaRoute: typeof AyudaRoute
   BibliotecaRoute: typeof BibliotecaRoute
   BienestarRoute: typeof BienestarRoute
   CelebracionRoute: typeof CelebracionRoute
@@ -795,6 +808,13 @@ declare module '@tanstack/react-router' {
       path: '/ajustes-notificaciones'
       fullPath: '/ajustes-notificaciones'
       preLoaderRoute: typeof AjustesNotificacionesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ayuda': {
+      id: '/ayuda'
+      path: '/ayuda'
+      fullPath: '/ayuda'
+      preLoaderRoute: typeof AyudaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/biblioteca': {
@@ -1207,6 +1227,7 @@ const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AjustesNotificacionesRoute: AjustesNotificacionesRoute,
+  AyudaRoute: AyudaRoute,
   BibliotecaRoute: BibliotecaRoute,
   BienestarRoute: BienestarRoute,
   CelebracionRoute: CelebracionRoute,

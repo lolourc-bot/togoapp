@@ -4,7 +4,7 @@ import { NOTIF_STYLE } from "@/lib/notifications";
 
 const ICONS: Record<string, React.ComponentType<{ size?: number; color?: string }>> = {
   session: Dumbbell, message: MessageCircle, done: CheckCircle, class: Calendar, fee: CreditCard,
-  coach: UserCheck, team: Users, reminder: Clock, newAthlete: UserPlus, inactive: AlertCircle, request: Star, noWeek: Calendar,
+  coach: UserCheck, team: Users, reminder: Clock, newAthlete: UserPlus, inactive: AlertCircle, request: Star, noWeek: Calendar, practice: Calendar,
 };
 
 export function NotifIcon({ kind, size }: { kind: string; size: number }) {

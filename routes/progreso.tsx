@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { fetchAthleteProgress, countBlocks, parseWeight, type AthleteProgressRaw } from "@/lib/athlete-progress";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
+import { useMyMemberships } from "@/lib/my-institution";
+import { PlayerMatchStats } from "@/components/togo/PlayerMatchStats";
+import { AthleteInjuries } from "@/components/togo/AthleteInjuries";
+import { NutritionView } from "@/components/togo/NutritionView";
 
 export const Route = createFileRoute("/progreso")({
   validateSearch: (search: Record<string, unknown>): { athleteId?: string } =>
@@ -275,6 +279,7 @@ function ProgressContent({ athleteId }: { athleteId?: string | undefined }) {
   const [period, setPeriod] = useState("4 semanas");
   const [exercise, setExercise] = useState<string | null>(null);
   const [raw, setRaw] = useState<AthleteProgressRaw>({ sessions: [], setsBySession: {} });
+  const isClubPlayer = !!useMyMemberships()?.some((m) => m.mode === "club");
 
   useEffect(() => {
     if (!athleteId) return;
@@ -298,7 +303,7 @@ function ProgressContent({ athleteId }: { athleteId?: string | undefined }) {
       style={{ backgroundColor: "#F1F5F9", padding: 24 }}
     >
       <div
-        className="relative flex flex-col"
+        className="togo-phone-frame relative flex flex-col"
         style={{
           width: 375,
           height: 812,
@@ -480,6 +485,17 @@ function ProgressContent({ athleteId }: { athleteId?: string | undefined }) {
               </div>
             ) : null}
           </div>
+
+          {isClubPlayer && athleteId ? (
+            <div style={{ margin: "12px 16px 0" }}>
+              <h2 style={{ fontSize: 13, fontWeight: 600, color: "#111827", margin: "4px 0 10px" }}>Partidos</h2>
+              <PlayerMatchStats athleteIds={[athleteId]} compact />
+              <h2 style={{ fontSize: 13, fontWeight: 600, color: "#111827", margin: "18px 0 10px" }}>Lesiones</h2>
+              <AthleteInjuries athleteIds={[athleteId]} viewer="athlete" />
+              <h2 style={{ fontSize: 13, fontWeight: 600, color: "#111827", margin: "18px 0 10px" }}>Nutrición</h2>
+              <NutritionView athleteId={athleteId} canManage={false} viewer="athlete" />
+            </div>
+          ) : null}
 
           {/* SECTION 3 — HISTORIAL */}
           <div style={{ margin: "12px 16px 16px" }}>

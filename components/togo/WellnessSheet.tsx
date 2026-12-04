@@ -104,7 +104,7 @@ export default function WellnessSheet({ show, onClose, onStart }: Props) {
         style={{
           position: "absolute",
           inset: 0,
-          zIndex: 20,
+          zIndex: 110, // above the tab bar (z-100) and Toguito (z-90)
           backgroundColor: "rgba(0, 0, 0, 0.35)",
           opacity: open ? 1 : 0,
           pointerEvents: open ? "auto" : "none",
@@ -120,12 +120,11 @@ export default function WellnessSheet({ show, onClose, onStart }: Props) {
           left: 0,
           right: 0,
           bottom: 0,
-          height: "50%",
-          maxHeight: "50vh",
-          zIndex: 30,
+          maxHeight: "85%",
+          zIndex: 120,
           backgroundColor: "#FFFFFF",
           borderRadius: "20px 20px 0 0",
-          padding: 20,
+          padding: "20px 20px calc(20px + env(safe-area-inset-bottom))",
           display: "flex",
           flexDirection: "column",
           transform: open ? "translateY(0)" : "translateY(100%)",
@@ -184,6 +183,7 @@ export default function WellnessSheet({ show, onClose, onStart }: Props) {
             gap: 14,
             flex: 1,
             minHeight: 0,
+            overflowY: "auto",
           }}
         >
           {QUESTIONS.map((q) => (

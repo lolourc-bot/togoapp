@@ -56,7 +56,7 @@ function CalendarPage() {
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div className="relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
+      <div className="togo-phone-frame relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#F8FAFC", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
         <div className="flex-1 overflow-y-auto" style={{ padding: "44px 20px 20px" }}>
           <div className="flex items-center" style={{ marginBottom: 16 }}>
             <span style={{ fontSize: 20, fontWeight: 800, color: "#111827", flex: 1, textTransform: "capitalize" }}>{MONTHS[month]} {year}</span>

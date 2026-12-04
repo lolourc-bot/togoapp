@@ -23,6 +23,7 @@ export const NOTIF_STYLE: Record<string, { bg: string; fg: string }> = {
   inactive: { bg: "#FFF7ED", fg: "#EA580C" },
   request: { bg: "#FFFBEB", fg: "#D97706" },
   noWeek: { bg: "#F1F5F9", fg: "#64748B" },
+  practice: { bg: "#FFFBEB", fg: "#D97706" },
 };
 
 function timeLabel(iso: string) {
@@ -44,6 +45,7 @@ function dayLabel(iso: string) {
 
 function catForKind(kind: string): NotifCat {
   if (kind === "message") return "Mensajes";
+  if (kind === "practice") return "Institución";
   return "Entrenamiento";
 }
 

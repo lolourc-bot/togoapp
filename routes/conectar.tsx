@@ -29,7 +29,7 @@ function ConectarPage() {
       icon: Compass,
       title: "Todavía no tengo coach",
       desc: "Explorá la app y buscá un coach en el marketplace.",
-      onClick: () => { setUserContext({ type: "explorer" }); navigate({ to: "/hoy" }); },
+      onClick: () => { setUserContext({ type: "explorer" }); navigate({ to: "/explorar" }); },
     },
   ];
 

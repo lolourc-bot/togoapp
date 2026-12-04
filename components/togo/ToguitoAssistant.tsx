@@ -93,6 +93,37 @@ function proposalSummary(p: Proposal, ctx: InstToguitoContext): { title: string;
   };
 }
 
+type FrameBox = { left: number; right: number; bottom: number };
+
+/**
+ * The athlete app is mobile-only: on those screens Toguito sits inside the phone frame (`.togo-phone-frame`).
+ * It stays `position: fixed` and just lines up with the frame's box — rendering into the frame itself would clash
+ * with React hydrating that tree.
+ */
+function usePhoneFrame(pathname: string): FrameBox | null {
+  const [box, setBox] = useState<FrameBox | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const measure = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(".togo-phone-frame");
+        if (!el) { setBox((b) => (b ? null : b)); return; }
+        const r = el.getBoundingClientRect();
+        const next = { left: r.left, right: window.innerWidth - r.right, bottom: Math.max(0, window.innerHeight - r.bottom) };
+        setBox((b) => (b && b.left === next.left && b.right === next.right && b.bottom === next.bottom ? b : next));
+      });
+    };
+    measure();
+    const obs = new MutationObserver(measure);
+    obs.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => { cancelAnimationFrame(raf); obs.disconnect(); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+  }, [pathname]);
+  return box;
+}
+
 export function ToguitoAssistant() {
   const { user } = useAuth();
   const pathname = useRouterState({ select: (st) => st.location.pathname });
@@ -103,6 +134,7 @@ export function ToguitoAssistant() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const frame = usePhoneFrame(pathname);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -179,6 +211,8 @@ export function ToguitoAssistant() {
       : "¡Hola! Soy Toguito 🐺 Preguntame lo que necesites del club, o pedime algo como \"práctica de la Sub-16 martes y jueves de 18 a 19:30\"."
     : GREETING.content;
 
+  // Inside the phone frame: smaller bubble just above the bottom tab bar, and the chat fills the frame's width.
+  const inFrame = !!frame;
   return (
     <>
       {open ? (
@@ -186,11 +220,8 @@ export function ToguitoAssistant() {
           className="flex flex-col"
           style={{
             position: "fixed",
-            bottom: 108,
-            right: 24,
-            width: 360,
-            maxWidth: "calc(100vw - 32px)",
-            height: 480,
+            ...(frame ? { bottom: frame.bottom + 144, left: frame.left + 12, right: frame.right + 12 } : { bottom: 108, right: 24, width: 360, maxWidth: "calc(100vw - 32px)" }),
+            height: inFrame ? 440 : 480,
             maxHeight: "calc(100vh - 140px)",
             borderRadius: 16,
             backgroundColor: "#FFFFFF",
@@ -351,10 +382,10 @@ export function ToguitoAssistant() {
         onClick={() => setOpen((v) => !v)}
         style={{
           position: "fixed",
-          bottom: 24,
-          right: 24,
-          width: 88,
-          height: 88,
+          bottom: frame ? frame.bottom + 76 : 24,
+          right: frame ? frame.right + 14 : 24,
+          width: inFrame ? 58 : 88,
+          height: inFrame ? 58 : 88,
           borderRadius: "50%",
           border: "none",
           backgroundColor: "#FFFFFF",
@@ -367,7 +398,7 @@ export function ToguitoAssistant() {
           padding: 0,
         }}
       >
-        <img src="/toguito.png" alt="Toguito" width={50} height={64} style={{ height: 64, width: "auto", objectFit: "contain" }} />
+        <img src="/toguito.png" alt="Toguito" width={50} height={64} style={{ height: inFrame ? 42 : 64, width: "auto", objectFit: "contain" }} />
       </button>
     </>
   );

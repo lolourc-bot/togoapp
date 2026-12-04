@@ -9,6 +9,8 @@ import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { getCoachId } from "@/lib/programs";
 import { supabase } from "@/lib/supabase";
 import { resendAthleteInvite } from "@/lib/athlete-invites";
+import { inviteeName } from "@/lib/invitee-name";
+import { InviteModeTabs, InviteByCode, type InviteMode } from "@/components/togo/InviteModeTabs";
 
 export const Route = createFileRoute("/coach-app/")({
   head: () => ({
@@ -33,9 +35,8 @@ function CoachAppHome() {
   const [loading, setLoading] = useState(true);
 
   const [showForm, setShowForm] = useState(false);
-  const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [newLevel, setNewLevel] = useState("intermedio");
+  const [inviteMode, setInviteMode] = useState<InviteMode>("mail");
   const [saving, setSaving] = useState(false);
 
   // Club coaches work by teams: their mobile home is Equipos.
@@ -66,8 +67,10 @@ function CoachAppHome() {
     setLoading(false);
   };
 
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim());
   const addAthlete = async () => {
-    if (!newName.trim() || !coachId) return;
+    const email = newEmail.trim().toLowerCase();
+    if (!validEmail || !coachId) return;
     setSaving(true);
     try {
       const { data: activeCount } = await supabase.rpc("coach_athlete_count", { target_coach_id: coachId });
@@ -77,16 +80,18 @@ function CoachAppHome() {
         toast.error("Llegaste al límite del plan gratis (3 atletas) — elegí un plan desde la compu para seguir agregando.");
         return;
       }
-      const email = newEmail.trim();
-      const { error } = await supabase.from("athletes").insert({ coach_id: coachId, full_name: newName.trim(), level: newLevel, email: email || null });
-      if (error) { toast.error("No se pudo agregar el atleta"); return; }
-      if (email) {
-        try { await resendAthleteInvite(email); } catch { /* el atleta queda creado igual; puede reintentarse desde la compu */ }
+      const { data: dup } = await supabase.from("athletes").select("id").eq("coach_id", coachId).ilike("email", email).limit(1);
+      if (dup && dup.length) { toast.error("Ya invitaste a ese mail"); return; }
+      // Solo el mail: el nombre sale de su cuenta cuando entra (mientras tanto, lo que va antes de la @).
+      const { error } = await supabase.from("athletes").insert({ coach_id: coachId, full_name: inviteeName(email), level: "intermedio", email });
+      if (error) { toast.error("No se pudo invitar al atleta"); return; }
+      try {
+        await resendAthleteInvite(email);
+        toast.success(`Invitación enviada a ${email} ✓`);
+      } catch {
+        toast.error("Quedó agregado, pero no se pudo mandar el mail. Reenvialo desde la compu.");
       }
-      toast.success(email ? "Atleta agregado — invitación enviada ✓" : "Atleta agregado ✓");
-      setNewName("");
       setNewEmail("");
-      setNewLevel("intermedio");
       setShowForm(false);
       load(coachId);
     } finally {
@@ -119,26 +124,24 @@ function CoachAppHome() {
           <div style={{ padding: "0 16px 16px" }}>
             <div className="flex flex-col" style={{ gap: 8, background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 14 }}>
               <div className="flex items-center justify-between">
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>Nuevo atleta</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>Invitar atleta</span>
                 <button type="button" onClick={() => setShowForm(false)} aria-label="Cerrar" style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0 }}>
                   <X size={16} color="#94A3B8" />
                 </button>
               </div>
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nombre completo" style={{ height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 14, minWidth: 0, boxSizing: "border-box" }} />
-              <input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" placeholder="Email (opcional, para invitarlo)" style={{ height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 14, minWidth: 0, boxSizing: "border-box" }} />
-              <select value={newLevel} onChange={(e) => setNewLevel(e.target.value)} style={{ height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 14 }}>
-                <option value="principiante">Principiante</option>
-                <option value="intermedio">Intermedio</option>
-                <option value="avanzado">Avanzado</option>
-              </select>
+              <InviteModeTabs value={inviteMode} onChange={setInviteMode} />
+              {inviteMode === "codigo" ? <InviteByCode /> : (<>
+              <input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" autoCapitalize="none" placeholder="Email del atleta" style={{ height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 14, minWidth: 0, boxSizing: "border-box" }} />
+              <span style={{ fontSize: 11, color: "#94A3B8" }}>Le llega un mail para entrar a la app. Su nombre se completa con el de su cuenta.</span>
               <button
                 type="button"
                 onClick={addAthlete}
-                disabled={saving || !newName.trim()}
-                style={{ height: 42, borderRadius: 10, border: 0, background: "#111827", color: "#FFF", fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: saving || !newName.trim() ? 0.6 : 1 }}
+                disabled={saving || !validEmail}
+                style={{ height: 42, borderRadius: 10, border: 0, background: "#111827", color: "#FFF", fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: saving || !validEmail ? 0.6 : 1 }}
               >
-                {saving ? "Guardando…" : "Agregar"}
+                {saving ? "Invitando…" : "Invitar"}
               </button>
+              </>)}
             </div>
           </div>
         ) : null}

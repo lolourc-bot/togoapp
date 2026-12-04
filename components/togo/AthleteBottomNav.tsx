@@ -6,6 +6,8 @@ import { useTimerRunning } from "./AthleteTimer";
 import { useUserContext } from "@/lib/user-context";
 import { ME, useCoachRequests } from "@/lib/coach-requests";
 import { hasUnreadMessages } from "@/lib/chat";
+import { hasUnreadInquiryReplies } from "@/lib/inquiries";
+import { supabase } from "@/lib/supabase";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { useInstitutionMemberAuth } from "@/hooks/useInstitutionMemberAuth";
 import { InstitutionConsentGate } from "./InstitutionConsentGate";
@@ -55,7 +57,11 @@ export function AthleteBottomNav({ active }: { active?: AthleteTab }) {
   const { member } = useInstitutionMemberAuth();
   const [unread, setUnread] = useState(false);
   useEffect(() => {
-    if (!athlete) { setUnread(false); return; }
+    if (!athlete) {
+      // Explorers: replies to the inquiries they sent from the marketplace.
+      supabase.auth.getUser().then(({ data: { user } }) => (user ? hasUnreadInquiryReplies(user.id).then(setUnread) : setUnread(false)));
+      return;
+    }
     hasUnreadMessages(athlete.coach_id, athlete.id).then(setUnread);
   }, [athlete]);
   const search = useSearch({ strict: false }) as { athleteId?: string };
@@ -66,8 +72,8 @@ export function AthleteBottomNav({ active }: { active?: AthleteTab }) {
   const base: NavTab[] =
     isGymMember
       ? hasCoach ? ["Training", "Clases", "Timer", "Progreso", "Perfil"] : ["Training", "Clases", "Timer", "Perfil"]
-      : ctx.type === "explorer"
-        ? ["Marketplace", "Timer", "Perfil"]
+      : ctx.type === "explorer" && !athlete
+        ? ["Training", "Marketplace", "Timer", "Perfil"]
         : ["Training", "Timer", "Progreso", "Perfil"];
   const labels: NavTab[] = [base[0]!, "Mensajes", ...base.slice(1)];
   return (

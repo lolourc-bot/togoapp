@@ -22,6 +22,11 @@ import { getCoachId } from "@/lib/programs";
 import { fetchCoachConversations, sendMessage, markRead as markReadApi } from "@/lib/chat";
 import { useProfile } from "@/hooks/useProfile";
 import { fetchTeamConversations, sendTeamMessage } from "@/lib/team-chat";
+import { fetchCoachInquiries, replyToInquiry, markInquiryRead, acceptInquiry, type Inquiry } from "@/lib/inquiries";
+import { supabase } from "@/lib/supabase";
+import { resyncBillingForCurrentCoach } from "@/lib/billing-sync";
+
+const FREE_TIER_MAX_ATHLETES = 3;
 
 export const Route = createFileRoute("/mensajes")({
   validateSearch: (search: Record<string, unknown>): { atleta?: string; athleteId?: string; teamId?: string } => ({
@@ -59,6 +64,8 @@ type Conv = {
   time: string;
   unread: number;
   messages: Msg[];
+  /** Marketplace inquiry: someone who isn't the coach's athlete yet. */
+  inquiry?: Inquiry;
 };
 
 function initialsOf(name: string) {
@@ -90,6 +97,27 @@ function toConv(c: { athleteId: string; name: string; messages: { id: string; se
       const time = `${String(new Date(m.createdAt).getHours()).padStart(2, "0")}:${String(new Date(m.createdAt).getMinutes()).padStart(2, "0")}`;
       return m.sender === "coach" ? { kind: "out", text: m.body, time, read: !!m.readAt } : { kind: "in", text: m.body, time };
     }),
+  };
+}
+
+function hhmm(iso: string) {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function toInquiryConv(i: Inquiry): Conv {
+  const last = i.messages[i.messages.length - 1];
+  return {
+    id: `inq:${i.id}`,
+    name: i.name,
+    initials: initialsOf(i.name),
+    context: `Consulta del marketplace${i.email ? ` · ${i.email}` : ""}`,
+    preview: last ? last.body : "Todavía no hay mensajes",
+    fromCoach: last ? last.sender === "coach" : undefined,
+    time: last ? timeLabel(last.createdAt) : "",
+    unread: i.messages.filter((m) => m.sender === "explorer" && !m.readAt).length,
+    messages: i.messages.map((m): Msg => (m.sender === "coach" ? { kind: "out", text: m.body, time: hhmm(m.createdAt), read: !!m.readAt } : { kind: "in", text: m.body, time: hhmm(m.createdAt) })),
+    inquiry: i,
   };
 }
 
@@ -142,18 +170,27 @@ function CoachMessages() {
   const [convs, setConvs] = useState<Conv[]>([]);
   const [coachId, setCoachId] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"Todos" | "Atletas" | "Equipos">("Todos");
+  const [tab, setTab] = useState<"Todos" | "Atletas" | "Equipos" | "Consultas">("Todos");
   const [activeId, setActiveId] = useState<string | null>(null);
+
+  const loadConvs = async (cid: string) => {
+    const [athleteConvs, teamConvs, inquiries] = await Promise.all([
+      fetchCoachConversations(cid),
+      fetchTeamConversations(cid, profile?.full_name ?? "Vos"),
+      fetchCoachInquiries(cid),
+    ]);
+    // Inquiries first (newest message on top): they're people waiting for an answer.
+    const inquiryConvs = inquiries
+      .map(toInquiryConv)
+      .sort((a, b) => (b.inquiry!.messages.at(-1)?.createdAt ?? "").localeCompare(a.inquiry!.messages.at(-1)?.createdAt ?? ""));
+    setConvs([...inquiryConvs, ...athleteConvs.map(toConv), ...teamConvs.map(toTeamConv)]);
+  };
 
   useEffect(() => {
     getCoachId().then(async (cid) => {
       if (!cid) return;
       setCoachId(cid);
-      const [athleteConvs, teamConvs] = await Promise.all([
-        fetchCoachConversations(cid),
-        fetchTeamConversations(cid, profile?.full_name ?? "Vos"),
-      ]);
-      setConvs([...athleteConvs.map(toConv), ...teamConvs.map(toTeamConv)]);
+      await loadConvs(cid);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.full_name]);
@@ -168,7 +205,7 @@ function CoachMessages() {
   }, [atleta, athleteId, teamId, convs.length]);
 
   const list = useMemo(
-    () => convs.filter((c) => (tab === "Todos" || (tab === "Equipos" ? !!c.group : !c.group)) && c.name.toLowerCase().includes(q.toLowerCase())),
+    () => convs.filter((c) => (tab === "Todos" || (tab === "Equipos" ? !!c.group : tab === "Consultas" ? !!c.inquiry : !c.group && !c.inquiry)) && c.name.toLowerCase().includes(q.toLowerCase())),
     [convs, q, tab],
   );
   const active = convs.find((c) => c.id === activeId) ?? null;
@@ -177,6 +214,7 @@ function CoachMessages() {
     setActiveId(id);
     const conv = convs.find((c) => c.id === id);
     setConvs((cs) => cs.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
+    if (conv?.inquiry) { markInquiryRead(conv.inquiry.id).then(() => window.dispatchEvent(new Event("togo:messages-read"))).catch(() => {}); return; }
     if (coachId && !conv?.group) markReadApi(coachId, id, "coach").then(() => window.dispatchEvent(new Event("togo:messages-read"))).catch(() => {});
   }
 
@@ -186,12 +224,35 @@ function CoachMessages() {
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     setConvs((cs) => cs.map((c) => (c.id === active.id ? { ...c, preview: text, fromCoach: true, time: "Ahora", messages: [...c.messages, { kind: "out", text, time, read: false }] } : c)));
     if (!coachId) return;
-    if (active.group) {
+    if (active.inquiry) {
+      replyToInquiry(active.inquiry.id, text).catch(() => toast.error("No se pudo enviar el mensaje"));
+    } else if (active.group) {
       sendTeamMessage(coachId, active.id, null, text).catch(() => toast.error("No se pudo enviar el mensaje"));
     } else {
       sendMessage(coachId, active.id, "coach", text).catch(() => toast.error("No se pudo enviar el mensaje"));
     }
   }
+  async function addAsAthlete(c: Conv) {
+    if (!c.inquiry || !coachId) return;
+    const { data: activeCount } = await supabase.rpc("coach_athlete_count", { target_coach_id: coachId });
+    const { data: sub } = await supabase.from("coach_subscriptions").select("status").eq("coach_id", coachId).maybeSingle();
+    if (Number(activeCount ?? 0) >= FREE_TIER_MAX_ATHLETES && sub?.status !== "active") {
+      toast.error("Llegaste al límite del plan gratis (3 atletas) — elegí un plan para sumar a más.", {
+        action: { label: "Ver planes", onClick: () => navigate({ to: "/configuracion", search: { tab: "Suscripción" } }) },
+      });
+      return;
+    }
+    try {
+      const newAthleteId = await acceptInquiry(c.inquiry.id);
+      resyncBillingForCurrentCoach(coachId);
+      toast.success(`${c.name} ya es tu atleta`);
+      await loadConvs(coachId);
+      setActiveId(newAthleteId);
+    } catch {
+      toast.error("No se pudo sumar como atleta");
+    }
+  }
+
   function shareSession() {
     if (!active) return;
     setConvs((cs) => cs.map((c) => (c.id === active.id ? { ...c, preview: "Sesión compartida", fromCoach: true, time: "Ahora", messages: [...c.messages, { kind: "session", name: "Sesión del jueves", exercises: 4, minutes: 50, time: "Ahora" }] } : c)));
@@ -211,7 +272,7 @@ function CoachMessages() {
             </div>
           </div>
           <div className="flex shrink-0" style={{ borderBottom: `1px solid ${C.border}` }}>
-            {(["Todos", "Atletas", "Equipos"] as const).map((t) => (
+            {(["Todos", "Atletas", "Equipos", "Consultas"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTab(t)} style={{ padding: "8px 16px", fontSize: 12, color: tab === t ? C.text : C.muted, borderBottom: tab === t ? "2px solid #111827" : "2px solid transparent", marginBottom: -1 }}>{t}</button>
             ))}
           </div>
@@ -225,6 +286,7 @@ function CoachMessages() {
                     <span className="shrink-0" style={{ fontSize: 10, color: C.muted }}>{c.time}</span>
                   </div>
                   {c.group && <span className="inline-block" style={{ fontSize: 9, color: "#3B82F6", background: "#EFF6FF", borderRadius: 4, padding: "1px 5px", marginTop: 2 }}>Equipo</span>}
+                  {c.inquiry && <span className="inline-block" style={{ fontSize: 9, color: "#D97706", background: "#FFFBEB", borderRadius: 4, padding: "1px 5px", marginTop: 2 }}>Consulta</span>}
                   <div className="flex items-center" style={{ gap: 6, marginTop: 2 }}>
                     <span className="flex-1 truncate" style={{ fontSize: 11, color: C.muted }}>
                       {c.fromCoach && <span style={{ color: C.faint }}>Vos: </span>}{c.preview}
@@ -249,7 +311,7 @@ function CoachMessages() {
               <p style={{ fontSize: 12, color: C.muted }}>o iniciá una nueva.</p>
             </div>
           ) : (
-            <ActiveChat key={active.id} c={active} onSend={send} onShareSession={shareSession} onView={() => (active.group ? navigate({ to: "/equipos" }) : navigate({ to: "/atletas/$athleteId", params: { athleteId: active.id } }))} />
+            <ActiveChat key={active.id} c={active} onSend={send} onShareSession={shareSession} onAccept={() => addAsAthlete(active)} onView={() => (active.group ? navigate({ to: "/equipos" }) : navigate({ to: "/atletas/$athleteId", params: { athleteId: active.id } }))} />
           )}
         </section>
       </main>
@@ -257,7 +319,8 @@ function CoachMessages() {
   );
 }
 
-function ActiveChat({ c, onSend, onShareSession, onView }: { c: Conv; onSend: (t: string) => void; onShareSession: () => void; onView: () => void }) {
+function ActiveChat({ c, onSend, onShareSession, onView, onAccept }: { c: Conv; onSend: (t: string) => void; onShareSession: () => void; onView: () => void; onAccept: () => void }) {
+  const [accepting, setAccepting] = useState(false);
   const [menu, setMenu] = useState(false);
   const [attach, setAttach] = useState(false);
   const [text, setText] = useState("");
@@ -279,10 +342,17 @@ function ActiveChat({ c, onSend, onShareSession, onView }: { c: Conv; onSend: (t
           <span style={{ fontSize: 11, color: C.muted }}>{c.context}</span>
         </div>
         <div className="relative flex items-center" style={{ marginLeft: "auto", gap: 8 }}>
-          <button type="button" onClick={onView} className="flex items-center" style={{ border: `1px solid ${C.border}`, borderRadius: 8, height: 32, padding: "0 12px", fontSize: 11, color: "#374151", gap: 5 }}>
-            {c.group ? <Users2 size={12} color={C.muted} /> : <UserCheck size={12} color={C.muted} />}
-            {c.group ? "Ver equipo" : "Ver atleta"}
-          </button>
+          {c.inquiry ? (
+            <button type="button" disabled={accepting} onClick={async () => { setAccepting(true); await onAccept(); setAccepting(false); }} className="flex items-center" style={{ borderRadius: 8, height: 32, padding: "0 12px", fontSize: 11, fontWeight: 600, color: "#FFFFFF", background: "#111827", gap: 5, opacity: accepting ? 0.7 : 1 }}>
+              <UserCheck size={12} color="#FFFFFF" />
+              {accepting ? "Sumando…" : "Sumar como atleta"}
+            </button>
+          ) : (
+            <button type="button" onClick={onView} className="flex items-center" style={{ border: `1px solid ${C.border}`, borderRadius: 8, height: 32, padding: "0 12px", fontSize: 11, color: "#374151", gap: 5 }}>
+              {c.group ? <Users2 size={12} color={C.muted} /> : <UserCheck size={12} color={C.muted} />}
+              {c.group ? "Ver equipo" : "Ver atleta"}
+            </button>
+          )}
           <button type="button" aria-label="Más opciones" onClick={() => setMenu((m) => !m)}><MoreHorizontal size={16} color={C.faint} /></button>
           {menu && (
             <div className="absolute" style={{ right: 0, top: 38, background: "#FFFFFF", border: `1px solid ${C.border}`, borderRadius: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.08)", padding: 6, zIndex: 10, minWidth: 140 }}>

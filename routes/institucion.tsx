@@ -30,7 +30,7 @@ import { fetchInstitutionClasses, createInstitutionClasses, updateInstitutionCla
 import {
   fetchClassBookings, createClassBooking, updateClassBooking, deleteClassBooking, markAllPresent, fetchBookingCountsForClasses, type ClassBooking,
 } from "@/lib/institution-class-bookings";
-import { CLASS_TYPES, type ClassType, iso, endTime, DAY_ABBR, dayLabel, initials } from "@/lib/gym-classes";
+import { CLASS_TYPES, classTypeColor, type ClassType, iso, endTime, DAY_ABBR, dayLabel, initials } from "@/lib/gym-classes";
 import { fetchInstitutionPractices, createInstitutionPractices, updateInstitutionPractice, deleteInstitutionPractice, type InstitutionPractice, type PracticeInput } from "@/lib/institution-practices";
 import { fetchPracticeAttendance, setPracticeAttendance, markAllPracticeAttendance, fetchAttendanceCountsForPractices } from "@/lib/institution-practice-attendance";
 import { INSTITUTION_PRICING_TIERS, resolveInstitutionTier, type InstitutionTierKey } from "@/lib/institution-billing-pricing";
@@ -808,7 +808,7 @@ function ClassDetailPanel({ cls, members, onClose, onEdit, onCancelClass, notify
   return (
     <aside style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 340, background: "#FFF", borderLeft: "1px solid #E2E8F0", zIndex: 30, display: "flex", flexDirection: "column", boxShadow: "-8px 0 24px rgba(0,0,0,0.08)" }}>
       <div style={{ padding: "18px 20px", borderBottom: "1px solid #E2E8F0", display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ width: 10, height: 10, borderRadius: "50%", background: CLASS_TYPES[(cls.classType as ClassType) ?? "Personalizada"] ?? "#94A3B8" }} />
+        <span style={{ width: 10, height: 10, borderRadius: "50%", background: classTypeColor(cls.classType) }} />
         <span style={{ fontSize: 15, fontWeight: 700, color: "#111827", flex: 1 }}>{cls.name}</span>
         {canWrite ? <button aria-label="Editar clase" onClick={onEdit}><Edit2 size={16} color="#94A3B8" /></button> : null}
         <button aria-label="Cerrar" onClick={onClose}><X size={18} color="#CBD5E1" /></button>
@@ -985,7 +985,7 @@ function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: stri
                     const confirmedN = counts[c.id]?.confirmed ?? 0;
                     const full = confirmedN >= c.capacity;
                     const ell: React.CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
-                    const color = CLASS_TYPES[(c.classType as ClassType) ?? "Personalizada"] ?? "#94A3B8";
+                    const color = classTypeColor(c.classType);
                     return (
                       <div key={c.id} onClick={() => setOpenId(c.id)} style={{ position: "absolute", top: `calc(${(sh - 6) * 2 + sm / 30} * var(--slot-height) + 1px)`, height: `calc(${slots} * var(--slot-height) - 2px)`, left: 3, right: 3, background: color, borderRadius: 8, padding: small ? "4px 6px" : big ? "8px 12px 10px" : "6px 6px 9px", overflow: "hidden", cursor: "pointer", color: "#FFF", display: "flex", flexDirection: "column", boxSizing: "border-box", outline: openId === c.id ? "2px solid #FBBF24" : "none" }}>
                         <div style={{ fontSize: big ? 13 : 11, fontWeight: 700, ...ell }}>{c.name}</div>
@@ -1159,7 +1159,7 @@ function ReportsPanel({ institutionId, mode }: { institutionId: string; mode: In
                 <div style={{ padding: 32, textAlign: "center", fontSize: 13, color: "#94A3B8" }}>No hay clases programadas en este período.</div>
               ) : occByType.map(({ type, count, pct }) => (
                 <div key={type} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid #F8FAFC", fontSize: 12, color: "#374151" }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "#111827" }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: CLASS_TYPES[type as ClassType] ?? "#94A3B8" }} />{type}</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "#111827" }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: classTypeColor(type) }} />{type}</span>
                   <span>{count}</span>
                   <span>{pct}%</span>
                 </div>
@@ -1715,11 +1715,14 @@ function InstitutionCajaSection({ institutionId, mode, canWrite }: { institution
 
   const savePrice = async (memberId: string) => {
     const raw = priceDrafts[memberId];
-    const amount = Math.round(Number(String(raw ?? "").replace(/[^0-9.,]/g, "").replace(",", ".")) * 100);
+    // "38.000" and "38.000,50" are Argentine thousands; a dot followed by exactly three digits is never a decimal here.
+    const cleaned = String(raw ?? "").replace(/[^0-9.,]/g, "").replace(/\.(?=\d{3}(?:[.,]|$))/g, "").replace(",", ".");
+    const amount = Math.round(Number(cleaned) * 100);
     if (!amount || amount <= 0) { sonnerToast.error("Ingresá un precio válido"); return; }
     try {
       await setMemberPlanPrice(memberId, amount, currency);
       sonnerToast.success("Precio de cuota guardado ✓");
+      setPriceDrafts((d) => { const next = { ...d }; delete next[memberId]; return next; });
       load();
     } catch {
       sonnerToast.error("No se pudo guardar el precio");
@@ -1766,16 +1769,28 @@ function InstitutionCajaSection({ institutionId, mode, canWrite }: { institution
               <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 18px", borderBottom: i < members.length - 1 ? "1px solid #F8FAFC" : "none" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{m.fullName}</p>
-                  <p style={{ fontSize: 11, color: "#94A3B8" }}>{m.email ?? "Sin email"}</p>
+                  <p style={{ fontSize: 11, color: "#94A3B8" }}>{[m.plan, m.email ?? "Sin email"].filter(Boolean).join(" · ")}</p>
                 </div>
                 {canWrite ? (
-                  <input
-                    style={{ ...inputStyle, height: 32, width: 110 }}
-                    placeholder={m.plan ?? "$ por mes"}
-                    value={priceDrafts[m.id] ?? ""}
-                    onChange={(e) => setPriceDrafts((d) => ({ ...d, [m.id]: e.target.value }))}
-                    onBlur={() => { if (priceDrafts[m.id]) savePrice(m.id); }}
-                  />
+                  <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                    <span style={{ fontSize: 12, color: "#94A3B8" }}>$</span>
+                    <input
+                      style={{ ...inputStyle, height: 32, width: 100 }}
+                      placeholder="por mes"
+                      inputMode="decimal"
+                      aria-label={`Cuota de ${m.fullName}`}
+                      value={priceDrafts[m.id] ?? (m.planAmount ? formatCuota(m.planAmount) : "")}
+                      onChange={(e) => setPriceDrafts((d) => ({ ...d, [m.id]: e.target.value }))}
+                      onBlur={() => {
+                        const draft = priceDrafts[m.id];
+                        if (draft === undefined) return;
+                        if (m.planAmount && draft === formatCuota(m.planAmount)) return;
+                        if (draft.trim()) savePrice(m.id);
+                      }}
+                    />
+                  </div>
+                ) : m.planAmount ? (
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>${formatCuota(m.planAmount)}</span>
                 ) : null}
                 <span style={{ fontSize: 11, fontWeight: 600, color: MEMBER_BILLING_COLOR[m.billingStatus]?.[1] ?? "#94A3B8", background: MEMBER_BILLING_COLOR[m.billingStatus]?.[0] ?? "#F1F5F9", borderRadius: 6, padding: "3px 8px" }}>
                   {MEMBER_BILLING_LABEL[m.billingStatus] ?? "Sin configurar"}
@@ -1946,6 +1961,27 @@ function ComingSoon({ label }: { label: string }) {
   );
 }
 
+/** A member's monthly fee (cents) as typed in Caja: no thousands separator, so savePrice parses it back unchanged. */
+function formatCuota(cents: number): string {
+  const v = cents / 100;
+  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(".", ",");
+}
+
+/** One-line description of each section, for the quick-access cards on Resumen. */
+const QUICK_HINTS: Record<string, string> = {
+  Equipos: "Planteles y cuerpo técnico de cada equipo.",
+  Entrenadores: "Tu staff de entrenadores y sus roles.",
+  Atletas: "Jugadores del club y su equipo.",
+  Socios: "Socios, su plan y su entrenador.",
+  Calendario: "Prácticas de la semana y asistencia.",
+  Clases: "Grilla de clases, cupos y reservas.",
+  Partidos: "Resultados, convocados y minutos.",
+  Lesiones: "Lesiones activas y disponibilidad.",
+  Nutrición: "Mediciones y pautas de cada jugador.",
+  Caja: "Cuotas cobradas y estado de cada socio.",
+  Reportes: "Actividad, asistencia y ocupación.",
+};
+
 function Dashboard({ institution: initialInstitution, permission, onSignOut }: { institution: Institution; permission: InstitutionAccess["permission"]; onSignOut: () => void }) {
   const navigate = useNavigate();
   const [institution, setInstitution] = useState(initialInstitution);
@@ -2096,12 +2132,24 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
               <Kpi label={club ? "Atletas pausados" : "Socios pausados"} Icon={Users2} value={members.filter((m) => m.status === "paused").length} />
             </section>
             <section style={{ padding: "0 32px 32px" }}>
-              <div style={{ ...cardStyle, padding: 20 }}>
-                <p style={{ fontSize: 13, color: "#374151", marginBottom: 10 }}>Equipos, {club ? "calendario de prácticas" : "clases"}, caja y reportes todavía no están conectados a datos reales — van en próximas vueltas.</p>
-                <div className="flex" style={{ gap: 8 }}>
-                  <button style={outlineBtn} onClick={() => setActive("Entrenadores")}>Ver entrenadores/as</button>
-                  <button style={outlineBtn} onClick={() => setActive(club ? "Atletas" : "Socios")}>Ver {club ? "atletas" : "socios"}</button>
-                </div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 10 }}>Accesos rápidos</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
+                {nav.filter((n) => n.label !== "Resumen" && n.label !== "Configuración").map(({ icon: Icon, label }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => (label === "Caja" ? goToCaja() : setActive(label))}
+                    style={{ ...cardStyle, padding: 16, display: "flex", alignItems: "flex-start", gap: 12, textAlign: "left", cursor: "pointer", background: "#FFFFFF" }}
+                  >
+                    <span style={{ width: 34, height: 34, borderRadius: 9, background: "#F1F5F9", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <Icon size={16} color="#374151" />
+                    </span>
+                    <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>{label}</span>
+                      <span style={{ fontSize: 12, color: "#64748B", lineHeight: 1.4 }}>{QUICK_HINTS[label] ?? ""}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </section>
           </>

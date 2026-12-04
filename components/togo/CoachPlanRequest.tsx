@@ -3,6 +3,7 @@ import { Activity, Calendar, CheckCircle, ChevronRight, Clock, Heart, MoreHorizo
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { ME, markSeen, submitRequest, useCoachRequests } from "@/lib/coach-requests";
 import { useUserContext } from "@/lib/user-context";
+import { useMyMemberships } from "@/lib/my-institution";
 
 const GOALS = [
   { label: "Ganar masa muscular", Icon: Dumbbell },
@@ -23,6 +24,7 @@ const link: React.CSSProperties = { display: "block", margin: "10px auto 0", fon
 const q: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: "#374151", margin: "16px 20px 8px" };
 
 export function CoachPlanSheet({ onClose }: { onClose: () => void }) {
+  const gymName = useMyMemberships()?.find((m) => m.mode === "gym")?.institutionName ?? "tu gimnasio";
   const [step, setStep] = useState(1);
   const [goals, setGoals] = useState<string[]>([]);
   const [days, setDays] = useState<number | null>(null);
@@ -111,7 +113,7 @@ export function CoachPlanSheet({ onClose }: { onClose: () => void }) {
                   <defs><marker id="a" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0 0L6 3L0 6z" fill="#CBD5E1" /></marker></defs>
                 </svg>
                 <div style={{ fontSize: 22, fontWeight: 800, color: "#111827", textAlign: "center", margin: "16px 20px 4px" }}>¡Casi listo!</div>
-                <div style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", margin: "0 20px 20px", lineHeight: 1.6 }}>Tu solicitud le llegará al equipo de CrossFit Palermo. Te asignarán un coach según tu perfil y objetivos.</div>
+                <div style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", margin: "0 20px 20px", lineHeight: 1.6 }}>Tu solicitud le llegará al equipo de {gymName}. Te asignarán un coach según tu perfil y objetivos.</div>
                 <div style={{ background: "#F8FAFC", borderRadius: 12, padding: "14px 16px", margin: "0 20px 0", display: "flex", flexDirection: "column", gap: 8 }}>
                   {[[Target, goals.join(", ")], [Calendar, `${days} días por semana`], [TrendingUp, exp]].map(([I, t], i) => {
                     const Ic = I as typeof User;

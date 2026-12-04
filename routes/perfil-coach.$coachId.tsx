@@ -235,6 +235,7 @@ function CoachProfile() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [sel, setSel] = useState(0);
+  const [detail, setDetail] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [myAthleteId, setMyAthleteId] = useState<string | null>(null);
 
@@ -515,7 +516,7 @@ function CoachProfile() {
                       <div style={{ fontSize: 11, color: "#94A3B8" }}>{[p.sport, p.weeks ? `${p.weeks} semanas` : ""].filter(Boolean).join(" · ")}</div>
                       {p.level ? <span style={{ alignSelf: "flex-start", fontSize: 10, borderRadius: 20, padding: "2px 8px", background: LEVEL[p.level][0], color: LEVEL[p.level][1] }}>{p.level}</span> : null}
                       <div style={{ fontSize: 14, fontWeight: 800, color: "#111827", marginTop: 4 }}>{formatProgramPrice(p.price, p.currency, "Consultar precio")}</div>
-                      <button onClick={() => { setSel(i); setSheet(true); }} style={{ fontSize: 11, color: "#3B82F6", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }}>Ver programa</button>
+                      <button onClick={() => setDetail(i)} style={{ fontSize: 11, color: "#3B82F6", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }}>Ver programa</button>
                     </div>
                   ))}
             </div>
@@ -554,14 +555,19 @@ function CoachProfile() {
               <Link to="/chat/$coachId" params={{ coachId }} search={{ athleteId: myAthleteId }} className="flex items-center justify-center" style={{ flex: 1, border: "1px solid #E2E8F0", borderRadius: 12, height: 48, fontSize: 14, fontWeight: 600, color: "#374151", gap: 6 }}>
                 <MessageCircle size={16} color="#94A3B8" /> Enviar mensaje
               </Link>
-            ) : null}
-            <button onClick={() => setSheet(true)} disabled={visiblePrograms.length === 0} style={{ flex: 1, background: visiblePrograms.length === 0 ? "#CBD5E1" : "#111827", color: "#FFF", borderRadius: 12, height: 48, fontSize: 14, fontWeight: 700, border: "none", cursor: visiblePrograms.length === 0 ? "default" : "pointer" }}>Contratar</button>
+            ) : (
+              // Not their athlete yet: a direct inquiry (personalized coaching, questions before buying…).
+              <Link to="/chat/$coachId" params={{ coachId }} className="flex items-center justify-center" style={{ flex: 1, border: "1px solid #E2E8F0", borderRadius: 12, height: 48, fontSize: 14, fontWeight: 600, color: "#374151", gap: 6 }}>
+                <MessageCircle size={16} color="#94A3B8" /> Contactar
+              </Link>
+            )}
+            <button onClick={() => setSheet(true)} disabled={visiblePrograms.length === 0} style={{ flex: 1, background: visiblePrograms.length === 0 ? "#CBD5E1" : "#111827", color: "#FFF", borderRadius: 12, height: 48, fontSize: 14, fontWeight: 700, border: "none", cursor: visiblePrograms.length === 0 ? "default" : "pointer" }}>Comprar programa</button>
           </div>
 
           <div onClick={() => setSheet(false)} style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,0.4)", opacity: sheet ? 1 : 0, pointerEvents: sheet ? "auto" : "none", transition: "opacity .25s", zIndex: 30 }} />
           <div className="flex flex-col" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "70%", background: "#FFF", borderRadius: "20px 20px 0 0", transform: sheet ? "translateY(0)" : "translateY(100%)", transition: "transform .3s ease", zIndex: 40 }}>
             <div style={{ width: 36, height: 4, background: "#E2E8F0", borderRadius: 2, margin: "12px auto" }} />
-            <div style={{ padding: "16px 20px", borderBottom: "1px solid #F1F5F9", fontSize: 16, fontWeight: 700, color: "#111827" }}>Contratar a {c.name}</div>
+            <div style={{ padding: "16px 20px", borderBottom: "1px solid #F1F5F9", fontSize: 16, fontWeight: 700, color: "#111827" }}>Programas de {c.name}</div>
             <div className="flex flex-col" style={{ padding: 20, gap: 16, flex: 1, overflowY: "auto" }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Seleccioná un programa</div>
               <div className="flex flex-col" style={{ gap: 8 }}>
@@ -592,6 +598,53 @@ function CoachProfile() {
           </div>
         </>
       ) : null}
+
+      {detail !== null && visiblePrograms[detail] ? (() => {
+        const p = visiblePrograms[detail]!;
+        const facts = [
+          p.sport ? ["Disciplina", p.sport] : null,
+          p.weeks ? ["Duración", `${p.weeks} semanas`] : null,
+          p.level ? ["Nivel", p.level] : null,
+        ].filter(Boolean) as [string, string][];
+        return (
+          <>
+            <div onClick={() => setDetail(null)} style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,0.4)", zIndex: 30 }} />
+            <div className="flex flex-col" style={{ position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "85%", background: "#FFF", borderRadius: "20px 20px 0 0", zIndex: 40, overflow: "hidden" }}>
+              <div className="flex flex-col" style={{ overflowY: "auto", flex: 1 }}>
+                {p.coverUrl ? <img src={p.coverUrl} alt="" style={{ width: "100%", height: 160, objectFit: "cover", flexShrink: 0 }} /> : <div style={{ width: 36, height: 4, background: "#E2E8F0", borderRadius: 2, margin: "12px auto 0", flexShrink: 0 }} />}
+                <div className="flex flex-col" style={{ padding: "16px 20px 20px", gap: 12 }}>
+                  <div className="flex items-start" style={{ gap: 8 }}>
+                    <div style={{ flex: 1, fontSize: 18, fontWeight: 800, color: "#111827" }}>{p.name}</div>
+                    <button onClick={() => setDetail(null)} aria-label="Cerrar" style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}><X size={18} color="#94A3B8" /></button>
+                  </div>
+                  <div style={{ fontSize: 12, color: "#64748B" }}>por {c.name}</div>
+                  {facts.length ? (
+                    <div className="flex" style={{ gap: 8 }}>
+                      {facts.map(([k, v]) => (
+                        <div key={k} style={{ flex: 1, background: "#F8FAFC", borderRadius: 10, padding: "8px 10px" }}>
+                          <div style={{ fontSize: 10, color: "#94A3B8" }}>{k}</div>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: "#111827", marginTop: 2 }}>{v}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "#374151", marginBottom: 6 }}>Sobre el programa</div>
+                    <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{p.description.trim() || "El coach todavía no agregó una descripción. Escribile para saber más antes de comprar."}</p>
+                  </div>
+                  <div style={{ fontSize: 11, color: "#94A3B8" }}>Al comprarlo, las sesiones te aparecen en tu calendario al toque.</div>
+                </div>
+              </div>
+              {!isOwner ? (
+                <div className="flex items-center" style={{ padding: "12px 20px calc(12px + env(safe-area-inset-bottom))", borderTop: "1px solid #F1F5F9", gap: 12 }}>
+                  <div style={{ flex: 1, fontSize: 16, fontWeight: 800, color: "#111827" }}>{formatProgramPrice(p.price, p.currency, "Consultar precio")}</div>
+                  <button onClick={() => { setSel(detail); setDetail(null); setSheet(true); }} style={{ background: "#111827", color: "#FFF", borderRadius: 12, height: 46, padding: "0 22px", fontSize: 14, fontWeight: 700, border: "none", cursor: "pointer" }}>Comprar</button>
+                </div>
+              ) : null}
+            </div>
+          </>
+        );
+      })() : null}
 
       {editingProfile ? (
         <EditProfileModal coachId={coachId} initial={profile} onClose={() => setEditingProfile(false)} onSaved={load} />

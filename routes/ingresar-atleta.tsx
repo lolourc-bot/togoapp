@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { sendAthletePasswordReset } from "@/lib/athlete-invites";
+import { sendAthletePasswordReset, activateInvitedAccount } from "@/lib/athlete-invites";
 
 export const Route = createFileRoute("/ingresar-atleta")({
   component: AthleteLoginPage,
@@ -19,15 +19,22 @@ function AthleteLoginPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [recovery, setRecovery] = useState(false);
   const [newPassword, setNewPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  // Invited accounts are created by the invite email without a name: ask for it when setting the password.
+  const [needsName, setNeedsName] = useState(false);
 
   // Lands here from a magic-link invite (already signed in) or a password-reset link.
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const hasName = !!(session?.user.user_metadata?.["full_name"] as string | undefined)?.trim();
       if (event === "PASSWORD_RECOVERY") {
+        setNeedsName(!hasName);
         setRecovery(true);
         return;
       }
       if (event === "SIGNED_IN" && session) {
+        // First time in from the coach's invite link: no name or password yet → finish the account first.
+        if (!hasName) { setNeedsName(true); setRecovery(true); return; }
         await supabase.rpc("claim_athlete_profile");
         navigate({ to: "/hoy" });
       }
@@ -38,7 +45,9 @@ function AthleteLoginPage() {
   const handleSetNewPassword = async () => {
     setError("");
     setLoading(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    const { error } = await supabase.auth.updateUser(
+      needsName ? { password: newPassword, data: { full_name: fullName.trim() } } : { password: newPassword },
+    );
     setLoading(false);
     if (error) { setError(error.message); return; }
     await supabase.rpc("claim_athlete_profile");
@@ -73,8 +82,25 @@ function AthleteLoginPage() {
         navigate({ to: "/hoy" });
       }
     } else {
-      const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) {
+      const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName.trim() } } });
+      // Supabase may answer an existing email with an error or with a user that has no identities.
+      const alreadyExists = (error && /already registered|already exists/i.test(error.message)) || (!error && data.user && data.user.identities?.length === 0);
+      if (alreadyExists) {
+        // The coach's invite already created this account (no password, never used): finish it right here.
+        try {
+          const { activated } = await activateInvitedAccount({ data: { email, password, fullName } });
+          if (!activated) {
+            setError("Ese mail ya tiene una cuenta. Ingresá con tu contraseña o tocá \"¿Olvidaste tu contraseña?\".");
+            setMode("login");
+          } else {
+            const { error: loginErr } = await supabase.auth.signInWithPassword({ email, password });
+            if (loginErr) { setError(loginErr.message); }
+            else { await supabase.rpc("claim_athlete_profile"); navigate({ to: "/hoy" }); }
+          }
+        } catch (e) {
+          setError((e as Error).message || "No se pudo crear la cuenta");
+        }
+      } else if (error) {
         setError(error.message);
       } else if (!data.session) {
         setInfo("Revisá tu correo para confirmar tu cuenta antes de ingresar.");
@@ -99,9 +125,15 @@ function AthleteLoginPage() {
       <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#F8FAFC", alignItems: "center", justifyContent: "center" }}>
         <div style={{ width: 420, padding: "48px 40px", backgroundColor: "#FFFFFF", borderRadius: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.08)" }}>
           <div style={{ fontSize: 24, fontWeight: 800, color: "#111827", letterSpacing: -0.5, marginBottom: 4 }}>TOGO</div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827", marginBottom: 4 }}>Elegí una nueva contraseña</h1>
-          <p style={{ fontSize: 13, color: "#6B7280", marginBottom: 28 }}>Esto reemplaza tu contraseña anterior.</p>
+          <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827", marginBottom: 4 }}>{needsName ? "Activá tu cuenta" : "Elegí una nueva contraseña"}</h1>
+          <p style={{ fontSize: 13, color: "#6B7280", marginBottom: 28 }}>{needsName ? "Poné tu nombre y elegí una contraseña para entrar la próxima vez." : "Esto reemplaza tu contraseña anterior."}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {needsName ? (
+              <div>
+                <label style={labelStyle}>Nombre y apellido</label>
+                <input value={fullName} onChange={(e) => setFullName(e.target.value)} style={inputStyle} placeholder="Ej. Sofía Álvarez" autoComplete="name" />
+              </div>
+            ) : null}
             <div>
               <label style={labelStyle}>Nueva contraseña</label>
               <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} style={inputStyle} placeholder="••••••••" />
@@ -109,7 +141,7 @@ function AthleteLoginPage() {
             {error ? <p style={{ fontSize: 12, color: "#DC2626" }}>{error}</p> : null}
             <button
               onClick={handleSetNewPassword}
-              disabled={loading || !newPassword.trim()}
+              disabled={loading || !newPassword.trim() || (needsName && !fullName.trim())}
               style={{ height: 44, borderRadius: 10, backgroundColor: "#111827", color: "#FFFFFF", fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer", opacity: loading ? 0.7 : 1 }}
             >
               {loading ? "Un momento…" : "Guardar contraseña"}
@@ -132,6 +164,12 @@ function AthleteLoginPage() {
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {mode === "register" ? (
+            <div>
+              <label style={labelStyle}>Nombre y apellido</label>
+              <input value={fullName} onChange={(e) => setFullName(e.target.value)} style={inputStyle} placeholder="Ej. Sofía Álvarez" autoComplete="name" />
+            </div>
+          ) : null}
           <div>
             <label style={labelStyle}>Email</label>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} placeholder="tu@email.com" />
@@ -173,7 +211,7 @@ function AthleteLoginPage() {
 
           <button
             onClick={handleSubmit}
-            disabled={loading || !email.trim() || !password.trim()}
+            disabled={loading || !email.trim() || !password.trim() || (mode === "register" && !fullName.trim())}
             style={{ height: 44, borderRadius: 10, backgroundColor: "#111827", color: "#FFFFFF", fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer", opacity: loading ? 0.7 : 1 }}
           >
             {loading ? "Un momento…" : mode === "login" ? "Ingresar" : "Crear cuenta"}

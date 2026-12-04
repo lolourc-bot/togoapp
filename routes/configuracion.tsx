@@ -513,7 +513,7 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
               Cerrar
             </button>
             <a
-              href="mailto:soporte@togo.app"
+              href="mailto:togo.training@gmail.com"
               style={{
                 background: "#EF4444",
                 color: "#FFFFFF",

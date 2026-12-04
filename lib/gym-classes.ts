@@ -9,6 +9,23 @@ export const CLASS_TYPES = {
 } as const;
 export type ClassType = keyof typeof CLASS_TYPES;
 
+/**
+ * Color for a class's type. Types saved outside the editor (an import, an older class, "Spinning" instead of
+ * "Cardio / Spinning") get the closest known type's color instead of a flat gray.
+ */
+export function classTypeColor(type: string | null | undefined): string {
+  if (!type) return CLASS_TYPES["Personalizada"];
+  if (type in CLASS_TYPES) return CLASS_TYPES[type as ClassType];
+  const t = type.toLowerCase();
+  if (/spin|cardio|bici|cicl/.test(t)) return CLASS_TYPES["Cardio / Spinning"];
+  if (/yoga|pilates|movilidad|stretch|elongaci/.test(t)) return CLASS_TYPES["Yoga / Pilates"];
+  if (/cross|hiit|wod/.test(t)) return CLASS_TYPES["CrossFit"];
+  if (/funcional|functional/.test(t)) return CLASS_TYPES["Funcional"];
+  if (/muscul|fuerza|pesas/.test(t)) return CLASS_TYPES["Musculación"];
+  if (/nata|swim|pileta/.test(t)) return CLASS_TYPES["Natación"];
+  return CLASS_TYPES["Personalizada"];
+}
+
 export type GymClass = {
   id: string;
   name: string;

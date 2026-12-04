@@ -1,4 +1,4 @@
-import { BellRing, ChevronLeft, ChevronRight, Clock, PlayCircle, ShoppingBag, User } from "lucide-react";
+import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, PlayCircle, ShoppingBag, User } from "lucide-react";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 
 /**
@@ -28,6 +28,10 @@ export type Session = {
   coach: string;
   blocks: BlockPreview[];
   equipment: string[];
+  /** Already completed by the athlete. */
+  done?: boolean;
+  /** Field session (run, ride, swim…): blocks describe the plan instead of exercises. */
+  field?: boolean;
 };
 
 
@@ -106,7 +110,8 @@ export function DayColumn({
           width: 5,
           height: 5,
           borderRadius: "50%",
-          backgroundColor: hasSession ? (day.past ? "#E2E8F0" : "#111827") : "transparent",
+          // Green once every session of the day is done.
+          backgroundColor: !hasSession ? "transparent" : day.session!.every((s) => s.done) ? "#22C55E" : day.past ? "#E2E8F0" : "#111827",
         }}
       />
     </button>
@@ -125,10 +130,16 @@ export function SessionPreviewCard({
       style={{
         backgroundColor: "#FFFFFF",
         borderRadius: 16,
-        border: "1px solid #E2E8F0",
+        border: `1px solid ${session.done ? "#BBF7D0" : "#E2E8F0"}`,
         padding: 20,
       }}
     >
+      {session.done ? (
+        <div className="flex items-center" style={{ gap: 6, marginBottom: 10 }}>
+          <CheckCircle2 size={15} color="#16A34A" />
+          <span style={{ fontSize: 12, fontWeight: 700, color: "#16A34A" }}>Completada</span>
+        </div>
+      ) : null}
       {/* HEADER */}
       <div className="flex items-start justify-between">
         <div className="flex flex-col" style={{ gap: 6, minWidth: 0, flex: 1 }}>
@@ -149,7 +160,7 @@ export function SessionPreviewCard({
             <span style={{ fontSize: 13, color: "#64748B" }}>~{session.minutes} min</span>
             <span style={{ fontSize: 13, color: "#64748B" }}>·</span>
             <span style={{ fontSize: 13, color: "#64748B" }}>
-              {session.blocks.length} bloques
+              {session.field ? "Campo" : `${session.blocks.length} bloques`}
             </span>
           </div>
         </div>
@@ -225,7 +236,7 @@ export function SessionPreviewCard({
         </div>
       ) : null}
 
-      {/* START BUTTON */}
+      {/* START BUTTON (a done session can be reopened to check or fix what was logged) */}
       <button
         type="button"
         onClick={onStart}
@@ -234,15 +245,15 @@ export function SessionPreviewCard({
           marginTop: 20,
           height: 52,
           borderRadius: 14,
-          backgroundColor: "#111827",
-          color: "#FFFFFF",
+          backgroundColor: session.done ? "#F0FDF4" : "#111827",
+          color: session.done ? "#16A34A" : "#FFFFFF",
           gap: 8,
           border: "none",
           cursor: "pointer",
         }}
       >
-        <PlayCircle size={18} color="#FFFFFF" />
-        <span style={{ fontSize: 15, fontWeight: 600 }}>Empezar sesión</span>
+        {session.done ? <CheckCircle2 size={18} color="#16A34A" /> : <PlayCircle size={18} color="#FFFFFF" />}
+        <span style={{ fontSize: 15, fontWeight: 600 }}>{session.done ? "Ver lo que registré" : "Empezar sesión"}</span>
       </button>
     </div>
   );

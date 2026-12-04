@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CoachPlanBanner, CoachPlanSheet } from "@/components/togo/CoachPlanRequest";
 import { readUserContext, useUserContext } from "@/lib/user-context";
 import { TeamBlocks } from "@/components/togo/TeamBlocks";
+import { LinkCoachGate } from "@/components/togo/LinkCoachGate";
 import {
   BellRing,
   Calendar,
@@ -236,6 +237,17 @@ function buildRealWeek(offset: number) {
 }
 
 function daySessionToPreview(ds: DaySession, coachName: string, equipmentByExercise: Record<string, string>): Session {
+  const done = ds.status === "done";
+  if (ds.field) {
+    // Field session: the plan (what to do) instead of a list of exercises.
+    const f = ds.field;
+    const plan: BlockPreview[] = [];
+    if (f.distance) plan.push({ label: "📏", content: "Distancia", right: `${f.distance} ${f.unit}` });
+    if (f.duration) plan.push({ label: "⏱", content: "Duración", right: f.duration });
+    if (f.effort) plan.push({ label: "🔥", content: "Intensidad", right: `${f.effort}${f.rpe ? ` · RPE ${f.rpe}` : ""}` });
+    (f.intervals ?? []).forEach((iv) => plan.push({ label: "↻", content: `${iv.reps} × ${iv.len}`, right: `Z${iv.zone}${iv.rest ? ` · pausa ${iv.rest}` : ""}` }));
+    return { id: ds.id, title: ds.name, minutes: ds.minutes, coach: coachName, blocks: plan, equipment: [], done, field: true };
+  }
   const blocks: BlockPreview[] = ds.items.map((item, i) => ({
     label: String.fromCharCode(65 + i),
     content: item.name,
@@ -252,7 +264,7 @@ function daySessionToPreview(ds: DaySession, coachName: string, equipmentByExerc
         .filter((eq): eq is string => !!eq && eq !== "Peso corporal"),
     ),
   );
-  return { id: ds.id, title: ds.name, minutes: ds.minutes, coach: coachName, blocks, equipment };
+  return { id: ds.id, title: ds.name, minutes: ds.minutes, coach: coachName, blocks, equipment, done };
 }
 
 function EmptyStateCard() {
@@ -383,7 +395,7 @@ function AthleteHome() {
       style={{ backgroundColor: "#F1F5F9", padding: 24 }}
     >
       <div
-        className="relative flex flex-col"
+        className="togo-phone-frame relative flex flex-col"
         style={{
           width: 375,
           height: 812,
@@ -453,7 +465,8 @@ function AthleteHome() {
                 <SessionPreviewCard
                   key={session.id ?? session.title}
                   session={session}
-                  onStart={() => startWellness(session.id)}
+                  // Already done: straight to what they logged (no wellness check-in again).
+                  onStart={() => (session.done ? navigate({ to: "/sesion-atleta", search: session.id ? { sessionId: session.id } : {} }) : startWellness(session.id))}
                 />
               ))}
             </div>
@@ -461,6 +474,9 @@ function AthleteHome() {
             <EmptyStateCard />
           )}
         </div>
+
+        {/* No coach and no program yet: "Hoy" stays blurred behind the link-your-coach card (the tab bar stays usable). */}
+        {!authLoading && !athlete && !athleteIdParam && userCtx.type === "explorer" ? <LinkCoachGate /> : null}
 
         {/* BOTTOM NAV */}
         <BottomNav />

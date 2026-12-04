@@ -26,7 +26,7 @@ function AthleteNotificaciones() {
 
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div className="relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#FFFFFF", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
+      <div className="togo-phone-frame relative flex flex-col" style={{ width: 375, height: 812, backgroundColor: "#FFFFFF", borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden" }}>
         <div className="flex shrink-0 items-center" style={{ gap: 10, padding: "28px 16px 12px", borderBottom: "1px solid #E2E8F0" }}>
           <Link to="/hoy" search={athleteId ? { athleteId } : {}} aria-label="Volver">
             <ChevronLeft size={22} color="#111827" />
