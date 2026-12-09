@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { authErrorEs } from "@/lib/auth-errors";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
@@ -57,7 +58,7 @@ function MemberLoginPage() {
     setLoading(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setLoading(false);
-    if (error) { setError(error.message); return; }
+    if (error) { setError(authErrorEs(error.message)); return; }
     navigate({ to: await claimAndHome() });
   };
 
@@ -70,7 +71,7 @@ function MemberLoginPage() {
       redirectTo: `${window.location.origin}/ingresar-socio`,
     });
     setLoading(false);
-    if (error) setError(error.message);
+    if (error) setError(authErrorEs(error.message));
     else setInfo("Si ese email tiene una cuenta, te enviamos un link para restablecer tu contraseña.");
   };
 
@@ -81,14 +82,14 @@ function MemberLoginPage() {
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        setError(error.message);
+        setError(authErrorEs(error.message));
       } else {
         navigate({ to: await claimAndHome() });
       }
     } else {
       const { data, error } = await supabase.auth.signUp({ email, password });
       if (error) {
-        setError(error.message);
+        setError(authErrorEs(error.message));
       } else if (!data.session) {
         setInfo("Revisá tu correo para confirmar tu cuenta antes de ingresar.");
       } else {

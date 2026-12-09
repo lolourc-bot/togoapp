@@ -107,8 +107,23 @@ html .togo-phone-frame button::after,html .togo-phone-frame a::after{content:"";
 /* Typing on iOS: fields under 16px make Safari zoom the whole screen on focus. */
 @media (pointer: coarse){html input,html textarea,html select{font-size:16px !important}}
 /* On a real phone the screen fills the display edge to edge (the grey margin is only for the desktop mock-up). */
-@media (max-width: 480px){html div:has(> .togo-phone-frame){padding:0 !important;min-height:100dvh}}
+@media (max-width: 480px){
+  html div:has(> .togo-phone-frame){padding:0 !important;min-height:100dvh}
+  /* …and the frame itself is the screen: full size, square corners, content kept clear of the clock/Dynamic Island
+     (safe-area insets are 0 in a normal browser tab, so this only moves things inside the app or a home-screen web app). */
+  html .togo-phone-frame{width:100% !important;height:100dvh !important;border-radius:0 !important;box-shadow:none !important;padding-top:env(safe-area-inset-top)}
+}
 /* Reduce Motion. */
 @media (prefers-reduced-motion: reduce){html *,html *::before,html *::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
 /* Icons: the faintest slate failed the 3:1 contrast HIG asks of meaningful glyphs; step it up one shade. */
 html .togo-phone-frame svg[fill="#CBD5E1"]{fill:#94A3B8}
+
+/* Montserrat draws the password bullet very large (looks broken on iOS): password fields use the system font. */
+input[type="password"] {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  letter-spacing: 0.08em;
+}
+input[type="password"]::placeholder {
+  font-family: "Montserrat", sans-serif;
+  letter-spacing: normal;
+}

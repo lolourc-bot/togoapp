@@ -220,7 +220,7 @@ export function ToguitoAssistant() {
           className="flex flex-col"
           style={{
             position: "fixed",
-            ...(frame ? { bottom: frame.bottom + 144, left: frame.left + 12, right: frame.right + 12 } : { bottom: 108, right: 24, width: 360, maxWidth: "calc(100vw - 32px)" }),
+            ...(frame ? { bottom: `calc(${frame.bottom + 144}px + max(env(safe-area-inset-bottom), 14px) - 14px)`, left: frame.left + 12, right: frame.right + 12 } : { bottom: 108, right: 24, width: 360, maxWidth: "calc(100vw - 32px)" }),
             height: inFrame ? 440 : 480,
             maxHeight: "calc(100vh - 140px)",
             borderRadius: 16,
@@ -382,7 +382,8 @@ export function ToguitoAssistant() {
         onClick={() => setOpen((v) => !v)}
         style={{
           position: "fixed",
-          bottom: frame ? frame.bottom + 76 : 24,
+          // Above the tab bar, which grows by the home-indicator inset on real iPhones (0 in the desktop mock-up).
+          bottom: frame ? `calc(${frame.bottom + 76}px + max(env(safe-area-inset-bottom), 14px) - 14px)` : 24,
           right: frame ? frame.right + 14 : 24,
           width: inFrame ? 58 : 88,
           height: inFrame ? 58 : 88,

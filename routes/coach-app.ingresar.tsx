@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { authErrorEs } from "@/lib/auth-errors";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "@/components/togo/icons";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
@@ -48,7 +49,7 @@ function CoachAppLogin() {
     setLoading(true);
     if (mode === "login") {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) { setError(error.message); setLoading(false); return; }
+      if (error) { setError(authErrorEs(error.message)); setLoading(false); return; }
       const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
       navigate({ to: profile?.role === "institution" ? "/institucion" : "/" });
     } else {
@@ -56,7 +57,7 @@ function CoachAppLogin() {
         email, password,
         options: { data: { full_name: name, role: "coach" } },
       });
-      if (error) setError(error.message);
+      if (error) setError(authErrorEs(error.message));
       else navigate({ to: "/" });
     }
     setLoading(false);
@@ -71,7 +72,7 @@ function CoachAppLogin() {
       redirectTo: `${window.location.origin}/coach-app/ingresar`,
     });
     setLoading(false);
-    if (error) setError(error.message);
+    if (error) setError(authErrorEs(error.message));
     else setInfo("Si ese email tiene una cuenta, te enviamos un link para restablecer tu contraseña.");
   };
 
@@ -80,7 +81,7 @@ function CoachAppLogin() {
     setLoading(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setLoading(false);
-    if (error) { setError(error.message); return; }
+    if (error) { setError(authErrorEs(error.message)); return; }
     navigate({ to: "/coach-app" });
   };
 

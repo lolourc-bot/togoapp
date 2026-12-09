@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-const SCOPE = "https://www.googleapis.com/auth/calendar";
+// Only events are created/updated/deleted, so the narrower scope is enough (and easier to get verified by Google).
+const SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 export const startGoogleCalendarOAuth = createServerFn({ method: "POST" })
   .validator((data: { institutionId: string }) => data)

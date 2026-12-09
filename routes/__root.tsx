@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/sonner";
+import { NativeBridge } from "@/components/togo/NativeBridge";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { AthleteTimer } from "@/components/togo/AthleteTimer";
 import { ToguitoAssistant } from "@/components/togo/ToguitoAssistant";
@@ -179,6 +180,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <Toaster />
+      <NativeBridge />
       <AthleteTimer />
       {showGlobalToguito ? <ToguitoAssistant /> : null}
     </QueryClientProvider>

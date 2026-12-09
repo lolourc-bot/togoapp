@@ -49,6 +49,7 @@ import { Route as AdminVideosRouteImport } from './routes/admin.videos'
 import { Route as ApiGoogleOauthCallbackRouteImport } from './routes/api.google-oauth-callback'
 import { Route as ApiMpOauthCallbackRouteImport } from './routes/api.mp-oauth-callback'
 import { Route as ApiMpWebhookRouteImport } from './routes/api.mp-webhook'
+import { Route as ApiPushDispatchRouteImport } from './routes/api.push-dispatch'
 import { Route as ApiStravaCallbackRouteImport } from './routes/api.strava-callback'
 import { Route as ApiStravaWebhookRouteImport } from './routes/api.strava-webhook'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api.stripe-webhook'
@@ -271,6 +272,11 @@ const ApiMpWebhookRoute = ApiMpWebhookRouteImport.update({
   path: '/api/mp-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPushDispatchRoute = ApiPushDispatchRouteImport.update({
+  id: '/api/push-dispatch',
+  path: '/api/push-dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStravaCallbackRoute = ApiStravaCallbackRouteImport.update({
   id: '/api/strava-callback',
   path: '/api/strava-callback',
@@ -419,6 +425,7 @@ export interface FileRoutesByFullPath {
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
   '/api/mp-oauth-callback': typeof ApiMpOauthCallbackRoute
   '/api/mp-webhook': typeof ApiMpWebhookRoute
+  '/api/push-dispatch': typeof ApiPushDispatchRoute
   '/api/strava-callback': typeof ApiStravaCallbackRoute
   '/api/strava-webhook': typeof ApiStravaWebhookRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
@@ -481,6 +488,7 @@ export interface FileRoutesByTo {
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
   '/api/mp-oauth-callback': typeof ApiMpOauthCallbackRoute
   '/api/mp-webhook': typeof ApiMpWebhookRoute
+  '/api/push-dispatch': typeof ApiPushDispatchRoute
   '/api/strava-callback': typeof ApiStravaCallbackRoute
   '/api/strava-webhook': typeof ApiStravaWebhookRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
@@ -545,6 +553,7 @@ export interface FileRoutesById {
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
   '/api/mp-oauth-callback': typeof ApiMpOauthCallbackRoute
   '/api/mp-webhook': typeof ApiMpWebhookRoute
+  '/api/push-dispatch': typeof ApiPushDispatchRoute
   '/api/strava-callback': typeof ApiStravaCallbackRoute
   '/api/strava-webhook': typeof ApiStravaWebhookRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
@@ -610,6 +619,7 @@ export interface FileRouteTypes {
     | '/api/google-oauth-callback'
     | '/api/mp-oauth-callback'
     | '/api/mp-webhook'
+    | '/api/push-dispatch'
     | '/api/strava-callback'
     | '/api/strava-webhook'
     | '/api/stripe-webhook'
@@ -672,6 +682,7 @@ export interface FileRouteTypes {
     | '/api/google-oauth-callback'
     | '/api/mp-oauth-callback'
     | '/api/mp-webhook'
+    | '/api/push-dispatch'
     | '/api/strava-callback'
     | '/api/strava-webhook'
     | '/api/stripe-webhook'
@@ -735,6 +746,7 @@ export interface FileRouteTypes {
     | '/api/google-oauth-callback'
     | '/api/mp-oauth-callback'
     | '/api/mp-webhook'
+    | '/api/push-dispatch'
     | '/api/strava-callback'
     | '/api/strava-webhook'
     | '/api/stripe-webhook'
@@ -799,6 +811,7 @@ export interface RootRouteChildren {
   ApiGoogleOauthCallbackRoute: typeof ApiGoogleOauthCallbackRoute
   ApiMpOauthCallbackRoute: typeof ApiMpOauthCallbackRoute
   ApiMpWebhookRoute: typeof ApiMpWebhookRoute
+  ApiPushDispatchRoute: typeof ApiPushDispatchRoute
   ApiStravaCallbackRoute: typeof ApiStravaCallbackRoute
   ApiStravaWebhookRoute: typeof ApiStravaWebhookRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
@@ -1102,6 +1115,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMpWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/push-dispatch': {
+      id: '/api/push-dispatch'
+      path: '/api/push-dispatch'
+      fullPath: '/api/push-dispatch'
+      preLoaderRoute: typeof ApiPushDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/strava-callback': {
       id: '/api/strava-callback'
       path: '/api/strava-callback'
@@ -1305,6 +1325,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGoogleOauthCallbackRoute: ApiGoogleOauthCallbackRoute,
   ApiMpOauthCallbackRoute: ApiMpOauthCallbackRoute,
   ApiMpWebhookRoute: ApiMpWebhookRoute,
+  ApiPushDispatchRoute: ApiPushDispatchRoute,
   ApiStravaCallbackRoute: ApiStravaCallbackRoute,
   ApiStravaWebhookRoute: ApiStravaWebhookRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,

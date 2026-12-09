@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { authErrorEs } from "@/lib/auth-errors";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
@@ -49,7 +50,7 @@ function AthleteLoginPage() {
       needsName ? { password: newPassword, data: { full_name: fullName.trim() } } : { password: newPassword },
     );
     setLoading(false);
-    if (error) { setError(error.message); return; }
+    if (error) { setError(authErrorEs(error.message)); return; }
     await supabase.rpc("claim_athlete_profile");
     navigate({ to: "/hoy" });
   };
@@ -76,7 +77,7 @@ function AthleteLoginPage() {
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        setError(error.message);
+        setError(authErrorEs(error.message));
       } else {
         await supabase.rpc("claim_athlete_profile");
         navigate({ to: "/hoy" });
@@ -94,14 +95,14 @@ function AthleteLoginPage() {
             setMode("login");
           } else {
             const { error: loginErr } = await supabase.auth.signInWithPassword({ email, password });
-            if (loginErr) { setError(loginErr.message); }
+            if (loginErr) { setError(authErrorEs(loginErr.message)); }
             else { await supabase.rpc("claim_athlete_profile"); navigate({ to: "/hoy" }); }
           }
         } catch (e) {
           setError((e as Error).message || "No se pudo crear la cuenta");
         }
       } else if (error) {
-        setError(error.message);
+        setError(authErrorEs(error.message));
       } else if (!data.session) {
         setInfo("Revisá tu correo para confirmar tu cuenta antes de ingresar.");
       } else {

@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { authErrorEs } from "@/lib/auth-errors";
 import { LoginShowcase } from "@/components/togo/LoginShowcase";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, User, Users, Building2 } from "@/components/togo/icons";
@@ -67,7 +68,7 @@ function LoginPage() {
         }
         const signUp = await supabase.auth.signUp({ email, password, options: { data: { full_name: name.trim(), role: "coach" } } });
         if (signUp.error) {
-          setError(/registered|already/i.test(signUp.error.message) ? "Ese mail ya tiene cuenta: revisá la contraseña o tocá “¿Olvidaste tu contraseña?”." : signUp.error.message);
+          setError(/registered|already/i.test(signUp.error.message) ? "Ese mail ya tiene cuenta: revisá la contraseña o tocá “¿Olvidaste tu contraseña?”." : authErrorEs(signUp.error.message));
           return;
         }
         if (!signUp.data.session) {
@@ -98,7 +99,7 @@ function LoginPage() {
     setLoading(true);
     if (mode === "login") {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) { setError(error.message); setLoading(false); return; }
+      if (error) { setError(authErrorEs(error.message)); setLoading(false); return; }
       const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
       navigate({ to: profile?.role === "institution" ? "/institucion" : "/" });
     } else {
@@ -106,7 +107,7 @@ function LoginPage() {
         email, password,
         options: { data: { full_name: name, role } },
       });
-      if (error) setError(error.message);
+      if (error) setError(authErrorEs(error.message));
       else navigate({ to: role === "institution" ? "/institucion" : "/" });
     }
     setLoading(false);
@@ -121,7 +122,7 @@ function LoginPage() {
       redirectTo: `${window.location.origin}/ingresar`,
     });
     setLoading(false);
-    if (error) setError(error.message);
+    if (error) setError(authErrorEs(error.message));
     else setInfo("Si ese email tiene una cuenta, te enviamos un link para restablecer tu contraseña.");
   };
 
@@ -129,7 +130,7 @@ function LoginPage() {
     setError("");
     setLoading(true);
     const { data, error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) { setError(error.message); setLoading(false); return; }
+    if (error) { setError(authErrorEs(error.message)); setLoading(false); return; }
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
     setLoading(false);
     navigate({ to: profile?.role === "institution" ? "/institucion" : "/" });

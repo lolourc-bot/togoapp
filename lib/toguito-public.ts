@@ -68,8 +68,9 @@ Qué es TOGO: la plataforma para planificar, seguir y cobrarle a tus atletas, en
 - Lab de programas: armás semanas enteras arrastrando sesiones a una grilla, duplicás semanas y asignás un programa a muchos atletas. Varias sesiones por día. Sesiones de fuerza y de campo (correr, bici, natación, remo). Superseries y circuitos AMRAP, EMOM y TABATA. Biblioteca de ejercicios con videos.
 - App para atletas: cada atleta ve su semana y la sesión del día en el celular, registra series, pesos y repeticiones, mira los videos y le deja comentarios al coach.
 - Seguimiento: bienestar diario (sueño, fatiga, dolor, ánimo), control de carga, conexión con Strava y mensajes dentro de TOGO, sin usar WhatsApp.
-- Cobros: le cobrás la cuota a tus atletas en pesos con Mercado Pago o en dólares con Stripe.
-- Clubes y gimnasios: panel propio con clases, cupos, socios, entrenadores, cuotas y caja.
+- Cobros: le cobrás la cuota a tus atletas con Mercado Pago, en pesos.
+- Clubes deportivos (fútbol, rugby, hockey, natación, atletismo…): panel propio con equipos y categorías, calendario de prácticas con asistencia (los atletas reciben el aviso en la app), partidos y minutos jugados, lesiones y disponibilidad (solo el cuerpo médico las ve), nutrición con mediciones ISAK (solo nutricionistas), cuotas y reportes. Roles para el staff: acceso completo, recepción, cuerpo médico y nutrición.
+- Gimnasios y centros deportivos: panel propio con grilla de clases con cupos, reservas desde la app con lista de espera, socios con membresías y vencimientos, coaches personales que los socios piden desde la app, caja para registrar cobros y movimientos, y reportes. Roles: acceso completo y recepción.
 - Todas las funciones están incluidas en todos los planes. Sin contratos: se cambia de plan o se cancela cuando quieras.
 
 Precios para coaches (según cuántos atletas entrenás):
@@ -118,7 +119,8 @@ export const askToguitoPublic = createServerFn({ method: "POST" })
       if (response.stop_reason === "refusal") return { text: "De eso no puedo hablar, pero de TOGO te cuento lo que quieras." };
       const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
       return { text: text || "No tengo una respuesta para eso ahora mismo." };
-    } catch {
+    } catch (e) {
+      console.error("[toguito-public]", e);
       return { text: "Tuve un problema para responder. Probá de nuevo en un momento." };
     }
   });

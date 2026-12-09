@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { animate, useInView } from "framer-motion";
-import { ArrowRight, Bell, CheckCheck, FileSpreadsheet, GripVertical, Phone, Search, Video } from "@/components/togo/icons";
+import { ArrowRight, Bell, CheckCheck, ChevronLeft, ChevronRight, FileSpreadsheet, Phone, Search, Video } from "@/components/togo/icons";
 import { ActivityFeed } from "../ActivityFeed";
 import { UrgentCard } from "../RightPanel";
 import { LoadControlCard } from "../LoadControlCard";
@@ -35,7 +35,7 @@ function AfterStage({ portrait }: { portrait: boolean }) {
   const today = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
   // Same markup as the coach home (routes/index.tsx): TopBar header, then feed + aside. Sidebar left out.
   return (
-    <div className="flex h-full flex-col bg-background" style={{ paddingTop: 44 }}>
+    <div className="flex h-full flex-col bg-background" style={{ paddingTop: 0 }}>
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface px-6">
         <h1 className="text-[1.25rem] font-bold text-foreground">Inicio</h1>
         {portrait ? null : (
@@ -165,7 +165,7 @@ function BeforeStage({ portrait }: { portrait: boolean }) {
 
   if (portrait) {
     return (
-      <div className="relative h-full bg-[#FEF2F2]" style={{ padding: "64px 24px 24px" }}>
+      <div className="relative h-full bg-[#F4F1EC] bg-[radial-gradient(#E4DED4_1px,transparent_1px)] [background-size:18px_18px]" style={{ padding: "28px 24px 24px" }}>
         <div className="flex flex-col gap-5">
           <div className="-rotate-[1.5deg]">{sheet}</div>
           <div className="rotate-[1deg] px-6">{chat}</div>
@@ -183,11 +183,11 @@ function BeforeStage({ portrait }: { portrait: boolean }) {
   );
   // Busy across the whole stage, with the chat straddling the middle so it shows at any handle position.
   return (
-    <div className="relative h-full bg-[#FEF2F2]">
-      <div className="absolute left-8 top-[70px] w-[560px] -rotate-[1.5deg]">{sheet}</div>
-      <div className="absolute left-[430px] top-[200px] w-[340px] rotate-[2deg]">{chat}</div>
+    <div className="relative h-full bg-[#F4F1EC] bg-[radial-gradient(#E4DED4_1px,transparent_1px)] [background-size:18px_18px]">
+      <div className="absolute left-8 top-[36px] w-[560px] -rotate-[1.5deg]">{sheet}</div>
+      <div className="absolute left-[430px] top-[170px] w-[340px] rotate-[2deg]">{chat}</div>
       <div className="absolute bottom-12 left-12">{note}</div>
-      <div className="absolute right-10 top-[78px]">{reminder}</div>
+      <div className="absolute right-10 top-[44px]">{reminder}</div>
       <div className="absolute bottom-16 right-16">{receipt}</div>
     </div>
   );
@@ -215,11 +215,11 @@ const COMPARE = [
 export function BeforeAfter() {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1100);
-  // Handle position from the left: TOGO is revealed on the left, the mess fills the rest (starts at 95%).
+  // Handle position from the left: TOGO is revealed on the left, the mess fills the rest (starts at 5%).
   const [pos, setPos] = useState(5);
   const dragging = useRef(false);
   const touched = useRef(false);
-  const inView = useInView(box, { once: true, amount: 0.6 });
+  const inView = useInView(box, { once: true, amount: 0.5 });
 
   useEffect(() => {
     const el = box.current;
@@ -235,7 +235,7 @@ export function BeforeAfter() {
     const c = animate(5, [5, 24, 5], {
       duration: 1.8,
       ease: "easeInOut",
-      delay: 0.4,
+      delay: 0.5,
       onUpdate: (v) => !touched.current && setPos(v),
     });
     return () => c.stop();
@@ -253,59 +253,75 @@ export function BeforeAfter() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div
-        ref={box}
-        className="relative w-full cursor-ew-resize touch-none select-none overflow-hidden rounded-[20px] border border-[#E2E8F0] shadow-[0_24px_60px_rgba(1,23,38,0.10)]"
-        style={{ height: stage.h * scale }}
-        onPointerDown={(e) => {
-          touched.current = true;
-          dragging.current = true;
-          (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-          moveTo(e.clientX);
-        }}
-        onPointerMove={(e) => dragging.current && moveTo(e.clientX)}
-        onPointerUp={() => (dragging.current = false)}
-        onPointerCancel={() => (dragging.current = false)}
-      >
-        <Stage size={stage} scale={scale}>
-          <AfterStage portrait={portrait} />
-        </Stage>
-        <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${pos}%)` }}>
-          <Stage size={stage} scale={scale}>
-            <BeforeStage portrait={portrait} />
-          </Stage>
-        </div>
-        <div className="absolute inset-y-0 w-[2px] bg-[#011726]" style={{ left: `${pos}%` }}>
-          <button
-            type="button"
-            aria-label="Deslizar comparación"
-            onKeyDown={(e) => {
-              touched.current = true;
-              if (e.key === "ArrowLeft") setPos((p) => Math.max(0, p - 5));
-              if (e.key === "ArrowRight") setPos((p) => Math.min(100, p + 5));
-            }}
-            className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#011726] shadow-[0_4px_20px_rgba(1,23,38,0.2)]"
-          >
-            <GripVertical size={18} />
-          </button>
-        </div>
-        <span
-          className="pointer-events-none absolute left-3 top-3 rounded-full bg-[#0272B7] px-3 py-1 text-[12px] font-semibold text-white transition-opacity"
-          style={{ opacity: pos > 18 ? 1 : 0 }}
-        >
-          Con TOGO
-        </span>
-        <span
-          className="pointer-events-none absolute right-3 top-3 rounded-full bg-[#DC2626] px-3 py-1 text-[12px] font-semibold text-white transition-opacity"
-          style={{ opacity: pos < 82 ? 1 : 0 }}
-        >
-          Con Excel y WhatsApp
-        </span>
-        {pos < 12 && (
-          <span className="pointer-events-none absolute left-[calc(5%+30px)] top-1/2 -translate-y-1/2 rounded-full bg-[#011726] px-3 py-1.5 text-[12px] font-semibold text-white shadow-lg">
-            Deslizá para ver TOGO →
+      <div className="overflow-hidden rounded-[18px] border border-[#E2E8F0] bg-white shadow-[0_2px_6px_rgba(1,23,38,0.05),0_30px_80px_rgba(1,23,38,0.12)]">
+        {/* Window chrome, so both stages read as "your screen today" vs "your screen with TOGO". */}
+        <div className="flex h-10 items-center gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4">
+          <span className="h-3 w-3 rounded-full bg-[#E2E8F0]" />
+          <span className="h-3 w-3 rounded-full bg-[#E2E8F0]" />
+          <span className="h-3 w-3 rounded-full bg-[#E2E8F0]" />
+          <span className="mx-auto hidden h-6 w-[280px] items-center justify-center rounded-md border border-[#E2E8F0] bg-white text-[11px] text-[#6B7280] sm:flex">
+            Tu semana como coach
           </span>
-        )}
+        </div>
+        <div
+          ref={box}
+          className="relative w-full cursor-ew-resize touch-none select-none overflow-hidden"
+          style={{ height: stage.h * scale }}
+          onPointerDown={(e) => {
+            touched.current = true;
+            dragging.current = true;
+            (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+            moveTo(e.clientX);
+          }}
+          onPointerMove={(e) => dragging.current && moveTo(e.clientX)}
+          onPointerUp={() => (dragging.current = false)}
+          onPointerCancel={() => (dragging.current = false)}
+        >
+          <Stage size={stage} scale={scale}>
+            <AfterStage portrait={portrait} />
+          </Stage>
+          {/* The "before" side is muted so the eye goes to TOGO's colors, not to the mess. */}
+          <div className="absolute inset-0 saturate-[0.3]" style={{ clipPath: `inset(0 0 0 ${pos}%)` }}>
+            <Stage size={stage} scale={scale}>
+              <BeforeStage portrait={portrait} />
+            </Stage>
+          </div>
+          <div
+            className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(2,114,183,0.35),0_0_24px_rgba(2,114,183,0.35)]"
+            style={{ left: `${pos}%` }}
+          >
+            <button
+              type="button"
+              aria-label="Deslizar comparación"
+              onKeyDown={(e) => {
+                touched.current = true;
+                if (e.key === "ArrowLeft") setPos((p) => Math.max(0, p - 5));
+                if (e.key === "ArrowRight") setPos((p) => Math.min(100, p + 5));
+              }}
+              className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-[3px] border-white bg-[#0272B7] text-white shadow-[0_6px_24px_rgba(2,114,183,0.45)] transition hover:scale-105"
+            >
+              <ChevronLeft size={16} />
+              <ChevronRight size={16} className="-ml-1" />
+            </button>
+          </div>
+          <span
+            className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-[#0272B7] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(2,114,183,0.35)] transition-opacity"
+            style={{ opacity: pos > 20 ? 1 : 0 }}
+          >
+            Con TOGO
+          </span>
+          <span
+            className="pointer-events-none absolute bottom-4 right-4 rounded-full bg-[#011726] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(1,23,38,0.3)] transition-opacity"
+            style={{ opacity: pos < 80 ? 1 : 0 }}
+          >
+            Con Excel y WhatsApp
+          </span>
+          {pos < 12 && (
+            <span className="pointer-events-none absolute left-[calc(5%+34px)] top-1/2 -translate-y-1/2 rounded-full bg-[#011726] px-3 py-1.5 text-[12px] font-semibold text-white shadow-lg">
+              Deslizá para ver TOGO →
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">

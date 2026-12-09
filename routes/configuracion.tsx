@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNative } from "@/lib/native";
 import { BILLING_CURRENCIES, billingCurrency } from "@/lib/payments-config";
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -818,6 +819,7 @@ const SUB_STATUS_LABEL: Record<string, string> = {
 };
 
 function SuscripcionTab({ coachId }: { coachId: string | null }) {
+  const { canBuyDigital } = useNative();
   const search = useSearch({ strict: false }) as { stripe?: string };
   const [sub, setSub] = useState<CoachSubscriptionRow | null>(null);
   const [athleteCount, setAthleteCount] = useState(0);
@@ -915,6 +917,14 @@ function SuscripcionTab({ coachId }: { coachId: string | null }) {
       setBusy(false);
     }
   };
+
+  // Store apps: TOGO plans are digital subscriptions, which Apple and Google only allow through their own billing.
+  if (!canBuyDigital) return (
+    <div style={{ maxWidth: 560, background: "#FFFFFF", borderRadius: 16, border: "1px solid #E2E8F0", padding: 20 }}>
+      <p style={{ fontSize: 15, fontWeight: 600, color: "#111827" }}>Estado del plan: {SUB_STATUS_LABEL[status] ?? status}</p>
+      <p style={{ fontSize: 13, color: "#64748B", marginTop: 6, lineHeight: 1.5 }}>La suscripción no se puede contratar ni modificar desde la app.</p>
+    </div>
+  );
 
   return (
     <div style={{ maxWidth: 560 }}>

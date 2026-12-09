@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "528055511572",
+    "project_id": "togo-5820c",
+    "storage_bucket": "togo-5820c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:528055511572:android:1ac9096167a752a76d5501",
+        "android_client_info": {
+          "package_name": "com.togotraining.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyANQc9Yzv07DN-d1KtxbTzqvER1owjn3_k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

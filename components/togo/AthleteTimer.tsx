@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isNativeApp, useNative } from "@/lib/native";
+import { cancelTimerNotifications, prepareTimerNotifications, scheduleTimerNotifications, upcomingTimerCues, type TimerCue } from "@/lib/timer-notifications";
 import { createPortal } from "react-dom";
 import { useRouterState } from "@tanstack/react-router";
 
@@ -92,6 +94,7 @@ export function AthleteTimer() {
   };
 
   const start = () => {
+    prepareTimerNotifications();
     const t = Date.now();
     setStartedAt(t);
     setNow(t);
@@ -152,6 +155,26 @@ export function AthleteTimer() {
     }
   }, [elapsed, running, total, kind, tabRound, isWork, emomMinute]);
 
+  // Background cues for the iOS/Android app: when the app leaves the screen mid-timer, schedule every upcoming cue as
+  // a local notification; coming back (or pausing/resetting/finishing) cancels them. See lib/timer-notifications.
+  const cuesNow = useRef<() => TimerCue[]>(() => []);
+  cuesNow.current = () =>
+    running && startedAt !== null
+      ? upcomingTimerCues({ kind, elapsed: acc + Date.now() - startedAt, total, work, rest, rounds: tRounds, emomMinutes: Number(emom.min) || 1 }, Date.now())
+      : [];
+  useEffect(() => {
+    if (!running || !isNativeApp()) return;
+    let stop: (() => void) | undefined;
+    let disposed = false;
+    import("@capacitor/app")
+      .then(({ App }) => App.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) cancelTimerNotifications();
+        else scheduleTimerNotifications(cuesNow.current());
+      }))
+      .then((h) => { if (disposed) h.remove(); else stop = () => h.remove(); });
+    return () => { disposed = true; stop?.(); cancelTimerNotifications(); };
+  }, [running]);
+
   const display =
     kind === "Cronómetro" ? stopwatch(elapsed) : kind === "TABATA" ? mmss(phaseLeft) : kind === "EMOM" ? mmss(emomLeft) : mmss(total - elapsed);
 
@@ -181,6 +204,8 @@ export function AthleteTimer() {
             </span>
           ) : null}
         </div>
+
+        <ExactAlarmNotice />
 
         <div className="flex shrink-0 overflow-x-auto whitespace-nowrap" style={{ padding: "12px 16px", gap: 8 }}>
           {KINDS.map((k) => (
@@ -339,6 +364,48 @@ function MinutePicker({ value, onChange }: { value: string; onChange: (v: string
       <span style={{ fontSize: 52, fontWeight: 800, color: "#111827", minWidth: 64, textAlign: "center" }}>{n}</span>
       <button type="button" aria-label="Sumar minuto" onClick={() => onChange(String(Math.min(180, n + 1)))} style={circle(true)}>+</button>
       <span style={{ fontSize: 16, color: "#94A3B8" }}>min</span>
+    </div>
+  );
+}
+
+/**
+ * Android 14+ only lets an app ring on the exact second if the person turns on "Alarms & reminders" for it; without
+ * that, the background timer cues can arrive late. Shown on Android until it's enabled or dismissed.
+ */
+const EXACT_DISMISS_KEY = "togo-exact-alarm-dismissed";
+function ExactAlarmNotice() {
+  const { platform } = useNative();
+  const [show, setShow] = useState(false);
+  const check = async () => {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { exact_alarm } = await LocalNotifications.checkExactNotificationSetting();
+    setShow(exact_alarm !== "granted");
+  };
+  useEffect(() => {
+    if (platform !== "android") return;
+    try { if (localStorage.getItem(EXACT_DISMISS_KEY)) return; } catch { /* storage unavailable */ }
+    check().catch(() => {});
+  }, [platform]);
+  if (!show) return null;
+  const enable = async () => {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { exact_alarm } = await LocalNotifications.changeExactNotificationSetting();
+    setShow(exact_alarm !== "granted");
+  };
+  const dismiss = () => {
+    try { localStorage.setItem(EXACT_DISMISS_KEY, "1"); } catch { /* storage unavailable */ }
+    setShow(false);
+  };
+  return (
+    <div style={{ margin: "12px 16px 0", padding: "12px 14px", borderRadius: 12, background: "#EFF6FF", border: "1px solid #BFDBFE" }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>Avisos a tiempo con la app cerrada</div>
+      <div style={{ fontSize: 12, color: "#475569", lineHeight: 1.5, marginTop: 4 }}>
+        Para que los cambios de ronda suenen en el segundo exacto aunque salgas de TOGO, activá «Alarmas y recordatorios».
+      </div>
+      <div className="flex" style={{ gap: 8, marginTop: 10 }}>
+        <button type="button" onClick={enable} style={{ height: 36, padding: "0 14px", borderRadius: 10, border: 0, background: "#0272B7", color: "#FFFFFF", fontSize: 13, fontWeight: 600 }}>Activar</button>
+        <button type="button" onClick={dismiss} style={{ height: 36, padding: "0 12px", borderRadius: 10, border: 0, background: "transparent", color: "#475569", fontSize: 13 }}>Ahora no</button>
+      </div>
     </div>
   );
 }

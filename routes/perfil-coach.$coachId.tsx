@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useNative } from "@/lib/native";
 import { formatProgramPrice, parsePriceInput } from "@/lib/program-price";
 import { useEffect, useState } from "react";
 import { Camera, CheckCircle, ChevronLeft, Eye, Share2, MapPin, MessageCircle, Pencil, X } from "@/components/togo/icons";
@@ -228,6 +229,7 @@ function EditProgramRow({ program, onSaved }: { program: MarketplaceProgram; onS
 function CoachProfile() {
   const { coachId } = Route.useParams();
   const search = Route.useSearch();
+  const { canBuyDigital } = useNative();
   const [preview, setPreview] = useState(search.vista === "atleta");
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
@@ -562,7 +564,7 @@ function CoachProfile() {
                 <MessageCircle size={16} color="#94A3B8" /> Contactar
               </Link>
             )}
-            <button onClick={() => setSheet(true)} disabled={visiblePrograms.length === 0} style={{ flex: 1, background: visiblePrograms.length === 0 ? "#CBD5E1" : "#111827", color: "#FFF", borderRadius: 12, height: 48, fontSize: 14, fontWeight: 700, border: "none", cursor: visiblePrograms.length === 0 ? "default" : "pointer" }}>Comprar programa</button>
+            <button onClick={() => setSheet(true)} disabled={visiblePrograms.length === 0} style={{ flex: 1, background: visiblePrograms.length === 0 ? "#CBD5E1" : "#111827", color: "#FFF", borderRadius: 12, height: 48, fontSize: 14, fontWeight: 700, border: "none", cursor: visiblePrograms.length === 0 ? "default" : "pointer" }}>{canBuyDigital ? "Comprar programa" : "Ver programas"}</button>
           </div>
 
           <div onClick={() => setSheet(false)} style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,0.4)", opacity: sheet ? 1 : 0, pointerEvents: sheet ? "auto" : "none", transition: "opacity .25s", zIndex: 30 }} />
@@ -587,6 +589,10 @@ function CoachProfile() {
               </div>
             </div>
             <div style={{ padding: "16px 20px", borderTop: "1px solid #F1F5F9" }}>
+              {!canBuyDigital ? (
+                // Store apps: digital purchases aren't allowed outside Apple's and Google's own billing.
+                <div style={{ fontSize: 13, color: "#64748B", textAlign: "center", lineHeight: 1.5, padding: "6px 0" }}>Los programas no se pueden comprar desde la app.</div>
+              ) : (<>
               <button
                 disabled={sending || !isPaidProgram}
                 onClick={buyNow}
@@ -595,6 +601,7 @@ function CoachProfile() {
                 {sending ? "Un momento…" : isPaidProgram ? `Comprar · ${formatProgramPrice(selectedProgram?.price, selectedProgram?.currency)}` : "Precio no definido"}
               </button>
               <div style={{ fontSize: 11, color: "#94A3B8", textAlign: "center", marginTop: 8 }}>Pagás ahora y el programa te aparece en tu calendario al toque, sin esperar a que el coach confirme.</div>
+              </>)}
             </div>
           </div>
         </>
@@ -639,7 +646,7 @@ function CoachProfile() {
               {!isOwner ? (
                 <div className="flex items-center" style={{ padding: "12px 20px calc(12px + env(safe-area-inset-bottom))", borderTop: "1px solid #F1F5F9", gap: 12 }}>
                   <div style={{ flex: 1, fontSize: 16, fontWeight: 800, color: "#111827" }}>{formatProgramPrice(p.price, p.currency, "Consultar precio")}</div>
-                  <button onClick={() => { setSel(detail); setDetail(null); setSheet(true); }} style={{ background: "#111827", color: "#FFF", borderRadius: 12, height: 46, padding: "0 22px", fontSize: 14, fontWeight: 700, border: "none", cursor: "pointer" }}>Comprar</button>
+                  <button onClick={() => { setSel(detail); setDetail(null); setSheet(true); }} style={{ background: "#111827", color: "#FFF", borderRadius: 12, height: 46, padding: "0 22px", fontSize: 14, fontWeight: 700, border: "none", cursor: "pointer" }}>{canBuyDigital ? "Comprar" : "Ver"}</button>
                 </div>
               ) : null}
             </div>

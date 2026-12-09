@@ -12,6 +12,7 @@ import { UrgentCard } from "@/components/togo/RightPanel";
 import { getCoachId } from "@/lib/programs";
 import { fetchDashboard, type DashboardData } from "@/lib/dashboard";
 import { supabase } from "@/lib/supabase";
+import { isNativeApp } from "@/lib/native";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -50,7 +51,8 @@ function Index() {
       // para siempre mostrando el placeholder en blanco.
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
+        // The iOS/Android app has no marketing landing: logged-out people go straight to sign in.
+        if (!session) { if (isNativeApp()) navigate({ to: "/ingresar", replace: true }); return; }
         const { data: profile } = await supabase.from("profiles").select("role, onboarded").eq("id", session.user.id).maybeSingle();
         if (profile?.role === "institution") { navigate({ to: "/institucion" }); return; }
         // No hay profiles.role para atletas — se resuelven vía su propia fila en athletes
@@ -94,7 +96,7 @@ function Index() {
     if (hasSession && !kindLoading && coachKind === "club_coach") navigate({ to: "/equipos", replace: true });
   }, [hasSession, kindLoading, coachKind]);
   if (!roleChecked || (hasSession && (onb === null || kindLoading))) return <div style={{ minHeight: "100vh", background: "#FFF" }} />;
-  if (!hasSession) return <Landing />;
+  if (!hasSession) return isNativeApp() ? <div style={{ minHeight: "100vh", background: "#FFF" }} /> : <Landing />;
   if (coachKind === "club_coach") return <div style={{ minHeight: "100vh", background: "#FFF" }} />;
   if (!onb && coachKind === "independent") return (
     <CoachOnboarding

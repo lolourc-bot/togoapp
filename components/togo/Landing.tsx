@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useNative } from "@/lib/native";
+import { supabase } from "@/lib/supabase";
 import { CONSUMER_CLAIMS_URL } from "@/lib/legal";
 import { useNavigate } from "@tanstack/react-router";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { ArrowRight, Building2, CalendarClock, Receipt, Users } from "@/components/togo/icons";
+import { Apple, ArrowRight, Building2, CalendarClock, CalendarDays, Clock, CreditCard, Dumbbell, HeartPulse, Receipt, ShieldCheck, Trophy, Users, Users2 } from "@/components/togo/icons";
 import { PRICING_TIERS, monthlyPriceArs, monthlyPriceUsd, resolveTier, type PricingTier } from "@/lib/billing-pricing";
 import { BrandLogo } from "./BrandLogo";
 import { INSTITUTION_PRICING_TIERS } from "@/lib/institution-billing-pricing";
@@ -31,10 +33,24 @@ const DISCIPLINES = [
   "Hockey", "Básquet", "Tenis", "Powerlifting", "Fuerza", "Vóley", "Boxeo", "Pádel",
 ];
 
-const INSTITUTION_FEATURES = [
-  { Icon: CalendarClock, title: "Clases y horarios", desc: "Grilla semanal de clases con cupos y reservas de socios." },
-  { Icon: Users, title: "Socios y entrenadores", desc: "Todo tu staff y tus socios en un solo lugar, con sus planes y su historial." },
-  { Icon: Receipt, title: "Cuotas y caja", desc: "Cuotas cobradas online y una caja para registrar cada movimiento del día." },
+type InstFeature = { Icon: typeof Users; title: string; desc: string };
+
+const CLUB_FEATURES: InstFeature[] = [
+  { Icon: Users2, title: "Equipos y categorías", desc: "Cada equipo con su entrenador, sus atletas y su planificación." },
+  { Icon: CalendarDays, title: "Prácticas y asistencia", desc: "Calendario de prácticas por equipo; los atletas reciben el aviso en la app." },
+  { Icon: Trophy, title: "Partidos y minutos", desc: "Registro de partidos y minutos jugados por cada atleta." },
+  { Icon: HeartPulse, title: "Lesiones", desc: "Seguimiento de lesiones y disponibilidad, solo para el cuerpo médico." },
+  { Icon: Apple, title: "Nutrición e ISAK", desc: "Mediciones antropométricas y pautas, solo para nutricionistas." },
+  { Icon: Receipt, title: "Cuotas", desc: "Cuotas cobradas online y estado de pago de cada atleta." },
+];
+
+const GYM_FEATURES: InstFeature[] = [
+  { Icon: CalendarClock, title: "Clases con cupos", desc: "Grilla semanal de clases con cupo máximo por clase." },
+  { Icon: Clock, title: "Reservas y lista de espera", desc: "Los socios reservan desde la app y se anotan si la clase está llena." },
+  { Icon: Users, title: "Socios y membresías", desc: "Cada socio con su membresía, su vencimiento y su asistencia." },
+  { Icon: Dumbbell, title: "Coaches personales", desc: "Los socios piden un coach y vos se lo asignás." },
+  { Icon: CreditCard, title: "Caja", desc: "Cobros online y cada movimiento del día en un solo lugar." },
+  { Icon: ShieldCheck, title: "Recepción y roles", desc: "Accesos por rol para tu staff: recepción o acceso completo." },
 ];
 
 const firstPaid = PRICING_TIERS.find((t) => (t.flatPriceArs ?? 0) > 0)!;
@@ -57,7 +73,7 @@ const TOGUITO_QA: ToguitoQA[] = [
   },
   {
     q: "¿Sirve para un club o gimnasio?",
-    a: "Sí. Las instituciones tienen su propio panel con clases, cupos, socios, entrenadores, cuotas y caja. Tus entrenadores planifican con las mismas herramientas del Lab.",
+    a: "Sí, y cada uno tiene su propio panel. Los clubes manejan equipos, prácticas, partidos, lesiones y nutrición; los gimnasios, clases con cupos, reservas, socios, coaches personales y caja.",
   },
 ];
 
@@ -157,7 +173,61 @@ function FeatureBlock({
   );
 }
 
+function InstitutionSection({
+  id, flip = false, kicker, title, desc, features, note, cta, onCta, btnClass,
+}: {
+  id: string; flip?: boolean; kicker: string; title: string; desc: string; features: InstFeature[];
+  note: string; cta: string; onCta: () => void; btnClass: string;
+}) {
+  return (
+    <section id={id} className={`scroll-mt-20 py-20 ${flip ? "border-y border-[#E2E8F0] bg-[#F8FAFC]" : ""}`}>
+      <Reveal className="mx-auto grid max-w-[1200px] items-center gap-12 px-6 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className={flip ? "lg:order-2" : ""}>
+          <span className="text-[13px] font-semibold uppercase tracking-wider text-[#0272B7]">{kicker}</span>
+          <h2 className="mt-3 text-[30px] font-extrabold leading-tight tracking-tight md:text-[42px]">{title}</h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-[#6B7280]">{desc}</p>
+          <button type="button" onClick={onCta} className={`${btnClass} mt-8 h-12 text-[15px]`}>
+            <Building2 size={17} /> {cta}
+          </button>
+          <p className="mt-3 text-[13px] text-[#6B7280]">{note}</p>
+        </div>
+        <div className={`grid gap-3 sm:grid-cols-2 ${flip ? "lg:order-1" : ""}`}>
+          {features.map(({ Icon, title: t, desc: d }) => (
+            <div key={t} className="flex flex-col gap-3 rounded-[14px] border border-[#e2e8f0] bg-white p-5 text-[#011726] shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#E8F3FA]">
+                <Icon size={19} className="text-[#0272B7]" />
+              </span>
+              <div>
+                <h3 className="text-[16px] font-bold">{t}</h3>
+                <p className="mt-1 text-[14px] leading-relaxed text-[#6B7280]">{d}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 export function Landing() {
+  const { native } = useNative();
+  if (native) return <NoLandingInApp />;
+  return <LandingPage />;
+}
+
+/** The iOS/Android app never shows the marketing landing: signed-in people go to their home, the rest to sign in. */
+function NoLandingInApp() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) window.location.replace("/");
+      else navigate({ to: "/ingresar", replace: true });
+    });
+  }, [navigate]);
+  return <div style={{ minHeight: "100vh", background: "#FFFFFF" }} />;
+}
+
+function LandingPage() {
   const navigate = useNavigate();
   const [pricingTab, setPricingTab] = useState<"coach" | "institution">("coach");
   const [athletes, setAthletes] = useState(15);
@@ -200,7 +270,8 @@ export function Landing() {
           <nav className="hidden flex-1 items-center justify-center gap-7 text-[14px] text-[#6B7280] md:flex">
             <button type="button" onClick={() => scrollTo("funciones")} className="hover:text-[#011726]">Funciones</button>
             <button type="button" onClick={() => scrollTo("demo")} className="hover:text-[#011726]">Probalo</button>
-            <button type="button" onClick={() => scrollTo("instituciones")} className="hover:text-[#011726]">Clubes y gimnasios</button>
+            <button type="button" onClick={() => scrollTo("clubes")} className="hover:text-[#011726]">Clubes</button>
+            <button type="button" onClick={() => scrollTo("gimnasios")} className="hover:text-[#011726]">Gimnasios</button>
             <button type="button" onClick={() => scrollTo("precios")} className="hover:text-[#011726]">Precios</button>
           </nav>
           <div className="ml-auto flex items-center gap-2 md:ml-0">
@@ -367,37 +438,32 @@ export function Landing() {
         </Reveal>
       </section>
 
-      {/* INSTITUTIONS */}
-      <section id="instituciones" className="scroll-mt-20 pb-20 pt-8 md:py-20">
-        <Reveal className="mx-auto grid max-w-[1200px] items-center gap-12 px-6 md:grid-cols-2">
-          <div>
-            <span className="text-[13px] font-semibold uppercase tracking-wider text-[#0272B7]">Para clubes y gimnasios</span>
-            <h2 className="mt-3 text-[30px] font-extrabold leading-tight tracking-tight md:text-[42px]">
-              Tu institución entera, ordenada
-            </h2>
-            <p className="mt-4 text-[16px] leading-relaxed text-[#6B7280]">
-              Clases, socios, entrenadores y cuotas en un mismo panel. Tus entrenadores planifican con las mismas
-              herramientas que usan los coaches en TOGO.
-            </p>
-            <button type="button" onClick={signUpInstitution} className={`${primaryBtn} mt-8 h-12 text-[15px]`}>
-              <Building2 size={17} /> Registrar mi institución
-            </button>
-          </div>
-          <div className="flex flex-col gap-3">
-            {INSTITUTION_FEATURES.map(({ Icon, title, desc }) => (
-              <div key={title} className="flex items-start gap-4 rounded-[14px] border border-[#e2e8f0] bg-white p-5 text-[#011726] shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#E8F3FA]">
-                  <Icon size={19} className="text-[#0272B7]" />
-                </span>
-                <div>
-                  <h3 className="text-[16px] font-bold">{title}</h3>
-                  <p className="mt-1 text-[14px] leading-relaxed text-[#6B7280]">{desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Reveal>
-      </section>
+      {/* CLUBS */}
+      <InstitutionSection
+        id="clubes"
+        kicker="Para clubes"
+        title="Todo tu club en un solo panel"
+        desc="Equipos, prácticas, partidos, cuerpo médico y nutrición en un mismo panel. Tus entrenadores planifican con las mismas herramientas que usan los coaches en TOGO, y cada atleta ve todo en su celular."
+        features={CLUB_FEATURES}
+        note="Entrenadores ilimitados en todos los planes."
+        cta="Registrar mi club"
+        onCta={signUpInstitution}
+        btnClass={primaryBtn}
+      />
+
+      {/* GYMS */}
+      <InstitutionSection
+        id="gimnasios"
+        flip
+        kicker="Para gimnasios"
+        title="Tu gimnasio, sin planillas ni cuadernos"
+        desc="Clases, reservas, socios y caja en un mismo panel. Tus socios reservan desde el celular y los que quieren más, piden un coach personal."
+        features={GYM_FEATURES}
+        note="Funciona para gimnasios, boxes y centros deportivos."
+        cta="Registrar mi gimnasio"
+        onCta={signUpInstitution}
+        btnClass={primaryBtn}
+      />
 
       {/* TOGUITO */}
       <section className="relative overflow-hidden py-16 md:py-24">
@@ -410,7 +476,7 @@ export function Landing() {
             </h2>
             <p className="mt-4 text-[16px] leading-relaxed text-[#6B7280]">
               Un asistente con IA dentro de TOGO que te responde dudas de la plataforma, de cobros y del armado de
-              programas. Probalo con una pregunta.
+              programas. Preguntale lo que quieras.
             </p>
           </div>
           <ToguitoChat qa={TOGUITO_QA} />
