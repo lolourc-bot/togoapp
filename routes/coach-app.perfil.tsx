@@ -1,3 +1,4 @@
+import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { LogOut } from "@/components/togo/icons";
@@ -53,6 +54,8 @@ function CoachAppPerfil() {
         <p style={{ fontSize: 12, color: "#94A3B8", marginBottom: 16 }}>
           Para facturación, marketplace y configuración avanzada, usá TOGO desde una computadora.
         </p>
+
+        <LanguagePicker variant="full" className="mb-4" />
 
         <button
           type="button"

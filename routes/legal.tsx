@@ -52,7 +52,7 @@ const TOC: [string, string][] = [
 function LegalPage() {
   return (
     <div style={{ minHeight: "100vh", background: "#F8FAFC" }}>
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: "40px 20px 80px" }}>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "calc(40px + env(safe-area-inset-top)) 20px calc(80px + env(safe-area-inset-bottom))" }}>
         <Link to="/" style={{ fontSize: 13, color: "#0272B7", textDecoration: "none" }}>← Volver a TOGO</Link>
         <h1 style={{ fontSize: 28, fontWeight: 600, color: "#111827", marginTop: 16 }}>Términos y Privacidad</h1>
         <p style={{ ...p, color: "#64748B", marginTop: 6 }}>Última actualización: {LEGAL.updated}</p>

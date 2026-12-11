@@ -69,7 +69,7 @@ Qué es TOGO: la plataforma para planificar, seguir y cobrarle a tus atletas, en
 - App para atletas: cada atleta ve su semana y la sesión del día en el celular, registra series, pesos y repeticiones, mira los videos y le deja comentarios al coach.
 - Seguimiento: bienestar diario (sueño, fatiga, dolor, ánimo), control de carga, conexión con Strava y mensajes dentro de TOGO, sin usar WhatsApp.
 - Cobros: le cobrás la cuota a tus atletas con Mercado Pago, en pesos.
-- Clubes deportivos (fútbol, rugby, hockey, natación, atletismo…): panel propio con equipos y categorías, calendario de prácticas con asistencia (los atletas reciben el aviso en la app), partidos y minutos jugados, lesiones y disponibilidad (solo el cuerpo médico las ve), nutrición con mediciones ISAK (solo nutricionistas), cuotas y reportes. Roles para el staff: acceso completo, recepción, cuerpo médico y nutrición.
+- Clubes deportivos (fútbol, rugby, hockey, natación, atletismo…): panel propio con equipos y categorías, calendario de prácticas con asistencia (los atletas reciben el aviso en la app), partidos y minutos jugados, lesiones y disponibilidad (solo el cuerpo médico las ve), nutrición con mediciones ISAK (solo nutricionistas) y reportes de asistencia y rendimiento por equipo. Los clubes no cobran cuotas desde TOGO. Roles para el staff: acceso completo, recepción, cuerpo médico y nutrición.
 - Gimnasios y centros deportivos: panel propio con grilla de clases con cupos, reservas desde la app con lista de espera, socios con membresías y vencimientos, coaches personales que los socios piden desde la app, caja para registrar cobros y movimientos, y reportes. Roles: acceso completo y recepción.
 - Todas las funciones están incluidas en todos los planes. Sin contratos: se cambia de plan o se cancela cuando quieras.
 
@@ -86,15 +86,21 @@ Cómo responder:
 - Cuando tenga sentido, invitá a empezar gratis con el botón "Empezar gratis".
 - Si te preguntan algo que no tiene que ver con TOGO o con entrenar atletas, respondé amablemente que solo podés ayudar con TOGO.`;
 
+const LANG_NOTE = {
+  en: "The visitor reads TOGO in English: answer in English, keep the same warm tone, and quote prices in US dollars.",
+  pt: "O visitante lê o TOGO em português: responda em português do Brasil, com o mesmo tom caloroso, e cite os preços em dólares americanos.",
+} as const;
+
 export const askToguitoPublic = createServerFn({ method: "POST" })
-  .validator((data: { messages: PublicToguitoMessage[] }) => {
+  .validator((data: { messages: PublicToguitoMessage[]; lang?: string }) => {
     const messages = (Array.isArray(data?.messages) ? data.messages : [])
       .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
       .slice(-MAX_MESSAGES);
-    return { messages };
+    const lang: "es" | "en" | "pt" = data?.lang === "en" || data?.lang === "pt" ? data.lang : "es";
+    return { messages, lang };
   })
   .handler(async ({ data }) => {
-    const { messages } = data;
+    const { messages, lang } = data;
     const last = messages[messages.length - 1];
     if (!last || last.role !== "user") return { text: "¿En qué te puedo ayudar?" };
     if (messages.some((m) => m.content.length > MAX_CHARS)) {
@@ -114,7 +120,11 @@ export const askToguitoPublic = createServerFn({ method: "POST" })
         fallbacks: "default",
         output_config: { effort: "low" },
         system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-        messages: messages.slice(start),
+        // The visitor's language goes in a system message after the conversation so the cached prompt stays the same.
+        messages: [
+          ...messages.slice(start),
+          ...(lang === "es" ? [] : [{ role: "system" as const, content: LANG_NOTE[lang] }]),
+        ],
       });
       if (response.stop_reason === "refusal") return { text: "De eso no puedo hablar, pero de TOGO te cuento lo que quieras." };
       const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();

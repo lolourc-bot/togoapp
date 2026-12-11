@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { BrandLogo } from "./BrandLogo";
+import { msg, useT } from "@/lib/i18n";
 
 /**
  * Left side of the desktop login: a full-bleed photo of someone training, darkened for legibility, with the real
@@ -8,9 +9,10 @@ import { BrandLogo } from "./BrandLogo";
  */
 const PHOTO = "/login-athlete.jpg";
 
-const POINTS = ["Planificá semanas enteras en minutos", "Tus atletas entrenan desde el celular", "Cobrá las cuotas desde el mismo lugar"];
+const POINTS = [msg("Planificá semanas enteras en minutos"), msg("Tus atletas entrenan desde el celular"), msg("Cobrá las cuotas desde el mismo lugar")];
 
 export function LoginShowcase() {
+  const { t } = useT();
   // Only show the photo once it has actually loaded, so a missing file never shows a broken image.
   const [photoOk, setPhotoOk] = useState(false);
   useEffect(() => {
@@ -39,16 +41,16 @@ export function LoginShowcase() {
 
         <div className="max-w-[440px]">
           <h2 className="text-[40px] font-extrabold leading-[1.08] tracking-tight text-white xl:text-[46px]">
-            Entrenar a tus atletas nunca fue tan fácil.
+            {t("Entrenar a tus atletas nunca fue tan fácil.")}
           </h2>
           <p className="mt-4 text-[17px] leading-relaxed text-white/70">
-            El sistema operativo para entrenadores y clubes.
+            {t("El sistema operativo para entrenadores y clubes.")}
           </p>
           <ul className="mt-8 flex flex-col gap-3">
-            {POINTS.map((t) => (
-              <li key={t} className="flex items-center gap-3 text-[15px] text-white/90">
+            {POINTS.map((point) => (
+              <li key={point} className="flex items-center gap-3 text-[15px] text-white/90">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0272B7] text-[11px] font-bold text-white">✓</span>
-                {t}
+                {t(point)}
               </li>
             ))}
           </ul>

@@ -11,17 +11,19 @@ import { supabase } from "@/lib/supabase";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { useInstitutionMemberAuth } from "@/hooks/useInstitutionMemberAuth";
 import { InstitutionConsentGate } from "./InstitutionConsentGate";
+import { msg, useT } from "@/lib/i18n";
 
 export type AthleteTab = "Training" | "Mensajes" | "Marketplace" | "Entrenamiento" | "Clases" | "Timer" | "Progreso" | "Perfil" | "Inicio" | "Calendario";
 
+// The keys identify the tab; `text` is what shows (translated).
 const ALL = {
-  Training: { icon: Dumbbell, to: "/hoy" },
-  Marketplace: { icon: Compass, to: "/explorar" },
-  Mensajes: { icon: MessageCircle, to: "/chat" },
-  Clases: { icon: CalendarCheck, to: "/clases" },
-  Timer: { icon: Clock, to: "/timer" },
-  Progreso: { icon: TrendingUp, to: "/progreso" },
-  Perfil: { icon: User, to: "/perfil" },
+  Training: { icon: Dumbbell, to: "/hoy", text: msg("Training") },
+  Marketplace: { icon: Compass, to: "/explorar", text: msg("Marketplace") },
+  Mensajes: { icon: MessageCircle, to: "/chat", text: msg("Mensajes") },
+  Clases: { icon: CalendarCheck, to: "/clases", text: msg("Clases") },
+  Timer: { icon: Clock, to: "/timer", text: msg("Timer") },
+  Progreso: { icon: TrendingUp, to: "/progreso", text: msg("Progreso") },
+  Perfil: { icon: User, to: "/perfil", text: msg("Perfil") },
 } as const;
 export type NavTab = keyof typeof ALL;
 
@@ -101,16 +103,17 @@ export function AthleteNavBar({
   athleteId?: string | undefined;
   demo?: boolean;
 }) {
+  const { t } = useT();
   return (
     <nav
       className="grid shrink-0 items-center"
       style={{ height: "calc(64px + max(env(safe-area-inset-bottom, 0px), 14px))", paddingBottom: "max(env(safe-area-inset-bottom, 0px), 14px)", paddingLeft: 12, paddingRight: 12, backgroundColor: "#FFFFFF", borderTop: "1px solid #E2E8F0", gridTemplateColumns: `repeat(${labels.length}, 1fr)`, zIndex: 100, position: "relative" }}
     >
       {labels.map((label) => {
-        const { icon: Icon, to } = ALL[label];
+        const { icon: Icon, to, text } = ALL[label];
         const on = label === current;
         return (
-          <Tab key={label} demo={demo} to={to} athleteId={athleteId} label={label} on={on}>
+          <Tab key={label} demo={demo} to={to} athleteId={athleteId} label={t(text)} on={on}>
             <span className="relative" style={{ lineHeight: 0 }}>
               <Icon size={24} color={on ? "#0272B7" : "#64748B"} />
               {label === "Timer" && running ? (
@@ -120,7 +123,7 @@ export function AthleteNavBar({
                 <span style={{ position: "absolute", top: -2, right: -3, width: 8, height: 8, borderRadius: "50%", backgroundColor: "#DC2626" }} />
               ) : null}
             </span>
-            <span style={{ fontSize: 11, fontWeight: on ? 600 : 500, color: on ? "#111827" : "#64748B" }}>{label}</span>
+            <span style={{ fontSize: 11, fontWeight: on ? 600 : 500, color: on ? "#111827" : "#64748B" }}>{t(text)}</span>
           </Tab>
         );
       })}

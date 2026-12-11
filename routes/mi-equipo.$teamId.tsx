@@ -5,7 +5,6 @@ import { ChevronLeft, MessageCircle } from "@/components/togo/icons";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { supabase } from "@/lib/supabase";
-import { fetchMyCoachLinks } from "@/lib/chat";
 import { fetchMyTeamLinks, type MyTeamLink } from "@/lib/team-chat";
 import { fetchTeamSessions, type TeamDaySession } from "@/lib/team-sessions";
 
@@ -42,11 +41,14 @@ function TeamDetail() {
       const userId = session?.user.id;
       if (!userId) { if (!cancelled) setLoading(false); return; }
 
-      const coachLinks = await fetchMyCoachLinks(userId);
-      const athleteIds = [...new Set(coachLinks.map((l) => l.athleteId))];
+      // All of my athlete rows (personal coach + gym/club mirror), same as the team list on Training: going through
+      // my trainers missed a club squad that has no staff assigned yet.
+      const { data: rows } = await supabase.from("athletes").select("id").eq("auth_user_id", userId);
+      const athleteIds = (rows ?? []).map((r) => r.id as string);
       const teamLinks = await fetchMyTeamLinks(athleteIds);
       const mine = teamLinks.find((t) => t.teamId === teamId);
       if (!mine) { if (!cancelled) setLoading(false); return; }
+      const { data: myRow } = await supabase.from("team_members").select("athlete_id").eq("team_id", teamId).in("athlete_id", athleteIds).limit(1).maybeSingle();
 
       const [{ data: teamRow }, sessionsByDate] = await Promise.all([
         supabase.from("teams").select("photo_url").eq("id", teamId).maybeSingle(),
@@ -55,7 +57,7 @@ function TeamDetail() {
       if (cancelled) return;
 
       setTeam({ ...mine, photoUrl: teamRow?.photo_url ?? null });
-      setMyAthleteId(coachLinks.find((l) => l.coachId === mine.coachId)?.athleteId ?? null);
+      setMyAthleteId((myRow?.["athlete_id"] as string | undefined) ?? null);
 
       const today = new Date().toISOString().slice(0, 10);
       const flat: { date: string; sessions: TeamDaySession[] }[] = Object.entries(sessionsByDate)

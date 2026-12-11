@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNative } from "@/lib/native";
+import { msg, useT } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { CONSUMER_CLAIMS_URL } from "@/lib/legal";
 import { useNavigate } from "@tanstack/react-router";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { Apple, ArrowRight, Building2, CalendarClock, CalendarDays, Clock, CreditCard, Dumbbell, HeartPulse, Receipt, ShieldCheck, Trophy, Users, Users2 } from "@/components/togo/icons";
+import { Apple, ArrowRight, Building2, CalendarClock, CalendarDays, Clock, CreditCard, Dumbbell, HeartPulse, ShieldCheck, Trophy, Users, Users2 } from "@/components/togo/icons";
 import { PRICING_TIERS, monthlyPriceArs, monthlyPriceUsd, resolveTier, type PricingTier } from "@/lib/billing-pricing";
 import { BrandLogo } from "./BrandLogo";
+import { LanguagePicker } from "./LanguagePicker";
 import { INSTITUTION_PRICING_TIERS } from "@/lib/institution-billing-pricing";
 import { FeatureLab } from "./landing/FeatureLab";
 import { HeroPhone } from "./landing/HeroPhone";
@@ -29,67 +31,75 @@ const usd = (n: number) => `USD ${n.toLocaleString("es-AR", { maximumFractionDig
 const isMobile = () => typeof window !== "undefined" && window.innerWidth < 768;
 
 const DISCIPLINES = [
-  "Running", "CrossFit", "Funcional", "Fútbol", "Natación", "Ciclismo", "Triatlón", "Rugby",
-  "Hockey", "Básquet", "Tenis", "Powerlifting", "Fuerza", "Vóley", "Boxeo", "Pádel",
+  "Running", "CrossFit", msg("Funcional"), msg("Fútbol"), msg("Natación"), msg("Ciclismo"), msg("Triatlón"), "Rugby",
+  "Hockey", msg("Básquet"), msg("Tenis"), "Powerlifting", msg("Fuerza"), msg("Vóley"), msg("Boxeo"), msg("Pádel"),
 ];
 
 type InstFeature = { Icon: typeof Users; title: string; desc: string };
 
 const CLUB_FEATURES: InstFeature[] = [
-  { Icon: Users2, title: "Equipos y categorías", desc: "Cada equipo con su entrenador, sus atletas y su planificación." },
-  { Icon: CalendarDays, title: "Prácticas y asistencia", desc: "Calendario de prácticas por equipo; los atletas reciben el aviso en la app." },
-  { Icon: Trophy, title: "Partidos y minutos", desc: "Registro de partidos y minutos jugados por cada atleta." },
-  { Icon: HeartPulse, title: "Lesiones", desc: "Seguimiento de lesiones y disponibilidad, solo para el cuerpo médico." },
-  { Icon: Apple, title: "Nutrición e ISAK", desc: "Mediciones antropométricas y pautas, solo para nutricionistas." },
-  { Icon: Receipt, title: "Cuotas", desc: "Cuotas cobradas online y estado de pago de cada atleta." },
+  { Icon: Users2, title: msg("Equipos y categorías"), desc: msg("Cada equipo con su entrenador, sus atletas y su planificación.") },
+  { Icon: CalendarDays, title: msg("Prácticas y asistencia"), desc: msg("Calendario de prácticas por equipo; los atletas reciben el aviso en la app.") },
+  { Icon: Trophy, title: msg("Partidos y minutos"), desc: msg("Registro de partidos y minutos jugados por cada atleta.") },
+  { Icon: HeartPulse, title: msg("Lesiones"), desc: msg("Seguimiento de lesiones y disponibilidad, solo para el cuerpo médico.") },
+  { Icon: Apple, title: msg("Nutrición e ISAK"), desc: msg("Mediciones antropométricas y pautas, solo para nutricionistas.") },
+  { Icon: ShieldCheck, title: msg("Roles para el staff"), desc: msg("Acceso completo, recepción, cuerpo médico o nutrición: cada uno ve lo suyo.") },
 ];
 
 const GYM_FEATURES: InstFeature[] = [
-  { Icon: CalendarClock, title: "Clases con cupos", desc: "Grilla semanal de clases con cupo máximo por clase." },
-  { Icon: Clock, title: "Reservas y lista de espera", desc: "Los socios reservan desde la app y se anotan si la clase está llena." },
-  { Icon: Users, title: "Socios y membresías", desc: "Cada socio con su membresía, su vencimiento y su asistencia." },
-  { Icon: Dumbbell, title: "Coaches personales", desc: "Los socios piden un coach y vos se lo asignás." },
-  { Icon: CreditCard, title: "Caja", desc: "Cobros online y cada movimiento del día en un solo lugar." },
-  { Icon: ShieldCheck, title: "Recepción y roles", desc: "Accesos por rol para tu staff: recepción o acceso completo." },
+  { Icon: CalendarClock, title: msg("Clases con cupos"), desc: msg("Grilla semanal de clases con cupo máximo por clase.") },
+  { Icon: Clock, title: msg("Reservas y lista de espera"), desc: msg("Los socios reservan desde la app y se anotan si la clase está llena.") },
+  { Icon: Users, title: msg("Socios y membresías"), desc: msg("Cada socio con su membresía, su vencimiento y su asistencia.") },
+  { Icon: Dumbbell, title: msg("Coaches personales"), desc: msg("Los socios piden un coach y vos se lo asignás.") },
+  { Icon: CreditCard, title: msg("Caja"), desc: msg("Cobros online y cada movimiento del día en un solo lugar.") },
+  { Icon: ShieldCheck, title: msg("Recepción y roles"), desc: msg("Accesos por rol para tu staff: recepción o acceso completo.") },
 ];
 
 const firstPaid = PRICING_TIERS.find((t) => (t.flatPriceArs ?? 0) > 0)!;
-const TOGUITO_QA: ToguitoQA[] = [
-  {
-    q: "¿Cuánto cuesta?",
-    a: `Es gratis hasta 3 atletas. Después pagás según cuántos entrenás: desde ${ars(firstPaid.flatPriceArs!)} por mes para ${firstPaid.minAthletes} a ${firstPaid.maxAthletes} atletas. Podés pagar en pesos o en dólares.`,
-  },
-  {
-    q: "¿Cómo funciona?",
-    a: "Armás tus programas en el Lab arrastrando sesiones, se los asignás a tus atletas y ellos ven cada día qué les toca. Vos seguís cómo vienen y les cobrás la cuota desde el mismo lugar.",
-  },
-  {
-    q: "¿Hay app para el celular?",
-    a: "Sí. Tus atletas entrenan con TOGO desde el celular: ven su sesión, la registran y te dejan comentarios. Vos también podés seguirlos desde el teléfono.",
-  },
-  {
-    q: "¿Puedo probarlo gratis?",
-    a: "Mejor que una prueba: con hasta 3 atletas es gratis para siempre y no te pedimos tarjeta. Cuando sumes más, elegís tu plan.",
-  },
-  {
-    q: "¿Sirve para un club o gimnasio?",
-    a: "Sí, y cada uno tiene su propio panel. Los clubes manejan equipos, prácticas, partidos, lesiones y nutrición; los gimnasios, clases con cupos, reservas, socios, coaches personales y caja.",
-  },
-];
+function toguitoQa(t: (es: string, vars?: Record<string, string | number>) => string, money: (ars: number, usd: number) => string): ToguitoQA[] {
+  return [
+    {
+      q: t("¿Cuánto cuesta?"),
+      a: t("Es gratis hasta 3 atletas. Después pagás según cuántos entrenás: desde {price} por mes para {min} a {max} atletas.", {
+        price: money(firstPaid.flatPriceArs!, firstPaid.flatPriceUsd!),
+        min: firstPaid.minAthletes,
+        max: firstPaid.maxAthletes!,
+      }),
+    },
+    {
+      q: t("¿Cómo funciona?"),
+      a: t("Armás tus programas en el Lab arrastrando sesiones, se los asignás a tus atletas y ellos ven cada día qué les toca. Vos seguís cómo vienen y les cobrás la cuota desde el mismo lugar."),
+    },
+    {
+      q: t("¿Hay app para el celular?"),
+      a: t("Sí. Tus atletas entrenan con TOGO desde el celular: ven su sesión, la registran y te dejan comentarios. Vos también podés seguirlos desde el teléfono."),
+    },
+    {
+      q: t("¿Puedo probarlo gratis?"),
+      a: t("Mejor que una prueba: con hasta 3 atletas es gratis para siempre y no te pedimos tarjeta. Cuando sumes más, elegís tu plan."),
+    },
+    {
+      q: t("¿Sirve para un club o gimnasio?"),
+      a: t("Sí, y cada uno tiene su propio panel. Los clubes manejan equipos, prácticas, partidos, lesiones y nutrición; los gimnasios, clases con cupos, reservas, socios, coaches personales y caja."),
+    },
+  ];
+}
 
-function coachTierLabel(t: PricingTier) {
-  if (t.key === "free") return "Hasta 3 atletas";
-  if (t.maxAthletes === null) return `Más de ${t.minAthletes - 1}`;
-  return `${t.minAthletes} a ${t.maxAthletes} atletas`;
+type T = (es: string, vars?: Record<string, string | number>) => string;
+
+function coachTierLabel(tier: PricingTier, t: T) {
+  if (tier.key === "free") return t("Hasta 3 atletas");
+  if (tier.maxAthletes === null) return t("Más de {n}", { n: tier.minAthletes - 1 });
+  return t("{min} a {max} atletas", { min: tier.minAthletes, max: tier.maxAthletes });
 }
-function coachTierPrice(t: PricingTier) {
-  if (t.flatPriceArs === 0) return "Gratis";
-  if (t.flatPriceArs !== null) return ars(t.flatPriceArs);
-  return `${ars(t.perAthleteArs!)} c/u`;
+function coachTierPrice(tier: PricingTier, t: T, money: (ars: number, usd: number) => string) {
+  if (tier.flatPriceArs === 0) return t("Gratis");
+  if (tier.flatPriceArs !== null) return money(tier.flatPriceArs, tier.flatPriceUsd!);
+  return t("{price} c/u", { price: money(tier.perAthleteArs!, tier.perAthleteUsd!) });
 }
-function range(min: number, max: number | null, noun: string) {
-  if (max === null) return `Más de ${min - 1} ${noun}`;
-  return min === 0 ? `Hasta ${max} ${noun}` : `${min} a ${max} ${noun}`;
+function range(min: number, max: number | null, noun: string, t: T) {
+  if (max === null) return t("Más de {n} {noun}", { n: min - 1, noun });
+  return min === 0 ? t("Hasta {max} {noun}", { max, noun }) : t("{min} a {max} {noun}", { min, max, noun });
 }
 
 /** Fades a section up the first time it scrolls into view. */
@@ -179,6 +189,7 @@ function InstitutionSection({
   id: string; flip?: boolean; kicker: string; title: string; desc: string; features: InstFeature[];
   note: string; cta: string; onCta: () => void; btnClass: string;
 }) {
+  const { t } = useT();
   return (
     <section id={id} className={`scroll-mt-20 py-20 ${flip ? "border-y border-[#E2E8F0] bg-[#F8FAFC]" : ""}`}>
       <Reveal className="mx-auto grid max-w-[1200px] items-center gap-12 px-6 lg:grid-cols-[0.9fr_1.1fr]">
@@ -192,14 +203,14 @@ function InstitutionSection({
           <p className="mt-3 text-[13px] text-[#6B7280]">{note}</p>
         </div>
         <div className={`grid gap-3 sm:grid-cols-2 ${flip ? "lg:order-1" : ""}`}>
-          {features.map(({ Icon, title: t, desc: d }) => (
-            <div key={t} className="flex flex-col gap-3 rounded-[14px] border border-[#e2e8f0] bg-white p-5 text-[#011726] shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]">
+          {features.map(({ Icon, title: ft, desc: fd }) => (
+            <div key={ft} className="flex flex-col gap-3 rounded-[14px] border border-[#e2e8f0] bg-white p-5 text-[#011726] shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]">
               <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#E8F3FA]">
                 <Icon size={19} className="text-[#0272B7]" />
               </span>
               <div>
-                <h3 className="text-[16px] font-bold">{t}</h3>
-                <p className="mt-1 text-[14px] leading-relaxed text-[#6B7280]">{d}</p>
+                <h3 className="text-[16px] font-bold">{t(ft)}</h3>
+                <p className="mt-1 text-[14px] leading-relaxed text-[#6B7280]">{t(fd)}</p>
               </div>
             </div>
           ))}
@@ -229,6 +240,11 @@ function NoLandingInApp() {
 
 function LandingPage() {
   const navigate = useNavigate();
+  const { t, lang } = useT();
+  // Outside Argentina prices show in US dollars.
+  const local = lang === "es";
+  const money = (a: number, u: number) => (local ? ars(a) : usd(u));
+  const TOGUITO_QA = toguitoQa(t, money);
   const [pricingTab, setPricingTab] = useState<"coach" | "institution">("coach");
   const [athletes, setAthletes] = useState(15);
   const [compact, setCompact] = useState(false);
@@ -268,19 +284,20 @@ function LandingPage() {
             <span className="text-[20px] font-extrabold tracking-tight">TOGO</span>
           </div>
           <nav className="hidden flex-1 items-center justify-center gap-7 text-[14px] text-[#6B7280] md:flex">
-            <button type="button" onClick={() => scrollTo("funciones")} className="hover:text-[#011726]">Funciones</button>
-            <button type="button" onClick={() => scrollTo("demo")} className="hover:text-[#011726]">Probalo</button>
-            <button type="button" onClick={() => scrollTo("clubes")} className="hover:text-[#011726]">Clubes</button>
-            <button type="button" onClick={() => scrollTo("gimnasios")} className="hover:text-[#011726]">Gimnasios</button>
-            <button type="button" onClick={() => scrollTo("precios")} className="hover:text-[#011726]">Precios</button>
+            <button type="button" onClick={() => scrollTo("funciones")} className="hover:text-[#011726]">{t("Funciones")}</button>
+            <button type="button" onClick={() => scrollTo("demo")} className="hover:text-[#011726]">{t("Probalo")}</button>
+            <button type="button" onClick={() => scrollTo("clubes")} className="hover:text-[#011726]">{t("Clubes")}</button>
+            <button type="button" onClick={() => scrollTo("gimnasios")} className="hover:text-[#011726]">{t("Gimnasios")}</button>
+            <button type="button" onClick={() => scrollTo("precios")} className="hover:text-[#011726]">{t("Precios")}</button>
           </nav>
           <div className="ml-auto flex items-center gap-2 md:ml-0">
+            <LanguagePicker className="mr-1 hidden xl:inline-flex" />
             <button type="button" onClick={athlete} className="hidden px-2 text-[14px] text-[#6B7280] hover:text-[#011726] lg:block">
-              Soy atleta
+              {t("Soy atleta")}
             </button>
-            <button type="button" onClick={logIn} className={`${ghostBtn} h-10 px-4 text-[14px]`}>Ingresar</button>
+            <button type="button" onClick={logIn} className={`${ghostBtn} h-10 px-4 text-[14px]`}>{t("Ingresar")}</button>
             <button type="button" onClick={signUpCoach} className="hidden h-10 items-center justify-center whitespace-nowrap rounded-[8px] bg-[#0272B7] px-4 text-[14px] font-semibold text-white shadow-[0_8px_24px_rgba(2,114,183,0.25)] transition hover:brightness-110 sm:inline-flex">
-              Empezar gratis
+              {t("Empezar gratis")}
             </button>
           </div>
         </div>
@@ -297,11 +314,11 @@ function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             className="inline-block rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#0272B7]"
           >
-            El sistema operativo para entrenadores y clubes
+            {t("El sistema operativo para entrenadores y clubes")}
           </motion.span>
           <div className="mt-6">
             <AnimatedHeadline
-              lines={[{ text: "Entrenar a tus atletas" }, { text: "nunca fue tan fácil.", className: "text-[#0272B7]" }]}
+              lines={[{ text: t("Entrenar a tus atletas") }, { text: t("nunca fue tan fácil."), className: "text-[#0272B7]" }]}
             />
           </div>
           <motion.p
@@ -310,7 +327,7 @@ function LandingPage() {
             transition={{ delay: 1.1, duration: 0.5 }}
             className="mx-auto mt-6 max-w-[620px] text-[18px] leading-relaxed text-[#6B7280] md:text-[20px] lg:mx-0"
           >
-            Planificá, seguí y cobrá — todo desde un solo lugar. Para coaches, clubes y gimnasios.
+            {t("Planificá, seguí y cobrá — todo desde un solo lugar. Para coaches, clubes y gimnasios.")}
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -319,10 +336,10 @@ function LandingPage() {
             className="mt-9 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start"
           >
             <button type="button" onClick={signUpCoach} className={`${primaryBtn} h-12 text-[15px]`}>
-              Empezar gratis <ArrowRight size={17} />
+              {t("Empezar gratis")} <ArrowRight size={17} />
             </button>
             <button type="button" onClick={() => scrollTo("funciones")} className={`${ghostBtn} h-12 text-[15px]`}>
-              Ver cómo funciona
+              {t("Ver cómo funciona")}
             </button>
           </motion.div>
           <motion.p
@@ -331,7 +348,7 @@ function LandingPage() {
             transition={{ delay: 1.5 }}
             className="mt-4 text-[13px] text-[#6B7280]"
           >
-            Gratis hasta 3 atletas · Sin tarjeta de crédito
+            {t("Gratis hasta 3 atletas · Sin tarjeta de crédito")}
           </motion.p>
         </div>
         <HeroPhone />
@@ -342,7 +359,7 @@ function LandingPage() {
       <section className="border-y border-[#E2E8F0] bg-[#F8FAFC] py-5">
         <div className="flex items-center gap-6">
           <span className="hidden shrink-0 pl-6 text-[12px] font-semibold uppercase tracking-wider text-[#6B7280] md:block">
-            Para coaches de
+            {t("Para coaches de")}
           </span>
           <div className="relative flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]">
             <motion.div
@@ -351,7 +368,7 @@ function LandingPage() {
               transition={{ duration: 40, ease: "linear", repeat: Infinity }}
             >
               {[...DISCIPLINES, ...DISCIPLINES].map((d, i) => (
-                <span key={i} className="whitespace-nowrap text-[18px] font-bold text-[#011726]/60">{d}</span>
+                <span key={i} className="whitespace-nowrap text-[18px] font-bold text-[#011726]/60">{t(d)}</span>
               ))}
             </motion.div>
           </div>
@@ -362,9 +379,9 @@ function LandingPage() {
       <section className="mx-auto max-w-[1200px] px-6 py-20">
         <Reveal>
           <SectionTitle
-            kicker="Por qué TOGO"
-            title="Lo que nos hace distintos"
-            sub="Una semana en el Lab, con todo lo que no vas a encontrar en otro lado."
+            kicker={t("Por qué TOGO")}
+            title={t("Lo que nos hace distintos")}
+            sub={t("Una semana en el Lab, con todo lo que no vas a encontrar en otro lado.")}
           />
         </Reveal>
         <div className="mt-12">
@@ -377,36 +394,36 @@ function LandingPage() {
         <div className="mx-auto flex max-w-[1200px] flex-col gap-28 px-6 py-16">
           <Reveal>
             <SectionTitle
-              kicker="Para coaches"
-              title="Todo tu trabajo con atletas, en una sola app"
-              sub="Dejá de saltar entre planillas, chats y transferencias."
+              kicker={t("Para coaches")}
+              title={t("Todo tu trabajo con atletas, en una sola app")}
+              sub={t("Dejá de saltar entre planillas, chats y transferencias.")}
             />
           </Reveal>
           <FeatureBlock
-            kicker="Lab de programas"
-            title="Planificá semanas enteras en minutos"
-            desc="Arrastrá sesiones a la grilla, duplicá semanas y asigná el mismo programa a todo un grupo."
+            kicker={t("Lab de programas")}
+            title={t("Planificá semanas enteras en minutos")}
+            desc={t("Arrastrá sesiones a la grilla, duplicá semanas y asigná el mismo programa a todo un grupo.")}
             bullets={[
-              "Sesiones de fuerza y de campo: correr, bici, natación y remo",
-              "Varias sesiones en un mismo día",
-              "Superseries y circuitos AMRAP, EMOM y TABATA",
-              "Un programa, muchos atletas",
+              t("Sesiones de fuerza y de campo: correr, bici, natación y remo"),
+              t("Varias sesiones en un mismo día"),
+              t("Superseries y circuitos AMRAP, EMOM y TABATA"),
+              t("Un programa, muchos atletas"),
             ]}
             mockup={<LabMockup />}
           />
           <FeatureBlock
             flip
-            kicker="App para tus atletas"
-            title="Tus atletas saben qué hacer cada día"
-            desc="Cada atleta abre la app y ve su semana y la sesión del día, lista para empezar."
-            bullets={["Su semana de un vistazo", "La sesión del día lista para empezar", "Lo que necesita llevar, como barra o discos", "Comentarios directos al coach"]}
+            kicker={t("App para tus atletas")}
+            title={t("Tus atletas saben qué hacer cada día")}
+            desc={t("Cada atleta abre la app y ve su semana y la sesión del día, lista para empezar.")}
+            bullets={[t("Su semana de un vistazo"), t("La sesión del día lista para empezar"), t("Lo que necesita llevar, como barra o discos"), t("Comentarios directos al coach")]}
             mockup={<HoyPhone />}
           />
           <FeatureBlock
-            kicker="Carga y bienestar"
-            title="Controlá las cargas, monitoreá la fatiga"
-            desc="Antes de entrenar, cada atleta cuenta cómo llega: energía, sueño y cuerpo. Vos ves al instante quién está en forma y a quién conviene bajarle la carga."
-            bullets={["Check-in de bienestar antes de cada sesión", "Alertas de quién necesita atención", "Historial de los últimos 7 días de cada atleta", "Actividades de Strava conectadas"]}
+            kicker={t("Carga y bienestar")}
+            title={t("Controlá las cargas, monitoreá la fatiga")}
+            desc={t("Antes de entrenar, cada atleta cuenta cómo llega: energía, sueño y cuerpo. Vos ves al instante quién está en forma y a quién conviene bajarle la carga.")}
+            bullets={[t("Check-in de bienestar antes de cada sesión"), t("Alertas de quién necesita atención"), t("Historial de los últimos 7 días de cada atleta"), t("Actividades de Strava conectadas")]}
             mockup={<LoadMockup />}
           />
         </div>
@@ -418,8 +435,8 @@ function LandingPage() {
           <Reveal>
             <SectionTitle
               kicker="Demo"
-              title="Probalo ahora, sin registrarte."
-              sub="Este es el editor de sesiones de TOGO. Buscá ejercicios en la biblioteca, cargá series y kilos, y armá superseries y circuitos. No se guarda nada."
+              title={t("Probalo ahora, sin registrarte.")}
+              sub={t("Este es el editor de sesiones de TOGO. Buscá ejercicios en la biblioteca, cargá series y kilos, y armá superseries y circuitos. No se guarda nada.")}
             />
           </Reveal>
           <Reveal className="mt-12">
@@ -431,7 +448,7 @@ function LandingPage() {
       {/* BEFORE / AFTER */}
       <section className="mx-auto max-w-[1100px] px-6 pb-12 pt-20 md:py-24">
         <Reveal>
-          <SectionTitle kicker="Antes y después" title="Del caos al control" sub="Deslizá para ver la diferencia." />
+          <SectionTitle kicker={t("Antes y después")} title={t("Del caos al control")} sub={t("Deslizá para ver la diferencia.")} />
         </Reveal>
         <Reveal className="mt-12">
           <BeforeAfter />
@@ -441,12 +458,12 @@ function LandingPage() {
       {/* CLUBS */}
       <InstitutionSection
         id="clubes"
-        kicker="Para clubes"
-        title="Todo tu club en un solo panel"
-        desc="Equipos, prácticas, partidos, cuerpo médico y nutrición en un mismo panel. Tus entrenadores planifican con las mismas herramientas que usan los coaches en TOGO, y cada atleta ve todo en su celular."
+        kicker={t("Para clubes")}
+        title={t("Todo tu club en un solo panel")}
+        desc={t("Equipos, prácticas, partidos, cuerpo médico y nutrición en un mismo panel. Tus entrenadores planifican con las mismas herramientas que usan los coaches en TOGO, y cada atleta ve todo en su celular.")}
         features={CLUB_FEATURES}
-        note="Entrenadores ilimitados en todos los planes."
-        cta="Registrar mi club"
+        note={t("Entrenadores ilimitados en todos los planes.")}
+        cta={t("Registrar mi club")}
         onCta={signUpInstitution}
         btnClass={primaryBtn}
       />
@@ -455,12 +472,12 @@ function LandingPage() {
       <InstitutionSection
         id="gimnasios"
         flip
-        kicker="Para gimnasios"
-        title="Tu gimnasio, sin planillas ni cuadernos"
-        desc="Clases, reservas, socios y caja en un mismo panel. Tus socios reservan desde el celular y los que quieren más, piden un coach personal."
+        kicker={t("Para gimnasios")}
+        title={t("Tu gimnasio, sin planillas ni cuadernos")}
+        desc={t("Clases, reservas, socios y caja en un mismo panel. Tus socios reservan desde el celular y los que quieren más, piden un coach personal.")}
         features={GYM_FEATURES}
-        note="Funciona para gimnasios, boxes y centros deportivos."
-        cta="Registrar mi gimnasio"
+        note={t("Funciona para gimnasios, boxes y centros deportivos.")}
+        cta={t("Registrar mi gimnasio")}
         onCta={signUpInstitution}
         btnClass={primaryBtn}
       />
@@ -472,11 +489,10 @@ function LandingPage() {
           <div className="text-center md:text-left">
             <img src="/toguito.png" alt="Toguito" className="mx-auto h-[110px] w-auto md:mx-0" />
             <h2 className="mt-6 text-[30px] font-extrabold leading-tight tracking-tight md:text-[42px]">
-              Conocé a Toguito, tu asistente
+              {t("Conocé a Toguito, tu asistente")}
             </h2>
             <p className="mt-4 text-[16px] leading-relaxed text-[#6B7280]">
-              Un asistente con IA dentro de TOGO que te responde dudas de la plataforma, de cobros y del armado de
-              programas. Preguntale lo que quieras.
+              {t("Un asistente con IA dentro de TOGO que te responde dudas de la plataforma, de cobros y del armado de programas. Preguntale lo que quieras.")}
             </p>
           </div>
           <ToguitoChat qa={TOGUITO_QA} />
@@ -488,17 +504,17 @@ function LandingPage() {
         <div className="mx-auto max-w-[1200px] px-6">
           <Reveal>
             <SectionTitle
-              kicker="Precios"
-              title="Pagás según cuántos entrenás"
-              sub="Sin contratos: cambiás de plan o cancelás cuando quieras."
+              kicker={t("Precios")}
+              title={t("Pagás según cuántos entrenás")}
+              sub={t("Sin contratos: cambiás de plan o cancelás cuando quieras.")}
             />
           </Reveal>
           <div className="mt-8 flex justify-center">
             <div className="inline-flex rounded-[10px] border border-[#E2E8F0] bg-white p-1 shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)]">
               {(
                 [
-                  ["coach", "Coaches"],
-                  ["institution", "Clubes y gimnasios"],
+                  ["coach", t("Coaches")],
+                  ["institution", t("Clubes y gimnasios")],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -518,7 +534,7 @@ function LandingPage() {
           {pricingTab === "coach" ? (
             <Reveal className="mt-10 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
               <div className="flex flex-col rounded-[16px] border-2 border-[#0272B7] bg-white p-6 text-[#011726] shadow-[0_2px_4px_rgba(2,114,183,0.06),0_24px_60px_rgba(2,114,183,0.18)] md:p-8">
-                <span className="text-[14px] font-semibold text-[#6B7280]">¿Cuántos atletas entrenás?</span>
+                <span className="text-[14px] font-semibold text-[#6B7280]">{t("¿Cuántos atletas entrenás?")}</span>
                 <span className="mt-1 text-[44px] font-extrabold leading-none tracking-tight">{athletes}</span>
                 <input
                   type="range"
@@ -526,7 +542,7 @@ function LandingPage() {
                   max={200}
                   value={athletes}
                   onChange={(e) => setAthletes(Number(e.target.value))}
-                  aria-label="Cantidad de atletas"
+                  aria-label={t("Cantidad de atletas")}
                   className="mt-5 w-full"
                 />
                 <div className="mt-1 flex justify-between text-[11px] text-[#6B7280]">
@@ -534,44 +550,44 @@ function LandingPage() {
                   <span>200</span>
                 </div>
                 <div className="mt-6 border-t border-[#e2e8f0] pt-6">
-                  <span className="text-[13px] text-[#6B7280]">Pagarías por mes</span>
+                  <span className="text-[13px] text-[#6B7280]">{t("Pagarías por mes")}</span>
                   <motion.div
                     key={priceArs}
                     initial={{ opacity: 0.4, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-[40px] font-extrabold leading-tight tracking-tight"
                   >
-                    {priceArs === 0 ? "Gratis" : ars(priceArs)}
+                    {priceArs === 0 ? t("Gratis") : money(priceArs, priceUsd)}
                   </motion.div>
                   <span className="text-[13px] text-[#6B7280]">
-                    {priceArs === 0 ? "Para siempre, sin tarjeta" : `o ${usd(priceUsd)} · ${coachTierLabel(tier)}`}
+                    {priceArs === 0 ? t("Para siempre, sin tarjeta") : local ? `${t("o {price}", { price: usd(priceUsd) })} · ${coachTierLabel(tier, t)}` : coachTierLabel(tier, t)}
                   </span>
                 </div>
                 <button type="button" onClick={signUpCoach} className={`${primaryBtn} mt-6 h-12 text-[15px]`}>
-                  Empezar gratis <ArrowRight size={17} />
+                  {t("Empezar gratis")} <ArrowRight size={17} />
                 </button>
-                <span className="mt-3 text-center text-[12px] text-[#6B7280]">Todas las funciones incluidas en todos los planes.</span>
+                <span className="mt-3 text-center text-[12px] text-[#6B7280]">{t("Todas las funciones incluidas en todos los planes.")}</span>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
-                {PRICING_TIERS.map((t) => {
-                  const active = t.key === tier.key;
+                {PRICING_TIERS.map((pt) => {
+                  const active = pt.key === tier.key;
                   return (
                     <button
-                      key={t.key}
+                      key={pt.key}
                       type="button"
-                      onClick={() => setAthletes(t.maxAthletes ?? Math.max(t.minAthletes, 150))}
-                      className={`relative flex flex-col ${t.maxAthletes == null ? "col-span-2 sm:col-span-3 lg:col-span-2" : ""} rounded-[14px] border bg-white p-4 text-left text-[#011726] transition duration-200 ${
+                      onClick={() => setAthletes(pt.maxAthletes ?? Math.max(pt.minAthletes, 150))}
+                      className={`relative flex flex-col ${pt.maxAthletes == null ? "col-span-2 sm:col-span-3 lg:col-span-2" : ""} rounded-[14px] border bg-white p-4 text-left text-[#011726] transition duration-200 ${
                         active ? "border-[#0272B7] ring-2 ring-[#0272B7] shadow-[0_16px_40px_rgba(2,114,183,0.22)]" : "border-[#e2e8f0] shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] hover:-translate-y-0.5 hover:border-[#0272B7]/50 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]"
                       }`}
                     >
                       {active ? (
                         <span className="absolute -top-2.5 right-3 rounded-full bg-[#0272B7] px-2 py-0.5 text-[10px] font-bold text-white">
-                          Tu plan
+                          {t("Tu plan")}
                         </span>
                       ) : null}
-                      <span className="text-[12px] font-semibold text-[#6B7280]">{coachTierLabel(t)}</span>
-                      <span className="mt-1 text-[20px] font-extrabold tracking-tight">{coachTierPrice(t)}</span>
-                      <span className="text-[11px] text-[#6B7280]">{t.flatPriceArs === 0 ? "para siempre" : "por mes"}</span>
+                      <span className="text-[12px] font-semibold text-[#6B7280]">{coachTierLabel(pt, t)}</span>
+                      <span className="mt-1 text-[20px] font-extrabold tracking-tight">{coachTierPrice(pt, t, money)}</span>
+                      <span className="text-[11px] text-[#6B7280]">{pt.flatPriceArs === 0 ? t("para siempre") : t("por mes")}</span>
                     </button>
                   );
                 })}
@@ -579,20 +595,20 @@ function LandingPage() {
             </Reveal>
           ) : (
             <Reveal className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {INSTITUTION_PRICING_TIERS.map((t) => (
-                <div key={t.key} className="flex flex-col rounded-[14px] border border-[#e2e8f0] bg-white p-5 text-[#011726] shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]">
-                  <span className="text-[28px] font-extrabold tracking-tight">{ars(t.monthlyPriceArs)}</span>
-                  <span className="text-[12px] text-[#6B7280]">{`por mes · o ${usd(t.monthlyPriceUsd)}`}</span>
+              {INSTITUTION_PRICING_TIERS.map((it) => (
+                <div key={it.key} className="flex flex-col rounded-[14px] border border-[#e2e8f0] bg-white p-5 text-[#011726] shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]">
+                  <span className="text-[28px] font-extrabold tracking-tight">{money(it.monthlyPriceArs, it.monthlyPriceUsd)}</span>
+                  <span className="text-[12px] text-[#6B7280]">{local ? `${t("por mes")} · ${t("o {price}", { price: usd(it.monthlyPriceUsd) })}` : t("por mes")}</span>
                   <div className="mt-4 flex flex-col gap-2 border-t border-[#e2e8f0] pt-4 text-[13px]">
                     <div>
-                      <span className="font-semibold">Club: </span>
-                      <span className="text-[#6B7280]">{`${range(t.clubMinMembers, t.clubMaxMembers, "miembros")}, entrenadores ilimitados`}</span>
+                      <span className="font-semibold">{t("Club:")} </span>
+                      <span className="text-[#6B7280]">{`${range(it.clubMinMembers, it.clubMaxMembers, t("miembros"), t)}, ${t("entrenadores ilimitados")}`}</span>
                     </div>
                     <div>
-                      <span className="font-semibold">Gimnasio: </span>
+                      <span className="font-semibold">{t("Gimnasio:")} </span>
                       <span className="text-[#6B7280]">
-                        {`${range(t.gymMinMembers, t.gymMaxMembers, "socios")}, ${
-                          t.gymMaxCoaches === null ? "entrenadores ilimitados" : `hasta ${t.gymMaxCoaches} entrenadores`
+                        {`${range(it.gymMinMembers, it.gymMaxMembers, t("socios"), t)}, ${
+                          it.gymMaxCoaches === null ? t("entrenadores ilimitados") : t("hasta {n} entrenadores", { n: it.gymMaxCoaches })
                         }`}
                       </span>
                     </div>
@@ -601,7 +617,7 @@ function LandingPage() {
               ))}
             </Reveal>
           )}
-          <p className="mt-8 text-center text-[13px] text-[#6B7280]">Pagás en pesos con Mercado Pago o en dólares con Stripe.</p>
+          <p className="mt-8 text-center text-[13px] text-[#6B7280]">{local ? t("Pagás en pesos con Mercado Pago.") : t("Precios en dólares estadounidenses.")}</p>
         </div>
       </section>
 
@@ -610,10 +626,10 @@ function LandingPage() {
         <div className="pointer-events-none absolute left-1/2 top-1/2 h-[600px] w-[900px] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(ellipse_at_center,rgba(2,114,183,0.14),transparent_65%)]" />
         <Reveal className="relative mx-auto flex max-w-[760px] flex-col items-center px-6 text-center">
           <h2 className="text-[36px] font-extrabold leading-[1.05] tracking-tight text-[#011726] md:text-[60px]">
-            Empezá hoy. Tus primeros 3 atletas van por nuestra cuenta.
+            {t("Empezá hoy. Tus primeros 3 atletas van por nuestra cuenta.")}
           </h2>
           <button type="button" onClick={signUpCoach} className={`${primaryBtn} mt-10 h-14 px-8 text-[16px]`}>
-            Empezar gratis <ArrowRight size={18} />
+            {t("Empezar gratis")} <ArrowRight size={18} />
           </button>
         </Reveal>
       </section>
@@ -626,17 +642,18 @@ function LandingPage() {
             <span className="font-bold text-[#011726]">TOGO</span>
           </div>
           <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-            <button type="button" onClick={() => scrollTo("funciones")} className="hover:text-[#011726]">Funciones</button>
-            <button type="button" onClick={() => scrollTo("precios")} className="hover:text-[#011726]">Precios</button>
-            <button type="button" onClick={athlete} className="hover:text-[#011726]">Soy atleta</button>
-            <button type="button" onClick={logIn} className="hover:text-[#011726]">Ingresar</button>
+            <button type="button" onClick={() => scrollTo("funciones")} className="hover:text-[#011726]">{t("Funciones")}</button>
+            <button type="button" onClick={() => scrollTo("precios")} className="hover:text-[#011726]">{t("Precios")}</button>
+            <button type="button" onClick={athlete} className="hover:text-[#011726]">{t("Soy atleta")}</button>
+            <button type="button" onClick={logIn} className="hover:text-[#011726]">{t("Ingresar")}</button>
             <button type="button" onClick={() => navigate({ to: "/legal" })} className="hover:text-[#011726]">
-              Términos y privacidad
+              {t("Términos y privacidad")}
             </button>
-            <button type="button" onClick={() => navigate({ to: "/arrepentimiento" })} className="hover:text-[#011726]">Botón de arrepentimiento</button>
-            <button type="button" onClick={() => navigate({ to: "/baja" })} className="hover:text-[#011726]">Botón de baja</button>
-            <a href={CONSUMER_CLAIMS_URL} target="_blank" rel="noreferrer" className="hover:text-[#011726]">Defensa del consumidor</a>
+            <button type="button" onClick={() => navigate({ to: "/arrepentimiento" })} className="hover:text-[#011726]">{t("Botón de arrepentimiento")}</button>
+            <button type="button" onClick={() => navigate({ to: "/baja" })} className="hover:text-[#011726]">{t("Botón de baja")}</button>
+            <a href={CONSUMER_CLAIMS_URL} target="_blank" rel="noreferrer" className="hover:text-[#011726]">{t("Defensa del consumidor")}</a>
           </nav>
+          <LanguagePicker />
           <span>© TOGO {new Date().getFullYear()}</span>
         </div>
       </footer>

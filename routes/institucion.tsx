@@ -1,3 +1,4 @@
+import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { toast as sonnerToast } from "sonner";
 import { useNative } from "@/lib/native";
 import { billingCurrency } from "@/lib/payments-config";
@@ -1938,7 +1939,8 @@ function InstitutionIntegrationsSection({ institutionId, canWrite }: { instituti
 }
 
 function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: { institution: Institution; onSaved: (i: Institution) => void; section: string; setSection: (s: string) => void; canWrite: boolean }) {
-  const sections = ["Institución", "Suscripción", "Accesos y roles", "Notificaciones", "Integraciones", "Caja"];
+  // Clubs don't collect fees through TOGO, so the Caja (member payments) section is gym-only.
+  const sections = ["Institución", "Suscripción", "Accesos y roles", "Notificaciones", "Integraciones", ...(institution.mode === "gym" ? ["Caja"] : [])];
   return (
     <div style={{ display: "flex" }}>
       <nav style={{ width: 200, flexShrink: 0, display: "flex", flexDirection: "column", gap: 2, padding: "20px 12px" }}>
@@ -1946,6 +1948,7 @@ function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: 
         {sections.map((s) => (
           <button key={s} onClick={() => setSection(s)} className={section === s ? "" : "hover:bg-slate-50"} style={{ textAlign: "left", padding: "8px 12px", borderRadius: 8, border: 0, cursor: "pointer", fontSize: 13, fontWeight: section === s ? 600 : 500, color: section === s ? "#111827" : "#374151", background: section === s ? "#F1F5F9" : "transparent" }}>{s}</button>
         ))}
+        <LanguagePicker className="mt-4 px-3" />
       </nav>
       <div style={{ flex: 1, padding: "28px 32px 32px" }}>
         <h1 style={{ fontSize: 22, fontWeight: 800, color: "#111827", marginBottom: 20 }}>{section}</h1>
@@ -1953,7 +1956,7 @@ function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: 
           : section === "Suscripción" ? <InstitutionSubscriptionSection institution={institution} />
           : section === "Accesos y roles" ? <InstitutionStaffSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
           : section === "Notificaciones" ? <InstitutionNotificationsSection institutionId={institution.id} canWrite={canWrite} />
-          : section === "Caja" ? <InstitutionCajaSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
+          : section === "Caja" && institution.mode === "gym" ? <InstitutionCajaSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
           : section === "Integraciones" ? <InstitutionIntegrationsSection institutionId={institution.id} canWrite={canWrite} />
           : (
           <p style={{ fontSize: 13, color: "#94A3B8" }}>Esta sección todavía no está conectada — llega en una próxima vuelta.</p>

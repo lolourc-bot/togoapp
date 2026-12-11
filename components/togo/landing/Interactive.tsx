@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp } from "@/components/togo/icons";
 import { askToguitoPublic, type PublicToguitoMessage } from "@/lib/toguito-public";
+import { msg, useT } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ */
 /* Toguito on the landing: suggested questions answer instantly from  */
@@ -10,10 +11,11 @@ import { askToguitoPublic, type PublicToguitoMessage } from "@/lib/toguito-publi
 
 export type ToguitoQA = { q: string; a: string };
 
-const GREETING = "¡Hola! Soy Toguito 🐺 Preguntame lo que quieras sobre TOGO, o elegí una de abajo.";
+const GREETING = msg("¡Hola! Soy Toguito 🐺 Preguntame lo que quieras sobre TOGO, o elegí una de abajo.");
 
 export function ToguitoChat({ qa }: { qa: ToguitoQA[] }) {
-  const [messages, setMessages] = useState<PublicToguitoMessage[]>([{ role: "assistant", content: GREETING }]);
+  const { t, lang } = useT();
+  const [messages, setMessages] = useState<PublicToguitoMessage[]>(() => [{ role: "assistant", content: t(GREETING) }]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -44,9 +46,9 @@ export function ToguitoChat({ qa }: { qa: ToguitoQA[] }) {
     setMessages(next);
     setInput("");
     setLoading(true);
-    askToguitoPublic({ data: { messages: next } })
+    askToguitoPublic({ data: { messages: next, lang } })
       .then((res) => setMessages((m) => [...m, { role: "assistant", content: res.text }]))
-      .catch(() => setMessages((m) => [...m, { role: "assistant", content: "Tuve un problema para responder. Probá de nuevo." }]))
+      .catch(() => setMessages((m) => [...m, { role: "assistant", content: t("Tuve un problema para responder. Probá de nuevo.") }]))
       .finally(() => setLoading(false));
   };
 
@@ -58,7 +60,7 @@ export function ToguitoChat({ qa }: { qa: ToguitoQA[] }) {
         <img src="/toguito.png" alt="" className="h-9 w-auto" />
         <div>
           <div className="text-[14px] font-bold text-[#011726]">Toguito</div>
-          <div className="text-[11px] text-[#16A34A]">En línea · respondo con IA</div>
+          <div className="text-[11px] text-[#16A34A]">{t("En línea · respondo con IA")}</div>
         </div>
       </div>
       <div ref={scroller} className="flex h-[320px] flex-col gap-2 overflow-y-auto px-4 py-4">
@@ -121,13 +123,13 @@ export function ToguitoChat({ qa }: { qa: ToguitoQA[] }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           maxLength={800}
-          placeholder="Escribí tu pregunta…"
-          aria-label="Tu pregunta para Toguito"
+          placeholder={t("Escribí tu pregunta…")}
+          aria-label={t("Tu pregunta para Toguito")}
           className="h-11 min-w-0 flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-[14px] text-[#011726] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#0272B7] focus:bg-white"
         />
         <button
           type="submit"
-          aria-label="Enviar"
+          aria-label={t("Enviar")}
           disabled={!input.trim() || loading}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0272B7] text-white transition hover:brightness-110 disabled:bg-[#CBD5E1]"
         >

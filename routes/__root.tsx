@@ -17,6 +17,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { LangProvider, detectLang } from "../lib/i18n";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -118,6 +119,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.png", type: "image/png" },
     ],
   }),
+  // The language is read here so the server renders it and the browser hydrates with the same one.
+  loader: () => ({ lang: detectLang() }),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -125,8 +128,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const lang = Route.useLoaderData({ select: (d) => d?.lang }) ?? "es";
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang={lang} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -173,8 +177,10 @@ function RootComponent() {
   // abajo) — el bubble flotante global de dudas administrativas no entra ahí: queda fijo
   // abajo a la derecha y tapa justo ese tab.
   const showGlobalToguito = !pathname.startsWith("/coach-app");
+  const { lang } = Route.useLoaderData();
 
   return (
+    <LangProvider initial={lang}>
     <QueryClientProvider client={queryClient}>
       <DeviceGuard />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
@@ -184,5 +190,6 @@ function RootComponent() {
       <AthleteTimer />
       {showGlobalToguito ? <ToguitoAssistant /> : null}
     </QueryClientProvider>
+    </LangProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -243,6 +244,10 @@ function AthleteProfile() {
                 <Icon size={16} color="#CBD5E1" /><span style={{ flex: 1, fontSize: 13, color: "#374151" }}>{l}</span><ChevronRight size={14} color="#CBD5E1" />
               </button>
             ))}
+          </div>
+
+          <div style={{ ...card, padding: 16 }}>
+            <LanguagePicker variant="full" />
           </div>
 
           <div className="flex flex-col" style={{ gap: 8, padding: "0 16px", marginBottom: 32 }}>

@@ -21,7 +21,7 @@ function Baja() {
   const mail = `mailto:${LEGAL.email}?subject=${encodeURIComponent("Baja de mi plan de TOGO")}&body=${encodeURIComponent("Quiero dar de baja mi plan de TOGO.\n\nMail de la cuenta: \nNombre del club, gimnasio o coach: ")}`;
   return (
     <div style={{ minHeight: "100vh", background: "#F8FAFC" }}>
-      <div style={{ maxWidth: 560, margin: "0 auto", padding: "40px 20px 80px" }}>
+      <div style={{ maxWidth: 560, margin: "0 auto", padding: "calc(40px + env(safe-area-inset-top)) 20px calc(80px + env(safe-area-inset-bottom))" }}>
         <Link to="/legal" style={{ fontSize: 13, color: "#0272B7", textDecoration: "none" }}>← Términos y Privacidad</Link>
         <h1 style={{ fontSize: 26, fontWeight: 600, color: "#111827", marginTop: 16 }}>Botón de baja</h1>
         <p style={p}>

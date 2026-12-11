@@ -5,6 +5,8 @@ import { Eye, EyeOff } from "@/components/togo/icons";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { BrandLogo } from "@/components/togo/BrandLogo";
 import { supabase } from "@/lib/supabase";
+import { useT } from "@/lib/i18n";
+import { LanguagePicker } from "@/components/togo/LanguagePicker";
 
 export const Route = createFileRoute("/coach-app/ingresar")({
   validateSearch: (search: Record<string, unknown>): { modo?: "registro" } =>
@@ -14,6 +16,7 @@ export const Route = createFileRoute("/coach-app/ingresar")({
 });
 
 function CoachAppLogin() {
+  const { t } = useT();
   const navigate = useNavigate();
   const search = Route.useSearch();
   const [email, setEmail] = useState("");
@@ -45,7 +48,7 @@ function CoachAppLogin() {
 
   const handleSubmit = async () => {
     setError("");
-    if (mode === "register" && !name.trim()) { setError("Ingresá tu nombre"); return; }
+    if (mode === "register" && !name.trim()) { setError(t("Ingresá tu nombre")); return; }
     setLoading(true);
     if (mode === "login") {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -66,14 +69,14 @@ function CoachAppLogin() {
   const handleForgotPassword = async () => {
     setError("");
     setInfo("");
-    if (!email.trim()) { setError("Ingresá tu email para recuperar tu contraseña"); return; }
+    if (!email.trim()) { setError(t("Ingresá tu email para recuperar tu contraseña")); return; }
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/coach-app/ingresar`,
     });
     setLoading(false);
     if (error) setError(authErrorEs(error.message));
-    else setInfo("Si ese email tiene una cuenta, te enviamos un link para restablecer tu contraseña.");
+    else setInfo(t("Si ese email tiene una cuenta, te enviamos un link para restablecer tu contraseña."));
   };
 
   const handleSetNewPassword = async () => {
@@ -93,11 +96,11 @@ function CoachAppLogin() {
             <BrandLogo className="h-9 w-9" />
             <span style={{ fontSize: 18, fontWeight: 800, color: "#111827", letterSpacing: -0.5 }}>TOGO</span>
           </div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827", marginBottom: 4 }}>Elegí una nueva contraseña</h1>
-          <p style={{ fontSize: 13, color: "#6B7280", marginBottom: 24 }}>Esto reemplaza tu contraseña anterior.</p>
+          <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827", marginBottom: 4 }}>{t("Elegí una nueva contraseña")}</h1>
+          <p style={{ fontSize: 13, color: "#6B7280", marginBottom: 24 }}>{t("Esto reemplaza tu contraseña anterior.")}</p>
           <div className="flex flex-col" style={{ gap: 14 }}>
             <div>
-              <label style={labelStyle}>Nueva contraseña</label>
+              <label style={labelStyle}>{t("Nueva contraseña")}</label>
               <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} style={inputStyle} placeholder="••••••••" />
             </div>
           </div>
@@ -108,7 +111,7 @@ function CoachAppLogin() {
             disabled={loading || !newPassword.trim()}
             style={{ width: "100%", height: 48, borderRadius: 10, backgroundColor: "#111827", color: "#FFFFFF", fontSize: 15, fontWeight: 600, border: "none", cursor: "pointer", marginTop: 20, opacity: loading ? 0.7 : 1 }}
           >
-            {loading ? "Un momento…" : "Guardar contraseña"}
+            {loading ? t("Un momento…") : t("Guardar contraseña")}
           </button>
         </div>
       </PhoneFrame>
@@ -130,34 +133,34 @@ function CoachAppLogin() {
       <div className="flex flex-1 flex-col" style={{ padding: "4px 24px 24px" }}>
 
         <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827", marginBottom: 4 }}>
-          {mode === "login" ? "Bienvenido de vuelta" : "Creá tu cuenta"}
+          {mode === "login" ? t("Bienvenido de vuelta") : t("Creá tu cuenta")}
         </h1>
         <p style={{ fontSize: 13, color: "#6B7280", marginBottom: 24 }}>
-          {mode === "login" ? "Ingresá a tu panel de coach" : "Empezá gratis, sin tarjeta de crédito"}
+          {mode === "login" ? t("Ingresá a tu panel de coach") : t("Empezá gratis, sin tarjeta de crédito")}
         </p>
 
         <div className="flex flex-col" style={{ gap: 14 }}>
           {mode === "register" && (
             <div>
-              <label style={labelStyle}>Nombre completo</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" style={inputStyle} />
+              <label style={labelStyle}>{t("Nombre completo")}</label>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Tu nombre")} style={inputStyle} />
             </div>
           )}
           <div>
             <label style={labelStyle}>Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" style={inputStyle} />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("tu@email.com")} style={inputStyle} />
           </div>
           <div>
-            <label style={labelStyle}>Contraseña</label>
+            <label style={labelStyle}>{t("Contraseña")}</label>
             <div style={{ position: "relative" }}>
               <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" style={{ ...inputStyle, paddingRight: 44 }} />
-              <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} style={{ position: "absolute", right: 14, top: 0, height: 46, display: "flex", alignItems: "center", background: "none", border: "none", cursor: "pointer" }}>
+              <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? t("Ocultar contraseña") : t("Mostrar contraseña")} style={{ position: "absolute", right: 14, top: 0, height: 46, display: "flex", alignItems: "center", background: "none", border: "none", cursor: "pointer" }}>
                 {showPassword ? <EyeOff size={16} color="#9CA3AF" /> : <Eye size={16} color="#9CA3AF" />}
               </button>
             </div>
             {mode === "login" ? (
               <span onClick={handleForgotPassword} style={{ fontSize: 12, color: "#6B7280", cursor: "pointer", marginTop: 4, display: "inline-block" }}>
-                ¿Olvidaste tu contraseña?
+                {t("¿Olvidaste tu contraseña?")}
               </span>
             ) : null}
           </div>
@@ -168,7 +171,7 @@ function CoachAppLogin() {
 
         {mode === "register" ? (
           <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 14, lineHeight: 1.5 }}>
-            Al crear tu cuenta aceptás los <a href="/legal" target="_blank" rel="noreferrer" style={{ color: "#6B7280", textDecoration: "underline" }}>Términos y la Política de Privacidad</a> de TOGO.
+            {t("Al crear tu cuenta aceptás los")} <a href="/legal" target="_blank" rel="noreferrer" style={{ color: "#6B7280", textDecoration: "underline" }}>{t("Términos y la Política de Privacidad")}</a> {t("de TOGO.")}
           </p>
         ) : null}
 
@@ -178,18 +181,21 @@ function CoachAppLogin() {
           disabled={loading || !email.trim() || !password.trim()}
           style={{ width: "100%", height: 48, borderRadius: 10, backgroundColor: "#111827", color: "#FFFFFF", fontSize: 15, fontWeight: 600, border: "none", cursor: "pointer", marginTop: 20, opacity: loading ? 0.7 : 1 }}
         >
-          {loading ? "Cargando..." : mode === "login" ? "Ingresar" : "Crear cuenta"}
+          {loading ? t("Cargando...") : mode === "login" ? t("Ingresar") : t("Crear cuenta")}
         </button>
 
         <p style={{ fontSize: 13, color: "#9CA3AF", textAlign: "center", marginTop: 20 }}>
-          {mode === "login" ? "¿No tenés cuenta? " : "¿Ya tenés cuenta? "}
+          {mode === "login" ? t("¿No tenés cuenta? ") : t("¿Ya tenés cuenta? ")}
           <span
             onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}
             style={{ color: "#111827", fontWeight: 600, cursor: "pointer" }}
           >
-            {mode === "login" ? "Registrate gratis" : "Ingresá"}
+            {mode === "login" ? t("Registrate gratis") : t("Ingresá")}
           </span>
         </p>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
+          <LanguagePicker />
+        </div>
       </div>
       </div>
     </PhoneFrame>

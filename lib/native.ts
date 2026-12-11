@@ -28,3 +28,11 @@ export function useNative(): { native: boolean; platform: "ios" | "android" | "w
   useEffect(() => setPlatform(nativePlatform()), []);
   return { native: platform !== "web", platform, canBuyDigital: platform === "web" };
 }
+
+/**
+ * Coaches and clubs/gyms sign up with a role in their account metadata; athletes and members don't. Since the app is a
+ * single app, anyone can end up on the athlete or member sign-in screen: this says whether the account belongs on the
+ * coach/institution side, so those screens send it to "/" (which routes by role) instead of the athlete home.
+ */
+export const isCoachOrInstitutionAccount = (meta: Record<string, unknown> | undefined | null): boolean =>
+  meta?.["role"] === "coach" || meta?.["role"] === "institution";

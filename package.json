@@ -11,7 +11,8 @@
     "start": "node .output/server/index.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "i18n:check": "node scripts/i18n-check.mjs"
   },
   "engines": {
     "node": ">=20"

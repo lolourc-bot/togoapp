@@ -1,3 +1,4 @@
+import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { useEffect, useState } from "react";
 import { useNative } from "@/lib/native";
 import { BILLING_CURRENCIES, billingCurrency } from "@/lib/payments-config";
@@ -257,6 +258,7 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
 
   return (
     <div style={{ maxWidth: 520, display: "flex", flexDirection: "column", gap: 24 }}>
+      <LanguagePicker variant="full" />
       <div>
         <p style={LABEL_STYLE}>Información de acceso</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -741,7 +743,7 @@ const EMAIL_ROWS = [
 
 const PUSH_ROWS = [
   ["Semana sin planificar", "Avisá cuando un atleta está por empezar una semana nueva y no tiene ninguna sesión asignada.", true],
-  ["Actividad de atletas", "Cuando un atleta completa una sesión.", false],
+  ["Actividad de atletas", "Cuando un atleta completa una sesión.", true],
   ["Mensajes", "Nuevos mensajes de tus atletas.", true],
 ] as const;
 

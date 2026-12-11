@@ -1,3 +1,4 @@
+import { isCoachOrInstitutionAccount } from "@/lib/native";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { PendingMatchRpe } from "@/components/togo/PendingMatchRpe";
 import { useNotifs, forUser } from "@/lib/notifications";
@@ -326,8 +327,12 @@ function AthleteHome() {
   const { athlete, loading: authLoading } = useAthleteAuth();
   const athleteId = athleteIdParam ?? athlete?.id;
   useEffect(() => {
-    if (authLoading) return;
-    if (!athlete && !readUserContext()) navigate({ to: "/conectar" });
+    if (authLoading || athlete || athleteIdParam) return;
+    // A coach or club/gym account that ends up here belongs on its own side of the app.
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (isCoachOrInstitutionAccount(user?.user_metadata)) navigate({ to: "/", replace: true });
+      else if (!readUserContext()) navigate({ to: "/conectar" });
+    });
   }, [authLoading, athlete]); // eslint-disable-line react-hooks/exhaustive-deps
   const [weekOffset, setWeekOffset] = useState(0);
   const [selected, setSelected] = useState<{ offset: number; index: number }>({

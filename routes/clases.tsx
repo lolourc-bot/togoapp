@@ -1,3 +1,4 @@
+import { isNativeApp } from "@/lib/native";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
@@ -256,7 +257,7 @@ function BottomSheet({ sheet, onClose, onConfirm, onCancelBook, occ }: { sheet: 
               <CheckCircle size={48} color="#22C55E" style={{ margin: "0 auto" }} />
               <div style={{ fontSize: 20, fontWeight: 800, color: "#111827", marginTop: 12 }}>¡Reserva confirmada!</div>
               <div style={{ fontSize: 13, color: "#94A3B8" }}>{dayLabel(c.date)} · {c.start} hs</div>
-              <a href={icsHref(c)} download={`${c.name}.ics`} style={{ marginTop: 20, border: "1px solid #E2E8F0", borderRadius: 12, height: 44, width: "100%", fontSize: 13, color: "#374151", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, textDecoration: "none", boxSizing: "border-box" }}><Calendar size={14} />Agregar al calendario</a>
+              <a href={icsHref(c)} onClick={openInCalendar} style={{ marginTop: 20, border: "1px solid #E2E8F0", borderRadius: 12, height: 44, width: "100%", fontSize: 13, color: "#374151", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, textDecoration: "none", boxSizing: "border-box" }}><Calendar size={14} />Agregar al calendario</a>
               <button onClick={onClose} style={{ marginTop: 8, background: "#111827", color: "#FFF", borderRadius: 12, height: 44, width: "100%", fontSize: 13, fontWeight: 600 }}>Listo</button>
             </div>
           ) : sheet.kind === "book" ? (
@@ -295,6 +296,14 @@ function BottomSheet({ sheet, onClose, onConfirm, onCancelBook, occ }: { sheet: 
 function icsHref(c: InstitutionClass) {
   const s = `${c.date.replace(/-/g, "")}T${c.start.replace(":", "")}00`;
   const e = `${c.date.replace(/-/g, "")}T${endTime({ start: c.start, duration: c.durationMinutes }).replace(":", "")}00`;
-  const body = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nSUMMARY:${c.name}\nDTSTART:${s}\nDTEND:${e}\nLOCATION:${c.room ?? ""}\nEND:VEVENT\nEND:VCALENDAR`;
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(body)}`;
+  const q = new URLSearchParams({ title: c.name, start: s, end: e, ...(c.room ? { location: c.room } : {}) });
+  return `/api/ics?${q.toString()}`;
+}
+
+/** In the iOS/Android app the calendar file opens in the system browser, which shows the phone's "Add to calendar". */
+function openInCalendar(e: React.MouseEvent<HTMLAnchorElement>) {
+  if (!isNativeApp()) return;
+  e.preventDefault();
+  const url = new URL(e.currentTarget.getAttribute("href") ?? "", window.location.origin).toString();
+  import("@capacitor/browser").then(({ Browser }) => Browser.open({ url })).catch(() => {});
 }

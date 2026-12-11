@@ -47,6 +47,7 @@ import { Route as TimerRouteImport } from './routes/timer'
 import { Route as WellnessRouteImport } from './routes/wellness'
 import { Route as AdminVideosRouteImport } from './routes/admin.videos'
 import { Route as ApiGoogleOauthCallbackRouteImport } from './routes/api.google-oauth-callback'
+import { Route as ApiIcsRouteImport } from './routes/api.ics'
 import { Route as ApiMpOauthCallbackRouteImport } from './routes/api.mp-oauth-callback'
 import { Route as ApiMpWebhookRouteImport } from './routes/api.mp-webhook'
 import { Route as ApiPushDispatchRouteImport } from './routes/api.push-dispatch'
@@ -262,6 +263,11 @@ const ApiGoogleOauthCallbackRoute = ApiGoogleOauthCallbackRouteImport.update({
   path: '/api/google-oauth-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiIcsRoute = ApiIcsRouteImport.update({
+  id: '/api/ics',
+  path: '/api/ics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMpOauthCallbackRoute = ApiMpOauthCallbackRouteImport.update({
   id: '/api/mp-oauth-callback',
   path: '/api/mp-oauth-callback',
@@ -423,6 +429,7 @@ export interface FileRoutesByFullPath {
   '/wellness': typeof WellnessRoute
   '/admin/videos': typeof AdminVideosRoute
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
+  '/api/ics': typeof ApiIcsRoute
   '/api/mp-oauth-callback': typeof ApiMpOauthCallbackRoute
   '/api/mp-webhook': typeof ApiMpWebhookRoute
   '/api/push-dispatch': typeof ApiPushDispatchRoute
@@ -486,6 +493,7 @@ export interface FileRoutesByTo {
   '/wellness': typeof WellnessRoute
   '/admin/videos': typeof AdminVideosRoute
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
+  '/api/ics': typeof ApiIcsRoute
   '/api/mp-oauth-callback': typeof ApiMpOauthCallbackRoute
   '/api/mp-webhook': typeof ApiMpWebhookRoute
   '/api/push-dispatch': typeof ApiPushDispatchRoute
@@ -551,6 +559,7 @@ export interface FileRoutesById {
   '/wellness': typeof WellnessRoute
   '/admin/videos': typeof AdminVideosRoute
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
+  '/api/ics': typeof ApiIcsRoute
   '/api/mp-oauth-callback': typeof ApiMpOauthCallbackRoute
   '/api/mp-webhook': typeof ApiMpWebhookRoute
   '/api/push-dispatch': typeof ApiPushDispatchRoute
@@ -617,6 +626,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/admin/videos'
     | '/api/google-oauth-callback'
+    | '/api/ics'
     | '/api/mp-oauth-callback'
     | '/api/mp-webhook'
     | '/api/push-dispatch'
@@ -680,6 +690,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/admin/videos'
     | '/api/google-oauth-callback'
+    | '/api/ics'
     | '/api/mp-oauth-callback'
     | '/api/mp-webhook'
     | '/api/push-dispatch'
@@ -744,6 +755,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/admin/videos'
     | '/api/google-oauth-callback'
+    | '/api/ics'
     | '/api/mp-oauth-callback'
     | '/api/mp-webhook'
     | '/api/push-dispatch'
@@ -809,6 +821,7 @@ export interface RootRouteChildren {
   WellnessRoute: typeof WellnessRoute
   AdminVideosRoute: typeof AdminVideosRoute
   ApiGoogleOauthCallbackRoute: typeof ApiGoogleOauthCallbackRoute
+  ApiIcsRoute: typeof ApiIcsRoute
   ApiMpOauthCallbackRoute: typeof ApiMpOauthCallbackRoute
   ApiMpWebhookRoute: typeof ApiMpWebhookRoute
   ApiPushDispatchRoute: typeof ApiPushDispatchRoute
@@ -1101,6 +1114,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGoogleOauthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ics': {
+      id: '/api/ics'
+      path: '/api/ics'
+      fullPath: '/api/ics'
+      preLoaderRoute: typeof ApiIcsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mp-oauth-callback': {
       id: '/api/mp-oauth-callback'
       path: '/api/mp-oauth-callback'
@@ -1323,6 +1343,7 @@ const rootRouteChildren: RootRouteChildren = {
   WellnessRoute: WellnessRoute,
   AdminVideosRoute: AdminVideosRoute,
   ApiGoogleOauthCallbackRoute: ApiGoogleOauthCallbackRoute,
+  ApiIcsRoute: ApiIcsRoute,
   ApiMpOauthCallbackRoute: ApiMpOauthCallbackRoute,
   ApiMpWebhookRoute: ApiMpWebhookRoute,
   ApiPushDispatchRoute: ApiPushDispatchRoute,

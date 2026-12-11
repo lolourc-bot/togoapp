@@ -5,6 +5,7 @@ import { ActivityFeed } from "../ActivityFeed";
 import { UrgentCard } from "../RightPanel";
 import { LoadControlCard } from "../LoadControlCard";
 import type { FeedItem } from "@/lib/dashboard";
+import { msg, useT } from "@/lib/i18n";
 
 /**
  * Before/after slider. "Con TOGO" is the coach's real home (ActivityFeed, UrgentCard, LoadControlCard with
@@ -16,10 +17,10 @@ const LANDSCAPE = { w: 1100, h: 600 };
 const PORTRAIT = { w: 600, h: 820 };
 
 const FEED: FeedItem[] = [
-  { athleteId: "d1", athleteName: "Martina López", sessionName: "Fuerza tren inferior", timeAgo: "hace 12 min", blocks: 3, minutes: 50, feelingLabel: "Excelente" },
-  { athleteId: "d3", athleteName: "Sofía Díaz", sessionName: "Pasadas 6×400", timeAgo: "hace 1 h", blocks: 2, minutes: 55, feelingLabel: "Bien" },
-  { athleteId: "d2", athleteName: "Juan Pérez", sessionName: "Rodaje Z2", timeAgo: "hace 3 h", blocks: 1, minutes: 45, feelingLabel: "Difícil" },
-  { athleteId: "d5", athleteName: "Lucía Fernández", sessionName: "Fuerza tren superior", timeAgo: "ayer", blocks: 3, minutes: 45, feelingLabel: "Bien" },
+  { athleteId: "d1", athleteName: "Martina López", sessionName: msg("Fuerza tren inferior"), timeAgo: msg("hace 12 min"), blocks: 3, minutes: 50, feelingLabel: msg("Excelente") },
+  { athleteId: "d3", athleteName: "Sofía Díaz", sessionName: msg("Pasadas 6×400"), timeAgo: msg("hace 1 h"), blocks: 2, minutes: 55, feelingLabel: msg("Bien") },
+  { athleteId: "d2", athleteName: "Juan Pérez", sessionName: msg("Rodaje Z2"), timeAgo: msg("hace 3 h"), blocks: 1, minutes: 45, feelingLabel: msg("Difícil") },
+  { athleteId: "d5", athleteName: "Lucía Fernández", sessionName: msg("Fuerza tren superior"), timeAgo: msg("ayer"), blocks: 3, minutes: 45, feelingLabel: msg("Bien") },
 ];
 const UNPLANNED = [{ id: "d6", name: "Tomás Ruiz" }];
 const LOAD_GROUPS = {
@@ -32,17 +33,19 @@ const LOAD_GROUPS = {
 };
 
 function AfterStage({ portrait }: { portrait: boolean }) {
-  const today = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  const { t, locale } = useT();
+  const feed = FEED.map((f) => ({ ...f, sessionName: t(f.sessionName), timeAgo: t(f.timeAgo), feelingLabel: f.feelingLabel ? t(f.feelingLabel) : f.feelingLabel }));
+  const today = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
   // Same markup as the coach home (routes/index.tsx): TopBar header, then feed + aside. Sidebar left out.
   return (
     <div className="flex h-full flex-col bg-background" style={{ paddingTop: 0 }}>
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface px-6">
-        <h1 className="text-[1.25rem] font-bold text-foreground">Inicio</h1>
+        <h1 className="text-[1.25rem] font-bold text-foreground">{t("Inicio")}</h1>
         {portrait ? null : (
           <div className="flex items-center gap-3">
             <div className="relative w-[220px]">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" />
-              <div className="flex h-9 w-full items-center rounded-md border border-border bg-surface pl-8 pr-3 text-[0.8125rem] text-subtle">Buscar atleta...</div>
+              <div className="flex h-9 w-full items-center rounded-md border border-border bg-surface pl-8 pr-3 text-[0.8125rem] text-subtle">{t("Buscar atleta...")}</div>
             </div>
             <Bell size={18} className="text-muted-foreground" />
             <span className="chip bg-surface-hover text-muted-foreground">{today}</span>
@@ -50,7 +53,7 @@ function AfterStage({ portrait }: { portrait: boolean }) {
         )}
       </header>
       <main className="grid flex-1 gap-5 bg-background p-6" style={{ gridTemplateColumns: portrait ? "1fr" : "1fr 380px" }}>
-        <ActivityFeed items={portrait ? FEED.slice(0, 3) : FEED} />
+        <ActivityFeed items={portrait ? feed.slice(0, 3) : feed} />
         <aside className="flex flex-col gap-4">
           <UrgentCard unplanned={UNPLANNED} />
           {portrait ? null : <LoadControlCard loadGroups={LOAD_GROUPS} />}
@@ -61,30 +64,31 @@ function AfterStage({ portrait }: { portrait: boolean }) {
 }
 
 const SHEET = [
-  ["Atleta", "Lun", "Mar", "Mié", "Pagó?"],
-  ["Martina", "Sent 4x8??", "trote 40'", "#REF!", "sí (transf)"],
-  ["Juan", "ver audio", "—", "Pecho+tri", "???"],
-  ["Sofi", "Pasadas", "#REF!", "copiar de sem 2", "debe oct"],
-  ["Tomás", "lesión?", "", "", "#¡VALOR!"],
-  ["Lucía", "Fuerza", "Fuerza", "=B5*1,1", "sí"],
-  ["Nico (nuevo)", "", "", "", ""],
+  [msg("Atleta"), msg("Lun"), msg("Mar"), msg("Mié"), msg("Pagó?")],
+  ["Martina", msg("Sent 4x8??"), msg("trote 40'"), "#REF!", msg("sí (transf)")],
+  ["Juan", msg("ver audio"), "—", msg("Pecho+tri"), "???"],
+  ["Sofi", msg("Pasadas"), "#REF!", msg("copiar de sem 2"), msg("debe oct")],
+  ["Tomás", msg("lesión?"), "", "", msg("#¡VALOR!")],
+  ["Lucía", msg("Fuerza"), msg("Fuerza"), "=B5*1,1", msg("sí")],
+  [msg("Nico (nuevo)"), "", "", "", ""],
 ];
 
 const CHAT: { me?: boolean; text: string; time: string }[] = [
-  { text: "profe mañana q hago??", time: "22:41" },
-  { text: "no me llegó la planilla 😅", time: "22:43" },
-  { me: true, text: "te la mando de nuevo", time: "23:05" },
-  { text: "¿era 4x8 o 3x10?", time: "23:12" },
-  { text: "hoy no puedo, ¿lo paso al jueves?", time: "07:02" },
-  { text: "te transferí, va el comprobante", time: "07:30" },
+  { text: msg("profe mañana q hago??"), time: "22:41" },
+  { text: msg("no me llegó la planilla 😅"), time: "22:43" },
+  { me: true, text: msg("te la mando de nuevo"), time: "23:05" },
+  { text: msg("¿era 4x8 o 3x10?"), time: "23:12" },
+  { text: msg("hoy no puedo, ¿lo paso al jueves?"), time: "07:02" },
+  { text: msg("te transferí, va el comprobante"), time: "07:30" },
 ];
 
 function BeforeStage({ portrait }: { portrait: boolean }) {
+  const { t } = useT();
   const sheet = (
     <div className="overflow-hidden rounded-[10px] border border-[#D1D5DB] bg-white shadow-[0_10px_30px_rgba(127,29,29,0.12)]">
       <div className="flex items-center gap-2 bg-[#1D6F42] px-3 py-1.5 text-[12px] font-medium text-white">
-        <FileSpreadsheet size={14} /> plan_FINAL_v3 (2) - copia.xlsx
-        <span className="ml-auto text-[10px] text-white/70">Solo lectura · versión de otro dispositivo</span>
+        <FileSpreadsheet size={14} /> {t("plan_FINAL_v3 (2) - copia.xlsx")}
+        <span className="ml-auto text-[10px] text-white/70">{t("Solo lectura · versión de otro dispositivo")}</span>
       </div>
       <div className="grid text-[12px]" style={{ gridTemplateColumns: "28px 1.2fr 1fr 1fr 1.2fr 1fr" }}>
         <span className="border-b border-r border-[#E5E7EB] bg-[#F3F4F6]" />
@@ -103,7 +107,7 @@ function BeforeStage({ portrait }: { portrait: boolean }) {
                   key={`${r}-${c}`}
                   className={`truncate border-b border-r border-[#E5E7EB] px-1.5 py-1 ${head ? "font-semibold text-[#111827]" : "text-[#374151]"} ${err ? "font-semibold text-[#DC2626]" : ""} ${hl ? "bg-[#FEF08A]" : ""}`}
                 >
-                  {cell}
+                  {t(cell)}
                 </span>
               );
             })}
@@ -118,8 +122,8 @@ function BeforeStage({ portrait }: { portrait: boolean }) {
       <div className="flex items-center gap-2.5 bg-[#008069] px-3 py-2 text-white">
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/25 text-[11px] font-bold">A</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold">Alumnos 2026 🏃‍♂️💪</span>
-          <span className="block truncate text-[10px] text-white/80">Juan, Martina, Sofi, Tomás y 14 más</span>
+          <span className="block truncate text-[13px] font-semibold">{t("Alumnos 2026 🏃‍♂️💪")}</span>
+          <span className="block truncate text-[10px] text-white/80">{t("Juan, Martina, Sofi, Tomás y 14 más")}</span>
         </span>
         <Video size={15} />
         <Phone size={14} />
@@ -132,34 +136,34 @@ function BeforeStage({ portrait }: { portrait: boolean }) {
               m.me ? "self-end bg-[#D9FDD3]" : "self-start bg-white"
             }`}
           >
-            {m.text}
+            {t(m.text)}
             <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] text-[#667781]">
               {m.time}
               {m.me ? <CheckCheck size={12} className="text-[#53BDEB]" /> : null}
             </span>
           </div>
         ))}
-        <span className="mx-auto mt-1 rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[11px] font-bold text-white">47 mensajes sin leer</span>
+        <span className="mx-auto mt-1 rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[11px] font-bold text-white">{t("47 mensajes sin leer")}</span>
       </div>
     </div>
   );
 
   const receipt = (
     <div className="w-[210px] rotate-[4deg] rounded-[10px] border border-[#E5E7EB] bg-white p-3 shadow-[0_12px_30px_rgba(0,0,0,0.15)]">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">Comprobante de transferencia</span>
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">{t("Comprobante de transferencia")}</span>
       <span className="mt-1 block text-[20px] font-extrabold text-[#111827]">$25.000</span>
-      <span className="block text-[11px] text-[#6B7280]">De: M. L. · CVU …4821</span>
-      <span className="mt-1.5 inline-block rounded bg-[#FEE2E2] px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C]">¿de quién era este?</span>
+      <span className="block text-[11px] text-[#6B7280]">{t("De: M. L. · CVU …4821")}</span>
+      <span className="mt-1.5 inline-block rounded bg-[#FEE2E2] px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C]">{t("¿de quién era este?")}</span>
     </div>
   );
 
   const note = (
     <div className="w-[170px] -rotate-[5deg] bg-[#FDE68A] p-3 font-[cursive] text-[13px] leading-snug text-[#78350F] shadow-[0_10px_24px_rgba(0,0,0,0.18)]">
-      cobrar a Juan!!
+      {t("cobrar a Juan!!")}
       <br />
-      Sofi debe oct
+      {t("Sofi debe oct")}
       <br />
-      pasar plan a Nico
+      {t("pasar plan a Nico")}
     </div>
   );
 
@@ -176,9 +180,9 @@ function BeforeStage({ portrait }: { portrait: boolean }) {
   }
   const reminder = (
     <div className="w-[260px] rounded-[14px] border border-white/70 bg-white/90 p-3 shadow-[0_12px_30px_rgba(0,0,0,0.14)]">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">Recordatorio · atrasado</span>
-      <span className="mt-1 block text-[13px] font-semibold text-[#111827]">Cobrar cuotas de noviembre</span>
-      <span className="block text-[11px] text-[#DC2626]">Faltan 5 de 18 alumnos</span>
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">{t("Recordatorio · atrasado")}</span>
+      <span className="mt-1 block text-[13px] font-semibold text-[#111827]">{t("Cobrar cuotas de noviembre")}</span>
+      <span className="block text-[11px] text-[#DC2626]">{t("Faltan 5 de 18 alumnos")}</span>
     </div>
   );
   // Busy across the whole stage, with the chat straddling the middle so it shows at any handle position.
@@ -207,12 +211,13 @@ function Stage({ size, scale, children }: { size: { w: number; h: number }; scal
 }
 
 const COMPARE = [
-  ["Planillas que nadie actualiza", "Programas en el Lab, por semana"],
-  ["Mensajes perdidos en WhatsApp", "Comentarios y mensajes dentro de TOGO"],
-  ["Perseguir transferencias", "Cuotas cobradas automáticamente"],
+  [msg("Planillas que nadie actualiza"), msg("Programas en el Lab, por semana")],
+  [msg("Mensajes perdidos en WhatsApp"), msg("Comentarios y mensajes dentro de TOGO")],
+  [msg("Perseguir transferencias"), msg("Cuotas cobradas automáticamente")],
 ] as const;
 
 export function BeforeAfter() {
+  const { t } = useT();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1100);
   // Handle position from the left: TOGO is revealed on the left, the mess fills the rest (starts at 5%).
@@ -260,7 +265,7 @@ export function BeforeAfter() {
           <span className="h-3 w-3 rounded-full bg-[#E2E8F0]" />
           <span className="h-3 w-3 rounded-full bg-[#E2E8F0]" />
           <span className="mx-auto hidden h-6 w-[280px] items-center justify-center rounded-md border border-[#E2E8F0] bg-white text-[11px] text-[#6B7280] sm:flex">
-            Tu semana como coach
+            {t("Tu semana como coach")}
           </span>
         </div>
         <div
@@ -292,7 +297,7 @@ export function BeforeAfter() {
           >
             <button
               type="button"
-              aria-label="Deslizar comparación"
+              aria-label={t("Deslizar comparación")}
               onKeyDown={(e) => {
                 touched.current = true;
                 if (e.key === "ArrowLeft") setPos((p) => Math.max(0, p - 5));
@@ -308,17 +313,17 @@ export function BeforeAfter() {
             className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-[#0272B7] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(2,114,183,0.35)] transition-opacity"
             style={{ opacity: pos > 20 ? 1 : 0 }}
           >
-            Con TOGO
+            {t("Con TOGO")}
           </span>
           <span
             className="pointer-events-none absolute bottom-4 right-4 rounded-full bg-[#011726] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(1,23,38,0.3)] transition-opacity"
             style={{ opacity: pos < 80 ? 1 : 0 }}
           >
-            Con Excel y WhatsApp
+            {t("Con Excel y WhatsApp")}
           </span>
           {pos < 12 && (
             <span className="pointer-events-none absolute left-[calc(5%+34px)] top-1/2 -translate-y-1/2 rounded-full bg-[#011726] px-3 py-1.5 text-[12px] font-semibold text-white shadow-lg">
-              Deslizá para ver TOGO →
+              {t("Deslizá para ver TOGO →")}
             </span>
           )}
         </div>
@@ -327,10 +332,10 @@ export function BeforeAfter() {
       <div className="grid gap-3 md:grid-cols-3">
         {COMPARE.map(([before, after]) => (
           <div key={before} className="flex flex-col gap-2 rounded-[14px] border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(1,23,38,0.04),0_8px_24px_rgba(1,23,38,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgba(2,114,183,0.14)]">
-            <span className="text-[13px] text-[#9CA3AF] line-through decoration-[#DC2626]/60">{before}</span>
+            <span className="text-[13px] text-[#9CA3AF] line-through decoration-[#DC2626]/60">{t(before)}</span>
             <span className="flex items-center gap-2 text-[14px] font-semibold text-[#011726]">
               <ArrowRight size={15} className="shrink-0 text-[#0272B7]" />
-              {after}
+              {t(after)}
             </span>
           </div>
         ))}

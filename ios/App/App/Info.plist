@@ -66,5 +66,13 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>TOGO usa el micrófono para que le dictes tus sesiones a Toguito.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>TOGO convierte en texto lo que le dictás a Toguito para armar tus sesiones.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>TOGO usa la cámara para que saques fotos de perfil o grabes videos de ejercicios.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>TOGO accede a tus fotos para que elijas tu foto de perfil o subas videos de ejercicios.</string>
 </dict>
 </plist>

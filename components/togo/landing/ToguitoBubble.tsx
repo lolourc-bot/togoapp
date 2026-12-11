@@ -3,18 +3,20 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, X } from "@/components/togo/icons";
 import { askToguitoPublic, type PublicToguitoMessage } from "@/lib/toguito-public";
 import type { ToguitoQA } from "./Interactive";
+import { msg, useT } from "@/lib/i18n";
 
 /**
  * Floating Toguito for landing visitors. Suggested questions answer instantly from `qa`; anything typed goes to
  * the public Toguito (Claude) with the conversation so far. A small "¿Dudas?" nudge shows once after a while.
  */
 
-const GREETING = "¡Hola! Soy Toguito 🐺 ¿Tenés alguna duda sobre TOGO? Preguntame lo que quieras.";
+const GREETING = msg("¡Hola! Soy Toguito 🐺 ¿Tenés alguna duda sobre TOGO? Preguntame lo que quieras.");
 
 export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () => void }) {
+  const { t, lang } = useT();
   const [open, setOpen] = useState(false);
   const [nudge, setNudge] = useState(false);
-  const [messages, setMessages] = useState<PublicToguitoMessage[]>([{ role: "assistant", content: GREETING }]);
+  const [messages, setMessages] = useState<PublicToguitoMessage[]>(() => [{ role: "assistant", content: t(GREETING) }]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -54,9 +56,9 @@ export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () 
     setMessages(next);
     setInput("");
     setLoading(true);
-    askToguitoPublic({ data: { messages: next } })
+    askToguitoPublic({ data: { messages: next, lang } })
       .then((res) => setMessages((m) => [...m, { role: "assistant", content: res.text }]))
-      .catch(() => setMessages((m) => [...m, { role: "assistant", content: "Tuve un problema para responder. Probá de nuevo." }]))
+      .catch(() => setMessages((m) => [...m, { role: "assistant", content: t("Tuve un problema para responder. Probá de nuevo.") }]))
       .finally(() => setLoading(false));
   };
 
@@ -73,7 +75,7 @@ export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () 
             style={{ transformOrigin: "bottom right" }}
             className="flex h-[min(540px,calc(100dvh-120px))] w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-[20px] border border-[#E2E8F0] bg-white shadow-[0_2px_6px_rgba(1,23,38,0.06),0_30px_80px_rgba(1,23,38,0.22)]"
             role="dialog"
-            aria-label="Chat con Toguito"
+            aria-label={t("Chat con Toguito")}
           >
             <div className="flex items-center gap-3 bg-[linear-gradient(135deg,#0272B7,#015A92)] px-4 py-3 text-white">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.15)]">
@@ -82,12 +84,12 @@ export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () 
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-bold leading-tight">Toguito</div>
                 <div className="flex items-center gap-1.5 text-[11.5px] text-white/80">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#4ADE80]" /> Respondo al instante
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#4ADE80]" /> {t("Respondo al instante")}
                 </div>
               </div>
               <button
                 type="button"
-                aria-label="Cerrar"
+                aria-label={t("Cerrar")}
                 onClick={toggle}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition hover:bg-white/15 hover:text-white"
               >
@@ -142,7 +144,7 @@ export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () 
                   onClick={onSignUp}
                   className="mt-1 self-start rounded-full bg-[#E8F3FA] px-3 py-1.5 text-[12.5px] font-semibold text-[#0272B7] transition hover:bg-[#0272B7] hover:text-white"
                 >
-                  Empezar gratis →
+                  {t("Empezar gratis")} →
                 </button>
               ) : null}
             </div>
@@ -159,13 +161,13 @@ export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () 
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 maxLength={800}
-                placeholder="Escribile a Toguito…"
-                aria-label="Mensaje para Toguito"
+                placeholder={t("Escribile a Toguito…")}
+                aria-label={t("Mensaje para Toguito")}
                 className="h-10 min-w-0 flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-[14px] text-[#011726] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#0272B7] focus:bg-white"
               />
               <button
                 type="submit"
-                aria-label="Enviar"
+                aria-label={t("Enviar")}
                 disabled={loading || !input.trim()}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0272B7] text-white shadow-[0_4px_12px_rgba(2,114,183,0.3)] transition hover:brightness-110 disabled:opacity-40 disabled:shadow-none"
               >
@@ -191,11 +193,11 @@ export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () 
                 onClick={toggle}
                 className="rounded-[14px] rounded-br-[4px] border border-[#E2E8F0] bg-white px-4 py-2.5 text-left text-[13.5px] font-semibold text-[#011726] shadow-[0_12px_32px_rgba(1,23,38,0.14)]"
               >
-                ¿Dudas? Preguntale a Toguito 👋
+                {t("¿Dudas? Preguntale a Toguito 👋")}
               </button>
               <button
                 type="button"
-                aria-label="Ocultar"
+                aria-label={t("Ocultar")}
                 onClick={() => setNudge(false)}
                 className="absolute -left-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#6B7280] shadow-sm hover:text-[#011726]"
               >
@@ -206,7 +208,7 @@ export function ToguitoBubble({ qa, onSignUp }: { qa: ToguitoQA[]; onSignUp: () 
         </AnimatePresence>
         <motion.button
           type="button"
-          aria-label={open ? "Cerrar chat con Toguito" : "Abrir chat con Toguito"}
+          aria-label={open ? t("Cerrar chat con Toguito") : t("Abrir chat con Toguito")}
           onClick={toggle}
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
