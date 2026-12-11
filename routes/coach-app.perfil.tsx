@@ -5,6 +5,8 @@ import { LogOut } from "@/components/togo/icons";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { supabase } from "@/lib/supabase";
+import { deleteCurrentAccount } from "@/lib/account-deletion";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/coach-app/perfil")({
   head: () => ({ meta: [{ title: "Perfil · TOGO" }] }),
@@ -16,6 +18,8 @@ function CoachAppPerfil() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -74,7 +78,42 @@ function CoachAppPerfil() {
         >
           <LogOut size={14} /> Cerrar sesión
         </button>
+
+        <button
+          type="button"
+          onClick={() => setConfirmDelete(true)}
+          style={{ marginTop: 18, background: "none", border: 0, color: "#94A3B8", fontSize: 12, textDecoration: "underline", cursor: "pointer" }}
+        >
+          Eliminar mi cuenta
+        </button>
       </div>
+
+      {confirmDelete ? (
+        <div className="absolute inset-0 flex flex-col justify-end" style={{ background: "rgba(17,24,39,0.5)", zIndex: 200 }} onClick={() => !deleting && setConfirmDelete(false)}>
+          <div style={{ background: "#FFF", borderRadius: "20px 20px 0 0", padding: "24px 20px calc(28px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontSize: 16, fontWeight: 600, color: "#111827", textAlign: "center" }}>¿Querés eliminar tu cuenta?</div>
+            <div style={{ fontSize: 13, color: "#64748B", textAlign: "center", marginTop: 8 }}>
+              Se borran tu cuenta, tus atletas, programas, equipos y mensajes, y se cancela tu suscripción a TOGO. No se puede deshacer.
+            </div>
+            <div className="flex flex-col" style={{ gap: 8, marginTop: 20 }}>
+              <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} style={{ height: 46, borderRadius: 12, border: "1px solid #E2E8F0", background: "#FFF", fontSize: 14, fontWeight: 500, color: "#374151", cursor: "pointer" }}>Cancelar</button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => {
+                  setDeleting(true);
+                  deleteCurrentAccount()
+                    .then(() => navigate({ to: "/coach-app/ingresar" }))
+                    .catch((e: Error) => { toast.error(e.message); setDeleting(false); });
+                }}
+                style={{ height: 46, borderRadius: 12, border: 0, background: "#EF4444", fontSize: 14, fontWeight: 600, color: "#FFF", cursor: "pointer", opacity: deleting ? 0.6 : 1 }}
+              >
+                {deleting ? "Eliminando…" : "Eliminar definitivamente"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <CoachAppBottomNav active="Perfil" />
     </PhoneFrame>

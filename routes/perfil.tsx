@@ -1,3 +1,4 @@
+import { deleteCurrentAccount } from "@/lib/account-deletion";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -7,7 +8,7 @@ import { AthleteBottomNav, useHasCoach } from "@/components/togo/AthleteBottomNa
 import { useUserContext } from "@/lib/user-context";
 import { useMyCoachRequest } from "@/components/togo/CoachPlanRequest";
 import { useMyMemberships } from "@/lib/my-institution";
-import { fetchAthleteProfile, updateAthleteProfile, deleteAthleteAccount, type AthleteProfile } from "@/lib/profile";
+import { fetchAthleteProfile, updateAthleteProfile, type AthleteProfile } from "@/lib/profile";
 import { fetchAthleteProgress, computeProfileStats } from "@/lib/athlete-progress";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { supabase } from "@/lib/supabase";
@@ -356,11 +357,9 @@ function AthleteProfile() {
                 <button onClick={() => setConfirmDel(false)} style={{ height: 46, borderRadius: 12, border: "1px solid #E2E8F0", background: "#FFF", fontSize: 14, fontWeight: 500, color: "#374151", cursor: "pointer" }}>Cancelar</button>
                 <button
                   onClick={() => {
-                    if (!athleteId) { navigate({ to: "/ingresar-atleta" }); return; }
-                    deleteAthleteAccount(athleteId)
-                      .then(() => supabase.auth.signOut())
+                    deleteCurrentAccount()
                       .then(() => navigate({ to: "/ingresar-atleta" }))
-                      .catch(() => toast.error("No se pudo eliminar la cuenta"));
+                      .catch((e: Error) => toast.error(e.message));
                   }}
                   style={{ height: 46, borderRadius: 12, border: 0, background: "#EF4444", fontSize: 14, fontWeight: 500, color: "#FFF", cursor: "pointer" }}
                 >

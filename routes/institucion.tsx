@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+import { deleteCurrentAccount } from "@/lib/account-deletion";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { toast as sonnerToast } from "sonner";
 import { useNative } from "@/lib/native";
@@ -1938,6 +1940,41 @@ function InstitutionIntegrationsSection({ institutionId, canWrite }: { instituti
   );
 }
 
+/** Deletes this login (and, for the owner, the club/gym with everything in it). Required by the App Store. */
+function DeleteAccountButton() {
+  const [step, setStep] = useState<"idle" | "confirm" | "deleting">("idle");
+  if (step === "idle") {
+    return (
+      <button type="button" onClick={() => setStep("confirm")} style={{ marginTop: 16, padding: "4px 12px", background: "none", border: 0, textAlign: "left", fontSize: 12, color: "#94A3B8", textDecoration: "underline", cursor: "pointer" }}>
+        Eliminar mi cuenta
+      </button>
+    );
+  }
+  return (
+    <div style={{ marginTop: 16, padding: 12, borderRadius: 10, border: "1px solid #FEE2E2", background: "#FFF5F5" }}>
+      <p style={{ fontSize: 12, color: "#B91C1C", lineHeight: 1.4 }}>
+        Se borra tu cuenta y, si sos el dueño, la institución con sus socios, equipos y datos, y se cancela la suscripción a TOGO. No se puede deshacer.
+      </p>
+      <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+        <button type="button" disabled={step === "deleting"} onClick={() => setStep("idle")} style={{ flex: 1, height: 32, borderRadius: 8, border: "1px solid #E2E8F0", background: "#FFF", fontSize: 12, cursor: "pointer" }}>Cancelar</button>
+        <button
+          type="button"
+          disabled={step === "deleting"}
+          onClick={() => {
+            setStep("deleting");
+            deleteCurrentAccount()
+              .then(() => { window.location.href = "/"; })
+              .catch((e: Error) => { toast.error(e.message); setStep("confirm"); });
+          }}
+          style={{ flex: 1, height: 32, borderRadius: 8, border: 0, background: "#EF4444", color: "#FFF", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+        >
+          {step === "deleting" ? "Eliminando…" : "Eliminar"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: { institution: Institution; onSaved: (i: Institution) => void; section: string; setSection: (s: string) => void; canWrite: boolean }) {
   // Clubs don't collect fees through TOGO, so the Caja (member payments) section is gym-only.
   const sections = ["Institución", "Suscripción", "Accesos y roles", "Notificaciones", "Integraciones", ...(institution.mode === "gym" ? ["Caja"] : [])];
@@ -1949,6 +1986,7 @@ function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: 
           <button key={s} onClick={() => setSection(s)} className={section === s ? "" : "hover:bg-slate-50"} style={{ textAlign: "left", padding: "8px 12px", borderRadius: 8, border: 0, cursor: "pointer", fontSize: 13, fontWeight: section === s ? 600 : 500, color: section === s ? "#111827" : "#374151", background: section === s ? "#F1F5F9" : "transparent" }}>{s}</button>
         ))}
         <LanguagePicker className="mt-4 px-3" />
+        <DeleteAccountButton />
       </nav>
       <div style={{ flex: 1, padding: "28px 32px 32px" }}>
         <h1 style={{ fontSize: 22, fontWeight: 800, color: "#111827", marginBottom: 20 }}>{section}</h1>

@@ -1,3 +1,4 @@
+import { deleteCurrentAccount } from "@/lib/account-deletion";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { useEffect, useState } from "react";
 import { useNative } from "@/lib/native";
@@ -243,6 +244,7 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
   const [moneda, setMoneda] = useState("ARS $");
   const [zona, setZona] = useState("América/Buenos Aires (UTC-3)");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!coachId) return;
@@ -510,26 +512,25 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
             Eliminar cuenta
           </p>
           <p style={{ fontSize: 13, color: "#64748B", marginBottom: 20 }}>
-            Borrar tu cuenta elimina en cascada todos tus atletas, programas y equipos — todavía no lo podemos hacer automáticamente desde acá. Escribinos a soporte para procesarlo.
+            Se borran tu cuenta, tus atletas, programas, equipos y mensajes, y se cancela tu suscripción a TOGO. No se puede deshacer.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-            <button type="button" style={SMALL_BUTTON} onClick={() => setConfirmDelete(false)}>
-              Cerrar
+            <button type="button" style={SMALL_BUTTON} disabled={deleting} onClick={() => setConfirmDelete(false)}>
+              Cancelar
             </button>
-            <a
-              href="mailto:togo.training@gmail.com"
-              style={{
-                background: "#EF4444",
-                color: "#FFFFFF",
-                borderRadius: 8,
-                padding: "6px 14px",
-                fontSize: 12,
-                fontWeight: 600,
-                textDecoration: "none",
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => {
+                setDeleting(true);
+                deleteCurrentAccount()
+                  .then(() => { window.location.href = "/"; })
+                  .catch((e: Error) => { toast.error(e.message); setDeleting(false); });
               }}
+              style={{ background: "#EF4444", color: "#FFFFFF", borderRadius: 8, padding: "6px 14px", fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", opacity: deleting ? 0.6 : 1 }}
             >
-              Escribir a soporte
-            </a>
+              {deleting ? "Eliminando…" : "Eliminar definitivamente"}
+            </button>
           </div>
         </Modal>
       ) : null}

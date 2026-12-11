@@ -54,8 +54,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
@@ -74,5 +72,11 @@
 	<string>TOGO usa la cámara para que saques fotos de perfil o grabes videos de ejercicios.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>TOGO accede a tus fotos para que elijas tu foto de perfil o subas videos de ejercicios.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
