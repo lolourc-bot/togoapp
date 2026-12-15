@@ -16,6 +16,7 @@ import { Route as AyudaRouteImport } from './routes/ayuda'
 import { Route as BajaRouteImport } from './routes/baja'
 import { Route as BibliotecaRouteImport } from './routes/biblioteca'
 import { Route as BienestarRouteImport } from './routes/bienestar'
+import { Route as BienvenidaRouteImport } from './routes/bienvenida'
 import { Route as CelebracionRouteImport } from './routes/celebracion'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ClasesRouteImport } from './routes/clases'
@@ -106,6 +107,11 @@ const BibliotecaRoute = BibliotecaRouteImport.update({
 const BienestarRoute = BienestarRouteImport.update({
   id: '/bienestar',
   path: '/bienestar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BienvenidaRoute = BienvenidaRouteImport.update({
+  id: '/bienvenida',
+  path: '/bienvenida',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CelebracionRoute = CelebracionRouteImport.update({
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/baja': typeof BajaRoute
   '/biblioteca': typeof BibliotecaRoute
   '/bienestar': typeof BienestarRoute
+  '/bienvenida': typeof BienvenidaRoute
   '/celebracion': typeof CelebracionRoute
   '/chat': typeof ChatRouteWithChildren
   '/clases': typeof ClasesRoute
@@ -463,6 +470,7 @@ export interface FileRoutesByTo {
   '/baja': typeof BajaRoute
   '/biblioteca': typeof BibliotecaRoute
   '/bienestar': typeof BienestarRoute
+  '/bienvenida': typeof BienvenidaRoute
   '/celebracion': typeof CelebracionRoute
   '/clases': typeof ClasesRoute
   '/coach-acceso': typeof CoachAccesoRoute
@@ -528,6 +536,7 @@ export interface FileRoutesById {
   '/baja': typeof BajaRoute
   '/biblioteca': typeof BibliotecaRoute
   '/bienestar': typeof BienestarRoute
+  '/bienvenida': typeof BienvenidaRoute
   '/celebracion': typeof CelebracionRoute
   '/chat': typeof ChatRouteWithChildren
   '/clases': typeof ClasesRoute
@@ -595,6 +604,7 @@ export interface FileRouteTypes {
     | '/baja'
     | '/biblioteca'
     | '/bienestar'
+    | '/bienvenida'
     | '/celebracion'
     | '/chat'
     | '/clases'
@@ -660,6 +670,7 @@ export interface FileRouteTypes {
     | '/baja'
     | '/biblioteca'
     | '/bienestar'
+    | '/bienvenida'
     | '/celebracion'
     | '/clases'
     | '/coach-acceso'
@@ -724,6 +735,7 @@ export interface FileRouteTypes {
     | '/baja'
     | '/biblioteca'
     | '/bienestar'
+    | '/bienvenida'
     | '/celebracion'
     | '/chat'
     | '/clases'
@@ -790,6 +802,7 @@ export interface RootRouteChildren {
   BajaRoute: typeof BajaRoute
   BibliotecaRoute: typeof BibliotecaRoute
   BienestarRoute: typeof BienestarRoute
+  BienvenidaRoute: typeof BienvenidaRoute
   CelebracionRoute: typeof CelebracionRoute
   ChatRoute: typeof ChatRouteWithChildren
   ClasesRoute: typeof ClasesRoute
@@ -895,6 +908,13 @@ declare module '@tanstack/react-router' {
       path: '/bienestar'
       fullPath: '/bienestar'
       preLoaderRoute: typeof BienestarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bienvenida': {
+      id: '/bienvenida'
+      path: '/bienvenida'
+      fullPath: '/bienvenida'
+      preLoaderRoute: typeof BienvenidaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/celebracion': {
@@ -1312,6 +1332,7 @@ const rootRouteChildren: RootRouteChildren = {
   BajaRoute: BajaRoute,
   BibliotecaRoute: BibliotecaRoute,
   BienestarRoute: BienestarRoute,
+  BienvenidaRoute: BienvenidaRoute,
   CelebracionRoute: CelebracionRoute,
   ChatRoute: ChatRouteWithChildren,
   ClasesRoute: ClasesRoute,
