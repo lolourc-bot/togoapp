@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/togo/BrandLogo";
 import { supabase } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 export const Route = createFileRoute("/coach-app/ingresar")({
   validateSearch: (search: Record<string, unknown>): { modo?: "registro" } =>
@@ -120,6 +121,7 @@ function CoachAppLogin() {
 
   return (
     <PhoneFrame>
+      <NativeBackButton />
       <div className="flex flex-1 flex-col" style={{ overflowY: "auto", overflowX: "hidden" }}>
         {/* Photo header (same photo as the desktop login), fading into the form */}
         <div className="relative shrink-0 overflow-hidden" style={{ height: 300 }}>

@@ -6,6 +6,7 @@ import { Eye, EyeOff, User, Users, Building2 } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { msg, useT } from "@/lib/i18n";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 type LoginSearch = { modo?: "registro" | "invitacion"; rol?: "institucion" };
 
@@ -178,6 +179,7 @@ function LoginPage() {
       {/* Panel izquierdo — esta pantalla es exclusivamente la entrada desktop; la entrada
           mobile tiene su propia pantalla dedicada en /coach-app/ingresar. */}
       <LoginShowcase />
+      <NativeBackButton />
 
       {/* Panel derecho */}
       <div style={{ width: 520, display: "flex", flexDirection: "column", justifyContent: "center", padding: "60px 64px", backgroundColor: "#FFFFFF", overflowY: "auto" }}>

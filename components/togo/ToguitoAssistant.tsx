@@ -140,7 +140,8 @@ export function ToguitoAssistant() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, loading]);
 
-  if (!user) return null;
+  // Not on the "waiting for your coach" screen: there's nothing to ask about yet.
+  if (!user || pathname === "/conectar") return null;
 
   const handleSend = () => {
     const text = input.trim();

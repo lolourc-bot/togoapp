@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { isCoachOrInstitutionAccount } from "@/lib/native";
 import { useT } from "@/lib/i18n";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 /**
  * Links the login to the member record (and its TOGO athlete) and picks the home: gym members land on their
@@ -141,6 +142,7 @@ function MemberLoginPage() {
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#F8FAFC", alignItems: "center", justifyContent: "center" }}>
+      <NativeBackButton />
       <div style={{ width: 420, padding: "48px 40px", backgroundColor: "#FFFFFF", borderRadius: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.08)" }}>
         <div style={{ fontSize: 24, fontWeight: 800, color: "#111827", letterSpacing: -0.5, marginBottom: 4 }}>TOGO</div>
         <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827", marginBottom: 4 }}>

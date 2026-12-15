@@ -52,7 +52,7 @@ function Index() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         // The iOS/Android app has no marketing landing: logged-out people go straight to sign in.
-        if (!session) { if (isNativeApp()) navigate({ to: "/ingresar", replace: true }); return; }
+        if (!session) { if (isNativeApp()) navigate({ to: "/bienvenida", replace: true }); return; }
         const { data: profile } = await supabase.from("profiles").select("role, onboarded").eq("id", session.user.id).maybeSingle();
         if (profile?.role === "institution") { navigate({ to: "/institucion" }); return; }
         // No hay profiles.role para atletas — se resuelven vía su propia fila en athletes

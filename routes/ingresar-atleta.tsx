@@ -7,6 +7,7 @@ import { isCoachOrInstitutionAccount } from "@/lib/native";
 import { sendAthletePasswordReset, activateInvitedAccount } from "@/lib/athlete-invites";
 import { useT } from "@/lib/i18n";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 export const Route = createFileRoute("/ingresar-atleta")({
   component: AthleteLoginPage,
@@ -163,13 +164,14 @@ function AthleteLoginPage() {
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#F8FAFC", alignItems: "center", justifyContent: "center" }}>
+      <NativeBackButton />
       <div style={{ width: 420, padding: "48px 40px", backgroundColor: "#FFFFFF", borderRadius: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.08)" }}>
         <div style={{ fontSize: 24, fontWeight: 800, color: "#111827", letterSpacing: -0.5, marginBottom: 4 }}>TOGO</div>
         <h1 style={{ fontSize: 20, fontWeight: 700, color: "#111827", marginBottom: 4 }}>
           {mode === "login" ? t("Ingresá a tu cuenta") : t("Creá tu cuenta de atleta")}
         </h1>
         <p style={{ fontSize: 13, color: "#6B7280", marginBottom: 28 }}>
-          {mode === "login" ? t("Usá el email que te dio tu entrenador.") : t("Usá el mismo email que le diste a tu entrenador.")}
+          {mode === "login" ? t("Usá el email que te dio tu entrenador.") : t("Si tu coach o tu club ya te cargó, usá ese mismo mail.")}
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -231,7 +233,8 @@ function AthleteLoginPage() {
             onClick={() => { setMode((m) => (m === "login" ? "register" : "login")); setError(""); setInfo(""); }}
             style={{ fontSize: 13, color: "#6B7280", background: "none", border: "none", cursor: "pointer", textAlign: "center" }}
           >
-            {mode === "login" ? t("¿Primera vez? Creá tu cuenta") : t("¿Ya tenés cuenta? Ingresá")}
+            {mode === "login" ? t("¿No tenés cuenta? ") : t("¿Ya tenés cuenta? ")}
+            <span style={{ color: "#111827", fontWeight: 600 }}>{mode === "login" ? t("Registrate gratis") : t("Ingresá")}</span>
           </button>
           <div style={{ display: "flex", justifyContent: "center", marginTop: 8 }}>
             <LanguagePicker />
