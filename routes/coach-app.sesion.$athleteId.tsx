@@ -12,6 +12,7 @@ import type { CalEx, DaySession } from "@/components/togo/AthleteSessionCard";
 import { CircuitModal, circuitTimerLabel, type CircuitConfig } from "@/components/togo/CircuitModal";
 import { AerobicEditor } from "@/components/togo/FieldSessionEditor";
 import { SessionResultView } from "@/components/togo/SessionResultView";
+import { notifySessionsPublished } from "@/lib/notifications";
 import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/coach-app/sesion/$athleteId")({
@@ -65,6 +66,14 @@ function SesionEditor() {
   // A published or done session opens as a view of the plan and what the athlete did; "Editar" switches to the editor.
   const [viewSession, setViewSession] = useState<(DaySession & { date: string }) | null>(null);
   const [viewing, setViewing] = useState(false);
+  // Status the session had when it was opened: the athlete gets a notice only when it becomes published.
+  const loadedStatusRef = useRef<DaySession["status"] | null>(null);
+  const noticeIfPublished = (next: DaySession["status"]) => {
+    if (coachId && next === "published" && loadedStatusRef.current !== "published" && loadedStatusRef.current !== "done") {
+      notifySessionsPublished(coachId, athleteId, 1);
+      loadedStatusRef.current = "published";
+    }
+  };
 
   const [name, setName] = useState("");
   const [date, setDate] = useState(dateParam ?? todayKey());
@@ -99,6 +108,7 @@ function SesionEditor() {
           const existing = await fetchAthleteSessionById(sessionId);
           if (existing) {
             setViewSession(existing);
+            loadedStatusRef.current = existing.status;
             setViewing(existing.status !== "draft");
             if (existing.field) {
               setSessionType("campo");
@@ -162,6 +172,7 @@ function SesionEditor() {
       } else {
         await insertAthleteSession(coachId, athleteId, date, session);
       }
+      noticeIfPublished(session.status);
       toast.success("Sesión guardada ✓");
       backToCalendar();
     } catch {
@@ -176,6 +187,7 @@ function SesionEditor() {
     try {
       if (sessionId) await updateAthleteSession(s);
       else await insertAthleteSession(coachId, athleteId, date, s);
+      noticeIfPublished(s.status);
       toast.success("Sesión guardada ✓");
       backToCalendar();
     } catch {
@@ -189,6 +201,7 @@ function SesionEditor() {
     try {
       await patchAthleteSessionStatus(sessionId, next);
       setStatus(next);
+      noticeIfPublished(next);
       toast.success(next === "published" ? "Sesión publicada ✓" : "Sesión pasada a borrador");
     } catch {
       toast.error("No se pudo cambiar el estado");

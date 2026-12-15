@@ -12,6 +12,7 @@ import { insertAthleteSession, fetchAthleteSessionById, deleteAthleteSession, mo
 import { emptyCircuitConfig, type CircuitConfig } from "@/components/togo/CircuitModal";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
 import { coachHasPaidPlan } from "@/lib/coach-plan";
+import { notifySessionsPublished } from "@/lib/notifications";
 import { draftSessionWithToguito, type DraftCircuit, type PlannerMessage, type RecentSession, type SessionDraft } from "@/lib/toguito-planner";
 import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
@@ -422,6 +423,7 @@ function ToguitoPlanner() {
         circuits: draft.circuits.map(draftCircuitToConfig),
       };
       await insertAthleteSession(coachId, draft.athleteId, draft.date, session);
+      notifySessionsPublished(coachId, draft.athleteId, 1);
       toast.success("Sesión guardada ✓");
       setDraft(null);
       messagesRef.current = [];
