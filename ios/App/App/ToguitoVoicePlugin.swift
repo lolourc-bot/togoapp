@@ -15,20 +15,21 @@ public class ToguitoVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
 
     private let synthesizer = AVSpeechSynthesizer()
     private var pending: CAPPluginCall?
+    // The utterance the pending call belongs to: a late "cancelled" from the previous one must not end the new one.
+    private var pendingUtterance: AVSpeechUtterance?
 
     override public func load() {
         synthesizer.delegate = self
+        // Speak on the synthesizer's own audio session, not the app's: the web view resets the app's session after
+        // using the microphone (to a category the silent switch mutes), which left Toguito silent on real iPhones.
+        synthesizer.usesApplicationAudioSession = false
     }
 
     @objc func speak(_ call: CAPPluginCall) {
         let text = call.getString("text") ?? ""
+        NSLog("[ToguitoVoice] speak called: \(text.prefix(30))")
         let lang = call.getString("lang") ?? "es-AR"
         DispatchQueue.main.async {
-            // Play-and-record keeps the microphone usable right after; defaultToSpeaker sends the voice to the loud
-            // speaker; playback ignores the silent switch like any voice assistant.
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .allowBluetoothA2DP, .duckOthers])
-            try? session.setActive(true)
             self.finishPending()
             self.synthesizer.stopSpeaking(at: .immediate)
             let utterance = AVSpeechUtterance(string: text)
@@ -36,12 +37,15 @@ public class ToguitoVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
             utterance.volume = 1.0
             self.pending = call
+            self.pendingUtterance = utterance
             self.synthesizer.delegate = self
+            self.synthesizer.usesApplicationAudioSession = false
             self.synthesizer.speak(utterance)
         }
     }
 
     @objc func stop(_ call: CAPPluginCall) {
+        NSLog("[ToguitoVoice] stop called")
         DispatchQueue.main.async {
             self.synthesizer.stopSpeaking(at: .immediate)
             self.finishPending()
@@ -52,13 +56,20 @@ public class ToguitoVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
     private func finishPending() {
         pending?.resolve()
         pending = nil
+        pendingUtterance = nil
+    }
+
+    @objc public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        NSLog("[ToguitoVoice] didStart \(utterance.speechString.prefix(30))")
     }
 
     @objc public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        finishPending()
+        NSLog("[ToguitoVoice] didFinish \(utterance.speechString.prefix(30))")
+        if utterance === pendingUtterance { finishPending() }
     }
 
     @objc public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        finishPending()
+        NSLog("[ToguitoVoice] didCancel \(utterance.speechString.prefix(30))")
+        if utterance === pendingUtterance { finishPending() }
     }
 }
