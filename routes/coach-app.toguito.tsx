@@ -12,6 +12,7 @@ import { insertAthleteSession, fetchAthleteSessionById, deleteAthleteSession, mo
 import { emptyCircuitConfig, type CircuitConfig } from "@/components/togo/CircuitModal";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
 import { coachHasPaidPlan } from "@/lib/coach-plan";
+import { nativeVoice } from "@/lib/native-voice";
 import { notifySessionsPublished } from "@/lib/notifications";
 import { draftSessionWithToguito, type DraftCircuit, type PlannerMessage, type RecentSession, type SessionDraft } from "@/lib/toguito-planner";
 import { ScreenLoading } from "@/components/togo/ScreenLoading";
@@ -170,6 +171,7 @@ function ToguitoPlanner() {
     return () => {
       if (speakingTimeoutRef.current) clearTimeout(speakingTimeoutRef.current);
       if (ttsSupported) window.speechSynthesis.cancel();
+      nativeVoice()?.stop().catch(() => {});
       recognitionRef.current?.stop();
     };
   }, [ttsSupported]);
@@ -220,11 +222,19 @@ function ToguitoPlanner() {
     try { window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch { /* nothing to unlock */ }
   };
 
+  // Cancels what happens when the current reply ends (used when the coach interrupts Toguito).
+  const cancelSpeechEndRef = useRef<(() => void) | null>(null);
+
   const speak = (replyText: string, autoListenAfter: boolean) => {
     if (speakingTimeoutRef.current) clearTimeout(speakingTimeoutRef.current);
+    cancelSpeechEndRef.current?.();
     setCaption(replyText);
     setState("speaking");
     let finished = false;
+    cancelSpeechEndRef.current = () => {
+      finished = true;
+      if (speakingTimeoutRef.current) clearTimeout(speakingTimeoutRef.current);
+    };
     const finish = () => {
       if (finished) return;
       finished = true;
@@ -235,6 +245,13 @@ function ToguitoPlanner() {
     // Never depend on the speech events alone: if the phone doesn't speak (or never reports the end), move on
     // after roughly the time it would take to read the reply.
     const durationMs = Math.min(4500, Math.max(900, replyText.length * 35));
+    const native = nativeVoice();
+    if (native) {
+      // iPhone app: the system voice through the loud speaker; resolves when it ends or is interrupted.
+      speakingTimeoutRef.current = setTimeout(finish, Math.max(8000, replyText.length * 110) + 4000);
+      native.speak({ text: stripEmojiForSpeech(replyText), lang: voiceRef.current?.lang || "es-AR" }).then(finish, finish);
+      return;
+    }
     if (!ttsSupported) {
       speakingTimeoutRef.current = setTimeout(finish, durationMs);
       return;
@@ -261,10 +278,20 @@ function ToguitoPlanner() {
 
   // Tocar el orbe: si está hablando, lo interrumpís (barge-in) y arrancás a hablar vos;
   // si está escuchando, para; si está quieto, arranca a escuchar.
+  // The coach talks over Toguito: stop the reply right away and listen to them.
+  const interrupt = () => {
+    cancelSpeechEndRef.current?.();
+    const native = nativeVoice();
+    if (native) native.stop().catch(() => {});
+    else if (ttsSupported) window.speechSynthesis.cancel();
+    if (voiceOnRef.current) startListening();
+    else setState("idle");
+  };
+
   const tapOrb = () => {
     unlockTts();
     if (!voiceOnRef.current) { setShowTextInput(true); return; }
-    if (state === "speaking") { if (ttsSupported) window.speechSynthesis.cancel(); startListening(); return; }
+    if (state === "speaking") { interrupt(); return; }
     if (state === "listening") { stopListening(); return; }
     if (state === "thinking") return;
     startListening();
@@ -534,7 +561,12 @@ function ToguitoPlanner() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center" style={{ padding: 24, gap: 24 }}>
+        <div
+          className="flex flex-1 flex-col items-center justify-center"
+          style={{ padding: 24, gap: 24 }}
+          // While Toguito talks, a tap anywhere on the screen interrupts it (not just on the orb).
+          onClick={state === "speaking" ? (e) => { if (e.target === e.currentTarget || !(e.target as HTMLElement).closest("button")) interrupt(); } : undefined}
+        >
           <button
             type="button"
             onClick={tapOrb}
@@ -547,6 +579,7 @@ function ToguitoPlanner() {
           <div style={{ textAlign: "center", maxWidth: 280 }}>
             <p style={{ fontSize: 11, fontWeight: 700, color: "#2563EB", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>{statusLabel}</p>
             <p style={{ fontSize: 14, color: "#374151", lineHeight: 1.5 }}>{caption}</p>
+            {state === "speaking" ? <p style={{ fontSize: 12, color: "#64748B", marginTop: 12 }}>Tocá la pantalla para interrumpir</p> : null}
           </div>
         </div>
       )}
