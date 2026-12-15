@@ -96,6 +96,12 @@ function ToguitoPlanner() {
   const [coachId, setCoachId] = useState<string | null>(null);
   const [athletes, setAthletes] = useState<{ id: string; name: string }[]>([]);
   const [exerciseNames, setExerciseNames] = useState<string[]>([]);
+  // The microphone callbacks are created on the first render, before these load; they read the refs so a dictated
+  // request always goes out with the real coach, athletes and exercises (reading the state there got stale values,
+  // `send` returned early and the screen stayed on "Pensando…" forever).
+  const coachIdRef = useRef<string | null>(null);
+  const athletesRef = useRef<{ id: string; name: string }[]>([]);
+  const exerciseNamesRef = useRef<string[]>([]);
   const [ready, setReady] = useState(false);
   // Toguito necesita saber qué sesiones ya existen para poder abrir/duplicar/borrar/mover
   // por voz — no solo crear nuevas. Se recarga después de cualquier acción que las cambie.
@@ -269,13 +275,17 @@ function ToguitoPlanner() {
         const cid = await getCoachId();
         if (!cid) { navigate({ to: "/coach-app/ingresar" }); return; }
         setCoachId(cid);
+        coachIdRef.current = cid;
         const [{ data: rows }, lib] = await Promise.all([
           myAthletesQuery(cid, "id, full_name").eq("status", "active"),
           fetchLibraryExercises(cid),
           loadRecentSessions(cid),
         ]);
-        setAthletes((rows ?? []).map((r) => ({ id: r.id, name: r.full_name })));
-        setExerciseNames(lib.map((e) => e.name));
+        const athleteList = (rows ?? []).map((r) => ({ id: r.id, name: r.full_name }));
+        athletesRef.current = athleteList;
+        exerciseNamesRef.current = lib.map((e) => e.name);
+        setAthletes(athleteList);
+        setExerciseNames(exerciseNamesRef.current);
         const canDictate = getSpeechRecognition() !== null;
         const paid = canDictate ? await coachHasPaidPlan(cid).catch(() => false) : false;
         const on = canDictate && paid;
@@ -297,7 +307,8 @@ function ToguitoPlanner() {
   }, []);
 
   const send = async (utterance: string) => {
-    if (!utterance.trim() || !coachId) return;
+    const coachId = coachIdRef.current;
+    if (!utterance.trim() || !coachId) { setState("idle"); return; }
     const nextMessages: PlannerMessage[] = [...messagesRef.current, { role: "user", content: utterance.trim() }];
     messagesRef.current = nextMessages;
     setText("");
@@ -306,7 +317,7 @@ function ToguitoPlanner() {
     try {
       // If the answer takes too long, give the screen back instead of leaving it "thinking".
       const result = await Promise.race([
-        draftSessionWithToguito({ data: { messages: nextMessages, athletes, exerciseNames, recentSessions: recentSessionsRef.current } }),
+        draftSessionWithToguito({ data: { messages: nextMessages, athletes: athletesRef.current, exerciseNames: exerciseNamesRef.current, recentSessions: recentSessionsRef.current } }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 45000)),
       ]);
 
