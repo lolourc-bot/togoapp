@@ -11,6 +11,7 @@ import { fetchLibraryExercises } from "@/lib/exercise-data";
 import { insertAthleteSession, fetchAthleteSessionById, deleteAthleteSession, moveAthleteSessionDate } from "@/lib/athlete-sessions";
 import { emptyCircuitConfig, type CircuitConfig } from "@/components/togo/CircuitModal";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
+import { coachHasPaidPlan } from "@/lib/coach-plan";
 import { draftSessionWithToguito, type DraftCircuit, type PlannerMessage, type RecentSession, type SessionDraft } from "@/lib/toguito-planner";
 
 /** "20kg" / "45 lb" / "" → { weight: "20", unit: "kg" } */
@@ -135,7 +136,9 @@ function ToguitoPlanner() {
   const [voiceOptions, setVoiceOptions] = useState<SpeechSynthesisVoice[]>([]);
   const [voicePickerOpen, setVoicePickerOpen] = useState(false);
   const [selectedVoiceURI, setSelectedVoiceURI] = useState<string | null>(null);
-  const voiceSupported = getSpeechRecognition() !== null;
+  // Voice dictation is for paid plans; on the free plan Toguito works by typing. Starts off until the plan is known.
+  const [voiceOn, setVoiceOn] = useState(false);
+  const voiceOnRef = useRef(false);
   const ttsSupported = typeof window !== "undefined" && "speechSynthesis" in window;
 
   const applyVoice = (v: SpeechSynthesisVoice | null) => {
@@ -207,7 +210,7 @@ function ToguitoPlanner() {
       setState("speaking");
       const durationMs = Math.min(4500, Math.max(900, replyText.length * 35));
       speakingTimeoutRef.current = setTimeout(() => {
-        if (autoListenAfter && voiceSupported) startListening();
+        if (autoListenAfter && voiceOnRef.current) startListening();
         else setState("idle");
       }, durationMs);
       return;
@@ -218,7 +221,7 @@ function ToguitoPlanner() {
     if (voiceRef.current) utter.voice = voiceRef.current;
     utter.onstart = () => setState("speaking");
     utter.onend = () => {
-      if (autoListenAfter && voiceSupported) startListening();
+      if (autoListenAfter && voiceOnRef.current) startListening();
       else setState("idle");
     };
     utter.onerror = () => setState("idle");
@@ -238,6 +241,7 @@ function ToguitoPlanner() {
   // Tocar el orbe: si está hablando, lo interrumpís (barge-in) y arrancás a hablar vos;
   // si está escuchando, para; si está quieto, arranca a escuchar.
   const tapOrb = () => {
+    if (!voiceOnRef.current) { setShowTextInput(true); return; }
     if (state === "speaking") { if (ttsSupported) window.speechSynthesis.cancel(); startListening(); return; }
     if (state === "listening") { stopListening(); return; }
     if (state === "thinking") return;
@@ -257,13 +261,20 @@ function ToguitoPlanner() {
         ]);
         setAthletes((rows ?? []).map((r) => ({ id: r.id, name: r.full_name })));
         setExerciseNames(lib.map((e) => e.name));
+        const canDictate = getSpeechRecognition() !== null;
+        const paid = canDictate ? await coachHasPaidPlan(cid).catch(() => false) : false;
+        const on = canDictate && paid;
+        voiceOnRef.current = on;
+        setVoiceOn(on);
         setCaption(
-          voiceSupported
+          on
             ? "Tocá el orbe y decile a Toguito qué sesión armar."
-            : "Tu navegador no soporta voz — escribí tu pedido abajo.",
+            : canDictate
+              ? "El dictado por voz no está incluido en el plan gratis. Escribile a Toguito qué sesión armar."
+              : "Tu navegador no soporta voz — escribí tu pedido abajo.",
         );
         // Conversación fluida: arranca escuchando sola apenas entrás, sin tocar nada.
-        if (voiceSupported) startListening();
+        if (on) startListening();
       } finally {
         setReady(true);
       }
@@ -405,7 +416,7 @@ function ToguitoPlanner() {
     state === "listening" ? "Escuchando…" :
     state === "thinking" ? "Pensando…" :
     state === "speaking" ? "Hablando…" :
-    "Tocá para hablar";
+    voiceOn ? "Tocá para hablar" : "Escribile abajo";
 
   return (
     <PhoneFrame>
@@ -496,7 +507,7 @@ function ToguitoPlanner() {
             onClick={tapOrb}
             aria-label={statusLabel}
             className={`toguito-orb ${orbClass} flex items-center justify-center`}
-            style={{ border: "none", cursor: voiceSupported ? "pointer" : "default", padding: 0 }}
+            style={{ border: "none", cursor: voiceOn ? "pointer" : "default", padding: 0 }}
           >
             <img src="/toguito.png" alt="" width={110} height={110} style={{ objectFit: "contain" }} />
           </button>
@@ -509,7 +520,7 @@ function ToguitoPlanner() {
 
       {!draft ? (
         <div style={{ padding: "0 16px 16px" }}>
-          {!voiceSupported || showTextInput ? (
+          {!voiceOn || showTextInput ? (
             <div className="flex items-center" style={{ gap: 8 }}>
               <input
                 autoFocus={showTextInput}

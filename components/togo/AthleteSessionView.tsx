@@ -24,6 +24,7 @@ import {
 import { syncExerciseSets, completeSessionExecution } from "@/lib/session-execution";
 import { youtubeVideoId } from "@/lib/exercise-data";
 import { loadYoutubeIframeApi } from "@/lib/youtube-player";
+import { isUploadedVideo } from "@/lib/exercise-video-upload";
 
 export type SetRow = {
   reps: string;
@@ -753,6 +754,20 @@ function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }
     };
   }, [playing, id]);
 
+  // A video the coach uploaded to TOGO: the phone's own player, inline, muted to start (like the YouTube ones).
+  if (url && isUploadedVideo(url)) {
+    return (
+      <video
+        src={`${url}#t=0.1`}
+        controls
+        muted
+        playsInline
+        preload="metadata"
+        aria-label={`Video: ${name}`}
+        style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "contain", borderRadius: 12, marginBottom: 12, backgroundColor: "#0F172A", display: "block" }}
+      />
+    );
+  }
   if (!id || !url) {
     return (
       <div

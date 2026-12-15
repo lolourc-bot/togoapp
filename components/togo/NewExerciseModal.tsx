@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { NAME_TAKEN_MSG, isNameTaken } from "@/lib/unique-name";
 import { Link as LinkIcon, X } from "@/components/togo/icons";
 import { VideoField } from "./VideoField";
+import { useCoachPlan } from "@/lib/coach-plan";
+import { canBuyDigitalInApp } from "@/lib/native";
 import { MOVEMENT_PATTERNS, EQUIPMENT_OPTIONS, LATERALITY_OPTIONS } from "@/lib/exercise-data";
 
 export type NewExerciseInput = {
@@ -96,6 +98,8 @@ export function NewExerciseModal({
   const [laterality, setLaterality] = useState("Bilateral");
   const [description, setDescription] = useState("");
   const [video, setVideo] = useState("");
+  // Own videos are for paid plans; the free plan uses TOGO's videos.
+  const { paid } = useCoachPlan();
 
   useEffect(() => {
     if (!open) return;
@@ -130,7 +134,8 @@ export function NewExerciseModal({
       equipment,
       laterality,
       description: description.trim(),
-      videoUrl: video.trim(),
+      // On the free plan an edit keeps whatever video the exercise already had.
+      videoUrl: paid ? video.trim() : (initial?.videoUrl ?? ""),
     });
     reset();
     onClose();
@@ -276,22 +281,31 @@ export function NewExerciseModal({
             <label style={labelStyle} htmlFor="ex-video">
               Video de referencia
             </label>
-            <VideoField>
-            <div className="relative flex items-center">
-              <LinkIcon
-                size={14}
-                color="#CBD5E1"
-                style={{ position: "absolute", left: 14, pointerEvents: "none" }}
-              />
-              <input
-                id="ex-video"
-                value={video}
-                onChange={(e) => setVideo(e.target.value)}
-                placeholder="https://youtube.com/..."
-                style={{ ...inputStyle, paddingLeft: 36 }}
-              />
-            </div>
-            </VideoField>
+            {paid ? (
+              <VideoField value={video} onChange={setVideo}>
+              <div className="relative flex items-center">
+                <LinkIcon
+                  size={14}
+                  color="#CBD5E1"
+                  style={{ position: "absolute", left: 14, pointerEvents: "none" }}
+                />
+                <input
+                  id="ex-video"
+                  value={video}
+                  onChange={(e) => setVideo(e.target.value)}
+                  placeholder="https://youtube.com/..."
+                  style={{ ...inputStyle, paddingLeft: 36 }}
+                />
+              </div>
+              </VideoField>
+            ) : (
+              <div style={{ border: "1px dashed var(--border-default)", borderRadius: "var(--radius-md)", padding: "14px 16px", fontSize: 12, lineHeight: 1.5, color: "var(--text-secondary)" }}>
+                Con el plan gratis usás los videos de TOGO. Agregar tus propios videos está incluido en los planes pagos.
+                {canBuyDigitalInApp() ? (
+                  <a href="/configuracion?tab=Suscripci%C3%B3n" style={{ display: "block", marginTop: 6, fontWeight: 600, color: "var(--color-primary)" }}>Ver planes</a>
+                ) : null}
+              </div>
+            )}
           </div>
 
         </div>

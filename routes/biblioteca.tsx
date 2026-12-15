@@ -16,6 +16,8 @@ import {
 } from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { NewExerciseModal, type NewExerciseInitial } from "@/components/togo/NewExerciseModal";
+import { VideoStill } from "@/components/togo/VideoStill";
+import { isUploadedVideo } from "@/lib/exercise-video-upload";
 import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, youtubeThumbnail, youtubeEmbedUrl } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 import { fetchTogoVideos, type TogoVideo } from "@/lib/togo-videos";
@@ -163,8 +165,9 @@ function ExerciseCard({
         className="relative flex w-full items-center justify-center"
         style={{ height: 140, backgroundColor: "#F1F5F9", backgroundImage: thumb ? `url(${thumb})` : undefined, backgroundSize: "cover", backgroundPosition: "center", border: "none", padding: 0, cursor: item.videoUrl ? "pointer" : "default" }}
       >
-        {!thumb ? <PlayCircle size={32} color="#94A3B8" /> : (
-          <span className="flex items-center justify-center rounded-full" style={{ width: 36, height: 36, backgroundColor: "rgba(0,0,0,0.5)" }}>
+        {isUploadedVideo(item.videoUrl) ? <VideoStill url={item.videoUrl} /> : null}
+        {!thumb && !isUploadedVideo(item.videoUrl) ? <PlayCircle size={32} color="#94A3B8" /> : (
+          <span className="relative flex items-center justify-center rounded-full" style={{ width: 36, height: 36, backgroundColor: "rgba(0,0,0,0.5)" }}>
             <Play size={16} color="#FFFFFF" />
           </span>
         )}
@@ -278,9 +281,9 @@ function ExerciseTableRow({
         disabled={!item.videoUrl}
         aria-label={item.videoUrl ? `Reproducir video de ${item.name}` : "Sin video"}
         className="flex items-center justify-center"
-        style={{ width: 48, height: 36, backgroundColor: "#F1F5F9", backgroundImage: thumb ? `url(${thumb})` : undefined, backgroundSize: "cover", backgroundPosition: "center", borderRadius: 6, marginRight: 16, flexShrink: 0, border: "none", padding: 0, cursor: item.videoUrl ? "pointer" : "default" }}
+        style={{ position: "relative", overflow: "hidden", width: 48, height: 36, backgroundColor: "#F1F5F9", backgroundImage: thumb ? `url(${thumb})` : undefined, backgroundSize: "cover", backgroundPosition: "center", borderRadius: 6, marginRight: 16, flexShrink: 0, border: "none", padding: 0, cursor: item.videoUrl ? "pointer" : "default" }}
       >
-        {!thumb ? <Play size={14} color="#CBD5E1" /> : null}
+        {isUploadedVideo(item.videoUrl) ? <VideoStill url={item.videoUrl} /> : !thumb ? <Play size={14} color="#CBD5E1" /> : null}
       </button>
       <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "#111827" }}>{item.name}</span>
       <span style={{ width: 180, fontSize: 12, color: "#64748B" }}>{item.pattern}</span>
@@ -485,7 +488,8 @@ function LibraryScreen() {
   const [savedBanner, setSavedBanner] = useState(false);
   const [videoModal, setVideoModal] = useState<string | null>(null);
   const playItem = (item: LibraryItem) => {
-    const embed = item.videoUrl ? youtubeEmbedUrl(item.videoUrl) : null;
+    // Uploaded videos play as files; YouTube links through YouTube's player.
+    const embed = isUploadedVideo(item.videoUrl) ? item.videoUrl : item.videoUrl ? youtubeEmbedUrl(item.videoUrl) : null;
     if (embed) setVideoModal(embed);
   };
   const [coachId, setCoachId] = useState<string | null>(null);
@@ -748,13 +752,17 @@ function LibraryScreen() {
             >
               <X size={22} />
             </button>
-            <iframe
-              src={videoModal}
-              title="Video del ejercicio"
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
-              style={{ width: "100%", height: "100%", border: "none", borderRadius: 10 }}
-            />
+            {isUploadedVideo(videoModal) ? (
+              <video src={videoModal} controls autoPlay playsInline style={{ width: "100%", height: "100%", borderRadius: 10, background: "#000" }} />
+            ) : (
+              <iframe
+                src={videoModal}
+                title="Video del ejercicio"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                style={{ width: "100%", height: "100%", border: "none", borderRadius: 10 }}
+              />
+            )}
           </div>
         </div>
       ) : null}

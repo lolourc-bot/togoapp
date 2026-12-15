@@ -214,7 +214,7 @@ function AdminVideoModal({
 
           <div className="flex flex-col" style={{ gap: 6 }}>
             <label style={labelStyle} htmlFor="av-video">Video de referencia</label>
-            <VideoField>
+            <VideoField value={video} onChange={setVideo}>
               <div className="relative flex items-center">
                 <LinkIcon size={14} color="#CBD5E1" style={{ position: "absolute", left: 14, pointerEvents: "none" }} />
                 <input

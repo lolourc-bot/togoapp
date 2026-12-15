@@ -29,6 +29,8 @@ import {
 } from "@/components/togo/CircuitModal";
 import { fetchLibraryExercises, youtubeThumbnail, youtubeEmbedUrl, youtubeVideoId, type LibraryExercise } from "@/lib/exercise-data";
 import { loadYoutubeIframeApi } from "@/lib/youtube-player";
+import { isUploadedVideo } from "@/lib/exercise-video-upload";
+import { VideoStill } from "@/components/togo/VideoStill";
 import { supabase } from "@/lib/supabase";
 import { getCoachId } from "@/lib/programs";
 import { fetchSessionTemplate, fetchSessionTemplates, createSessionTemplate, updateSessionTemplate } from "@/lib/session-templates";
@@ -176,6 +178,22 @@ function ExerciseVideoThumb({ name, videoUrl, onPlay }: { name: string; videoUrl
         <Play size={24} color="#94A3B8" />
         <span className="text-[11px]" style={{ color: "#94A3B8" }}>Sin video</span>
       </div>
+    );
+  }
+  if (isUploadedVideo(videoUrl)) {
+    return (
+      <button
+        type="button"
+        onClick={() => onPlay(videoUrl)}
+        aria-label={`Reproducir video de ${name}`}
+        className="relative flex shrink-0 cursor-pointer items-center justify-center overflow-hidden"
+        style={{ width: 120, height: 76, borderRadius: 8, backgroundColor: "#111827", border: "none", padding: 0 }}
+      >
+        <VideoStill url={videoUrl} />
+        <span className="relative flex items-center justify-center rounded-full" style={{ width: 32, height: 32, backgroundColor: "rgba(0,0,0,0.55)" }}>
+          <Play size={16} color="#FFFFFF" />
+        </span>
+      </button>
     );
   }
   const thumb = youtubeThumbnail(videoUrl);
@@ -1712,13 +1730,17 @@ export function SessionEditor({
             >
               <X size={22} />
             </button>
-            <iframe
-              src={videoModal}
-              title="Video del ejercicio"
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
-              style={{ width: "100%", height: "100%", border: "none", borderRadius: 10 }}
-            />
+            {isUploadedVideo(videoModal) ? (
+              <video src={videoModal} controls autoPlay playsInline style={{ width: "100%", height: "100%", borderRadius: 10, background: "#000" }} />
+            ) : (
+              <iframe
+                src={videoModal}
+                title="Video del ejercicio"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                style={{ width: "100%", height: "100%", border: "none", borderRadius: 10 }}
+              />
+            )}
           </div>
         </div>
       ) : null}
