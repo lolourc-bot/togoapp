@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { resendAthleteInvite } from "@/lib/athlete-invites";
 import { inviteeName } from "@/lib/invitee-name";
 import { InviteModeTabs, InviteByCode, type InviteMode } from "@/components/togo/InviteModeTabs";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/coach-app/")({
   head: () => ({
@@ -99,7 +100,7 @@ function CoachAppHome() {
     }
   };
 
-  if (coachId === undefined || loading) return <PhoneFrame><div /></PhoneFrame>;
+  if (coachId === undefined || loading) return <ScreenLoading nav={<CoachAppBottomNav active="Atletas" />} />;
 
   return (
     <PhoneFrame>

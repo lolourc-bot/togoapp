@@ -7,6 +7,7 @@ import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { supabase } from "@/lib/supabase";
 import { fetchMyTeamLinks, type MyTeamLink } from "@/lib/team-chat";
 import { fetchTeamSessions, type TeamDaySession } from "@/lib/team-sessions";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/mi-equipo/$teamId")({
   head: () => ({
@@ -70,7 +71,7 @@ function TeamDetail() {
     return () => { cancelled = true; };
   }, [teamId]);
 
-  if (loading) return <PhoneFrame><div className="flex flex-1" /></PhoneFrame>;
+  if (loading) return <ScreenLoading />;
 
   if (!team) {
     return (

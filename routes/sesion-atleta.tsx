@@ -4,6 +4,8 @@ import { fetchSessionForExecution } from "@/lib/session-execution";
 import { AthleteSessionView, type AthleteSessionMeta, type Block } from "@/components/togo/AthleteSessionView";
 import { FieldSessionRun } from "@/components/togo/FieldSessionRun";
 import type { FieldData } from "@/components/togo/AthleteSessionCard";
+import { PhoneFrame } from "@/components/togo/Entrenamiento";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/sesion-atleta")({
   validateSearch: (search: Record<string, unknown>): { sessionId?: string } =>
@@ -42,15 +44,14 @@ function AthleteMobileSession() {
   }, [sessionId]);
 
   if (loading) {
-    return <div style={{ padding: 40, color: "#94A3B8" }}>Cargando sesión…</div>;
+    return <ScreenLoading />;
   }
   if (session?.field) {
     return (
-      <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-        <div className="togo-phone-frame" style={{ width: 375, height: 812, borderRadius: 40, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", overflow: "hidden", background: "#F8FAFC" }}>
-          <FieldSessionRun sessionId={session.meta.id} name={session.meta.name} field={session.field} done={session.done} />
-        </div>
-      </div>
+      // PhoneFrame fills the screen on a phone; the rounded phone mock only shows on a wide screen.
+      <PhoneFrame>
+        <FieldSessionRun sessionId={session.meta.id} coachId={session.meta.coachId} name={session.meta.name} field={session.field} done={session.done} />
+      </PhoneFrame>
     );
   }
   if (!session || session.blocks.length === 0) {
@@ -65,18 +66,8 @@ function AthleteMobileSession() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "#F1F5F9", padding: 24 }}>
-      <div
-        style={{
-          width: 375,
-          height: 812,
-          borderRadius: 40,
-          boxShadow: "0 20px 60px rgba(0,0,0,0.15)",
-          overflow: "hidden",
-        }}
-      >
-        <AthleteSessionView meta={session.meta} initialBlocks={session.blocks} />
-      </div>
-    </div>
+    <PhoneFrame>
+      <AthleteSessionView meta={session.meta} initialBlocks={session.blocks} />
+    </PhoneFrame>
   );
 }

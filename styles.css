@@ -325,3 +325,12 @@ html select:not([multiple]):not([size]):not(.appearance-none) {
   background-size: 14px 14px !important;
   padding-right: 36px !important;
 }
+
+/* ScreenLoading: small, calm spinner in the brand blue (shows only after a beat, so quick loads don't blink). */
+.togo-spinner {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 3px solid #E2E8F0; border-top-color: #0272B7;
+  animation: togo-spin .8s linear infinite, togo-fade-in .2s ease-out .25s both;
+}
+@keyframes togo-spin { to { transform: rotate(360deg); } }
+@keyframes togo-fade-in { from { opacity: 0; } to { opacity: 1; } }

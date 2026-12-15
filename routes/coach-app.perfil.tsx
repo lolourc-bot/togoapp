@@ -7,6 +7,7 @@ import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { supabase } from "@/lib/supabase";
 import { deleteCurrentAccount } from "@/lib/account-deletion";
 import { toast } from "sonner";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/coach-app/perfil")({
   head: () => ({ meta: [{ title: "Perfil · TOGO" }] }),
@@ -40,7 +41,7 @@ function CoachAppPerfil() {
     navigate({ to: "/" });
   };
 
-  if (loading) return <PhoneFrame><div /></PhoneFrame>;
+  if (loading) return <ScreenLoading nav={<CoachAppBottomNav active="Perfil" />} />;
 
   return (
     <PhoneFrame>

@@ -201,6 +201,7 @@ export async function fetchCompletionSummary(sessionId: string): Promise<Complet
 
 /** Closes a field session with what the athlete actually did (migration 0070). */
 export async function completeFieldSession(sessionId: string, result: { realDistance: string; realTime: string; hrAvg: string; hrMax: string; notes: string; rpe: number | null }) {
+  await flushExerciseSets(); // interval reps typed right before tapping "Terminar"
   const { error } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>)(
     "complete_my_field_session",
     { p_session_id: sessionId, p_real_distance: result.realDistance, p_real_time: result.realTime, p_hr_avg: result.hrAvg, p_hr_max: result.hrMax, p_notes: result.notes, p_rpe: result.rpe },

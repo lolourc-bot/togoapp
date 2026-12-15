@@ -9,6 +9,7 @@ import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { getCoachId } from "@/lib/programs";
 import { supabase } from "@/lib/supabase";
 import { fetchTeams, createTeam, type Team } from "@/lib/teams";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/coach-app/equipos")({
   head: () => ({ meta: [{ title: "Equipos · TOGO" }] }),
@@ -66,7 +67,7 @@ function CoachAppTeams() {
     }
   };
 
-  if (loading) return <PhoneFrame><div /></PhoneFrame>;
+  if (loading) return <ScreenLoading nav={<CoachAppBottomNav active="Equipos" />} />;
 
   return (
     <PhoneFrame>

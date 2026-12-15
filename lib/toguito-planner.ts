@@ -195,15 +195,19 @@ Tu respuesta en texto se lee en voz alta con texto-a-voz: nunca uses emojis ni s
 
     try {
       const client = new Anthropic({ apiKey });
-      const response = await client.messages.create({
-        model: "claude-opus-4-8",
+      // Low effort keeps replies quick: the coach is waiting with the phone in hand.
+      const response = await client.beta.messages.create({
+        model: "claude-opus-5-5",
         max_tokens: 1024,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low" },
         system,
         tools: [PROPOSE_SESSION_TOOL, OPEN_SESSION_TOOL, DUPLICATE_SESSION_TOOL, DELETE_SESSION_TOOL, MOVE_SESSION_TOOL],
         messages: data.messages,
       });
 
-      const toolUse = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+      const toolUse = response.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
 
       if (toolUse?.name === "open_session") {
         const input = toolUse.input as Record<string, unknown>;
@@ -259,9 +263,10 @@ Tu respuesta en texto se lee en voz alta con texto-a-voz: nunca uses emojis ni s
         };
       }
 
-      const textBlock = response.content.find((b): b is Anthropic.TextBlock => b.type === "text");
+      const textBlock = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text");
       return { type: "clarify", text: textBlock?.text ?? "No entendí bien, ¿podés repetirlo con más detalle?" };
-    } catch {
+    } catch (e) {
+      console.error("[toguito-planner]", e instanceof Error ? e.message : e);
       return { type: "clarify", text: "Tuve un problema para procesar eso. Probá de nuevo." };
     }
   });

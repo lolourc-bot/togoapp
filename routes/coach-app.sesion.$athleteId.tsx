@@ -11,6 +11,8 @@ import { insertAthleteSession, updateAthleteSession, patchAthleteSessionStatus, 
 import type { CalEx, DaySession } from "@/components/togo/AthleteSessionCard";
 import { CircuitModal, circuitTimerLabel, type CircuitConfig } from "@/components/togo/CircuitModal";
 import { AerobicEditor } from "@/components/togo/FieldSessionEditor";
+import { SessionResultView } from "@/components/togo/SessionResultView";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/coach-app/sesion/$athleteId")({
   validateSearch: (search: Record<string, unknown>): { sessionId?: string; date?: string } => ({
@@ -60,6 +62,9 @@ function SesionEditor() {
 
   const [sessionType, setSessionType] = useState<"fuerza" | "campo">("fuerza");
   const [fieldSession, setFieldSession] = useState<DaySession | undefined>(undefined);
+  // A published or done session opens as a view of the plan and what the athlete did; "Editar" switches to the editor.
+  const [viewSession, setViewSession] = useState<(DaySession & { date: string }) | null>(null);
+  const [viewing, setViewing] = useState(false);
 
   const [name, setName] = useState("");
   const [date, setDate] = useState(dateParam ?? todayKey());
@@ -93,6 +98,8 @@ function SesionEditor() {
         if (sessionId) {
           const existing = await fetchAthleteSessionById(sessionId);
           if (existing) {
+            setViewSession(existing);
+            setViewing(existing.status !== "draft");
             if (existing.field) {
               setSessionType("campo");
               setFieldSession(existing);
@@ -233,7 +240,15 @@ function SesionEditor() {
     }
   };
 
-  if (loading) return <PhoneFrame><div /></PhoneFrame>;
+  if (loading) return <ScreenLoading />;
+
+  if (viewing && viewSession) {
+    return (
+      <PhoneFrame>
+        <SessionResultView session={viewSession} athleteName={athleteName} onBack={backToCalendar} onEdit={() => setViewing(false)} />
+      </PhoneFrame>
+    );
+  }
 
   // Sesión de campo: reusa el mismo editor completo que usa la compu (mismas funciones,
   // mismo guardado) — se muestra como overlay a pantalla completa.
@@ -242,6 +257,7 @@ function SesionEditor() {
     return (
       <PhoneFrame>
         <AerobicEditor
+          fullScreen
           dateLabel={dateLabel}
           {...(fieldSession ? { initial: fieldSession, onDuplicate: duplicateField, onDelete: deleteWithConfirm } : {})}
           onClose={backToCalendar}

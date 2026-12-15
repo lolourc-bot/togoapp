@@ -222,6 +222,7 @@ export function AerobicEditor({
   onSave,
   onDuplicate,
   onDelete,
+  fullScreen = false,
 }: {
   dateLabel: string;
   initial?: DaySession;
@@ -230,6 +231,8 @@ export function AerobicEditor({
   /** Opcionales: cuando se pasan, aparecen como acciones extra en el header (editar sesión existente). */
   onDuplicate?: () => void;
   onDelete?: () => void;
+  /** Phone app: fills the screen like any other page instead of floating as a dialog over a dimmed background. */
+  fullScreen?: boolean;
 }) {
   const f0 = initial?.field;
   const [name, setName] = useState(initial?.name ?? "");
@@ -789,13 +792,29 @@ export function AerobicEditor({
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 60, backgroundColor: "rgba(15,23,42,0.35)" }} onClick={onClose}>
-      <div onClick={stop} onPointerDown={stop} onMouseDown={stop} role="dialog" aria-label="Sesión de campo" style={{ width: 600, maxWidth: "calc(100vw - 32px)", maxHeight: "92vh", overflowY: "auto", borderRadius: 16, backgroundColor: "#FFFFFF", boxShadow: "0 8px 32px rgba(0,0,0,0.14)" }}>
+    <div
+      className={fullScreen ? "absolute inset-0 flex" : "fixed inset-0 flex items-center justify-center"}
+      style={fullScreen ? { zIndex: 60, backgroundColor: "#FFFFFF" } : { zIndex: 60, backgroundColor: "rgba(15,23,42,0.35)" }}
+      onClick={fullScreen ? undefined : onClose}
+    >
+      <div
+        onClick={stop}
+        onPointerDown={stop}
+        onMouseDown={stop}
+        role="dialog"
+        aria-label="Sesión de campo"
+        style={
+          fullScreen
+            ? { width: "100%", height: "100%", overflowY: "auto", overscrollBehavior: "contain", backgroundColor: "#FFFFFF" }
+            : { width: 600, maxWidth: "calc(100vw - 32px)", maxHeight: "92vh", overflowY: "auto", borderRadius: 16, backgroundColor: "#FFFFFF", boxShadow: "0 8px 32px rgba(0,0,0,0.14)" }
+        }
+      >
         {/* ZONA 1 */}
-        <div style={{ position: "sticky", top: 0, zIndex: 2, backgroundColor: "#0B1220", borderRadius: "16px 16px 0 0", padding: "18px 24px 0" }}>
+        <div style={{ position: "sticky", top: 0, zIndex: 2, backgroundColor: "#0B1220", borderRadius: fullScreen ? 0 : "16px 16px 0 0", padding: fullScreen ? "calc(env(safe-area-inset-top, 0px) + 14px) 16px 0" : "18px 24px 0" }}>
           <div className="flex items-center" style={{ gap: 10, marginBottom: 14 }}>
             <input
-              autoFocus
+              // Only a brand-new session on the computer starts typing the name; on the phone it would pop the keyboard up.
+              autoFocus={!fullScreen && !initial}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nombre (opcional)"

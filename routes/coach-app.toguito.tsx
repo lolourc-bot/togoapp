@@ -13,6 +13,7 @@ import { emptyCircuitConfig, type CircuitConfig } from "@/components/togo/Circui
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
 import { coachHasPaidPlan } from "@/lib/coach-plan";
 import { draftSessionWithToguito, type DraftCircuit, type PlannerMessage, type RecentSession, type SessionDraft } from "@/lib/toguito-planner";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 /** "20kg" / "45 lb" / "" → { weight: "20", unit: "kg" } */
 function parseWeight(raw: string): { weight: string; unit: "kg" | "lb" } {
@@ -203,28 +204,41 @@ function ToguitoPlanner() {
   // Habla la respuesta en voz real para que la conversación sea de verdad hands-free —
   // y si todavía estamos juntando info (sin borrador todavía), reabre el micrófono solo
   // al terminar de hablar, como una conversación continua de verdad.
+  // iOS only lets a page speak after a tap: a silent utterance on the coach's tap unlocks it for the replies that
+  // arrive later (without it the reply is never spoken and the screen would wait forever).
+  const ttsUnlockedRef = useRef(false);
+  const unlockTts = () => {
+    if (!ttsSupported || ttsUnlockedRef.current) return;
+    ttsUnlockedRef.current = true;
+    try { window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch { /* nothing to unlock */ }
+  };
+
   const speak = (replyText: string, autoListenAfter: boolean) => {
     if (speakingTimeoutRef.current) clearTimeout(speakingTimeoutRef.current);
     setCaption(replyText);
+    setState("speaking");
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (speakingTimeoutRef.current) clearTimeout(speakingTimeoutRef.current);
+      if (autoListenAfter && voiceOnRef.current) startListening();
+      else setState("idle");
+    };
+    // Never depend on the speech events alone: if the phone doesn't speak (or never reports the end), move on
+    // after roughly the time it would take to read the reply.
+    const durationMs = Math.min(4500, Math.max(900, replyText.length * 35));
     if (!ttsSupported) {
-      setState("speaking");
-      const durationMs = Math.min(4500, Math.max(900, replyText.length * 35));
-      speakingTimeoutRef.current = setTimeout(() => {
-        if (autoListenAfter && voiceOnRef.current) startListening();
-        else setState("idle");
-      }, durationMs);
+      speakingTimeoutRef.current = setTimeout(finish, durationMs);
       return;
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(stripEmojiForSpeech(replyText));
     utter.lang = voiceRef.current?.lang || "es-AR";
     if (voiceRef.current) utter.voice = voiceRef.current;
-    utter.onstart = () => setState("speaking");
-    utter.onend = () => {
-      if (autoListenAfter && voiceOnRef.current) startListening();
-      else setState("idle");
-    };
-    utter.onerror = () => setState("idle");
+    utter.onend = finish;
+    utter.onerror = finish;
+    speakingTimeoutRef.current = setTimeout(finish, Math.max(6000, replyText.length * 90) + 3000);
     window.speechSynthesis.speak(utter);
   };
 
@@ -241,6 +255,7 @@ function ToguitoPlanner() {
   // Tocar el orbe: si está hablando, lo interrumpís (barge-in) y arrancás a hablar vos;
   // si está escuchando, para; si está quieto, arranca a escuchar.
   const tapOrb = () => {
+    unlockTts();
     if (!voiceOnRef.current) { setShowTextInput(true); return; }
     if (state === "speaking") { if (ttsSupported) window.speechSynthesis.cancel(); startListening(); return; }
     if (state === "listening") { stopListening(); return; }
@@ -289,7 +304,11 @@ function ToguitoPlanner() {
     setState("thinking");
     setCaption("Toguito está pensando…");
     try {
-      const result = await draftSessionWithToguito({ data: { messages: nextMessages, athletes, exerciseNames, recentSessions: recentSessionsRef.current } });
+      // If the answer takes too long, give the screen back instead of leaving it "thinking".
+      const result = await Promise.race([
+        draftSessionWithToguito({ data: { messages: nextMessages, athletes, exerciseNames, recentSessions: recentSessionsRef.current } }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 45000)),
+      ]);
 
       if (result.type === "draft") {
         const reply = `Armé un borrador: "${result.draft.name}" para ${result.draft.athleteName}.`;
@@ -356,6 +375,7 @@ function ToguitoPlanner() {
       }
     } catch {
       toast.error("Toguito no pudo responder, probá de nuevo");
+      setCaption("No pude responder esta vez. Probá de nuevo.");
       setState("idle");
     }
   };
@@ -404,7 +424,7 @@ function ToguitoPlanner() {
     }
   };
 
-  if (!ready) return <PhoneFrame><div /></PhoneFrame>;
+  if (!ready) return <ScreenLoading nav={<CoachAppBottomNav active="Toguito" />} />;
 
   const orbClass =
     state === "listening" ? "toguito-orb-listening" :
@@ -526,11 +546,11 @@ function ToguitoPlanner() {
                 autoFocus={showTextInput}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") send(text); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { unlockTts(); send(text); } }}
                 placeholder="Escribí tu pedido…"
                 style={{ flex: 1, height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 13 }}
               />
-              <button type="button" onClick={() => send(text)} disabled={!text.trim() || state === "thinking"} style={{ height: 40, padding: "0 16px", borderRadius: 10, border: 0, background: "#111827", color: "#FFF", fontSize: 13, fontWeight: 600, cursor: "pointer", opacity: !text.trim() || state === "thinking" ? 0.5 : 1 }}>
+              <button type="button" onClick={() => { unlockTts(); send(text); }} disabled={!text.trim() || state === "thinking"} style={{ height: 40, padding: "0 16px", borderRadius: 10, border: 0, background: "#111827", color: "#FFF", fontSize: 13, fontWeight: 600, cursor: "pointer", opacity: !text.trim() || state === "thinking" ? 0.5 : 1 }}>
                 Enviar
               </button>
             </div>

@@ -12,6 +12,7 @@ import { getCoachId } from "@/lib/programs";
 import { supabase } from "@/lib/supabase";
 import { fetchAthleteSessions, insertAthleteSession, patchAthleteSessionStatus, deleteAthleteSession } from "@/lib/athlete-sessions";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
+import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
 export const Route = createFileRoute("/coach-app/atleta/$athleteId")({
   head: () => ({ meta: [{ title: "Calendario del atleta · TOGO" }] }),
@@ -132,7 +133,7 @@ function AthleteCalendar() {
     });
   }, [weekStart]);
 
-  if (loading) return <PhoneFrame><div /></PhoneFrame>;
+  if (loading) return <ScreenLoading nav={<CoachAppBottomNav active="Atletas" />} />;
 
   const daySessions = grouped[selectedDate] ?? [];
 

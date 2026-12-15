@@ -16,9 +16,12 @@ export const askToguito = createServerFn({ method: "POST" })
     }
     try {
       const client = new Anthropic({ apiKey });
-      const response = await client.messages.create({
-        model: "claude-opus-4-8",
+      const response = await client.beta.messages.create({
+        model: "claude-opus-5-5",
         max_tokens: 1024,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low" },
         system: SYSTEM_PROMPT,
         messages: data.messages,
       });
