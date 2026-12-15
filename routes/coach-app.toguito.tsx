@@ -13,6 +13,7 @@ import { emptyCircuitConfig, type CircuitConfig } from "@/components/togo/Circui
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
 import { coachHasPaidPlan } from "@/lib/coach-plan";
 import { nativeVoice } from "@/lib/native-voice";
+import { fieldFromPlan } from "@/components/togo/FieldSessionEditor";
 import { notifySessionsPublished } from "@/lib/notifications";
 import { draftSessionWithToguito, type DraftCircuit, type PlannerMessage, type RecentSession, type SessionDraft } from "@/lib/toguito-planner";
 import { ScreenLoading } from "@/components/togo/ScreenLoading";
@@ -438,17 +439,28 @@ function ToguitoPlanner() {
   const confirmDraft = async () => {
     if (!draft || !coachId) return;
     if (!draft.athleteId) { toast.error("Falta identificar el atleta"); return; }
-    if (draft.items.length === 0 && draft.circuits.length === 0) { toast.error("La sesión no tiene ejercicios ni circuitos"); return; }
+    if (!draft.field && draft.items.length === 0 && draft.circuits.length === 0) { toast.error("La sesión no tiene ejercicios ni circuitos"); return; }
     setSaving(true);
     try {
-      const session: DaySession = {
-        id: crypto.randomUUID(),
-        name: draft.name,
-        status: "published",
-        minutes: draft.minutes || 45,
-        items: draft.items.map((it, i) => ({ id: `row${Date.now()}${i}`, name: it.name, sets: it.sets, reps: it.reps, weight: it.weight, chain: false })),
-        circuits: draft.circuits.map(draftCircuitToConfig),
-      };
+      // Field session (run, ride, swim, row): same data the field editor saves, so it opens and edits like any other.
+      const session: DaySession = draft.field
+        ? {
+            id: crypto.randomUUID(),
+            name: draft.name,
+            status: "published",
+            minutes: draft.minutes || Number(draft.field.duration) || 45,
+            items: [],
+            circuits: [],
+            field: fieldFromPlan(draft.field),
+          }
+        : {
+            id: crypto.randomUUID(),
+            name: draft.name,
+            status: "published",
+            minutes: draft.minutes || 45,
+            items: draft.items.map((it, i) => ({ id: `row${Date.now()}${i}`, name: it.name, sets: it.sets, reps: it.reps, weight: it.weight, chain: false })),
+            circuits: draft.circuits.map(draftCircuitToConfig),
+          };
       await insertAthleteSession(coachId, draft.athleteId, draft.date, session);
       notifySessionsPublished(coachId, draft.athleteId, 1);
       toast.success("Sesión guardada ✓");
@@ -529,6 +541,26 @@ function ToguitoPlanner() {
           <div style={{ background: "#FFFFFF", border: "2px solid #111827", borderRadius: 14, padding: 14 }}>
             <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} style={{ width: "100%", fontSize: 14, fontWeight: 700, color: "#111827", border: "none", outline: "none", marginBottom: 4 }} />
             <p style={{ fontSize: 11, color: "#94A3B8", marginBottom: 10 }}>{draft.athleteName} · {draft.date}</p>
+            {draft.field ? (
+              <div style={{ background: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: 10, padding: 10, marginBottom: 6 }}>
+                <p style={{ fontSize: 12, fontWeight: 700, color: "#0369A1" }}>
+                  {draft.field.sport} · {draft.field.type}
+                </p>
+                <p style={{ fontSize: 12, color: "#0C4A6E", marginTop: 2 }}>
+                  {[
+                    draft.field.distance ? `${draft.field.distance} ${draft.field.sport === "Natación" || draft.field.sport === "Remo" ? "m" : "km"}` : "",
+                    draft.field.duration ? `${draft.field.duration} min` : "",
+                    `RPE ${draft.field.rpe}`,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+                {draft.field.intervals.map((iv, i) => (
+                  <p key={i} style={{ fontSize: 12, color: "#0C4A6E", marginTop: 2 }}>
+                    {iv.reps} × {iv.workVal} {iv.workUnit}{iv.rest ? ` · pausa ${iv.rest} min` : ""}
+                  </p>
+                ))}
+                {draft.field.instructions ? <p style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>{draft.field.instructions}</p> : null}
+              </div>
+            ) : null}
             <div className="flex flex-col" style={{ gap: 6 }}>
               {draft.items.map((it, i) => (
                 <div key={i} className="flex items-center" style={{ gap: 6 }}>

@@ -13,6 +13,15 @@ export type DraftCircuit = {
   restSeconds?: number;
   tabataRounds?: number;
 };
+export type DraftField = {
+  sport: "Correr" | "Bici" | "Natación" | "Remo" | "Otro";
+  type: "Continuo extensivo" | "Continuo progresivo" | "Fartlek" | "Intervalos" | "Series";
+  distance: string;
+  duration: string;
+  rpe: number;
+  instructions: string;
+  intervals: { reps: string; workVal: string; workUnit: "min" | "km" | "m"; rpe: number; rest: string }[];
+};
 export type SessionDraft = {
   athleteId: string;
   athleteName: string;
@@ -21,6 +30,8 @@ export type SessionDraft = {
   minutes: number;
   items: DraftItem[];
   circuits: DraftCircuit[];
+  /** Running, cycling, swimming or rowing: a field session instead of exercises. */
+  field?: DraftField;
 };
 export type RecentSession = { id: string; athleteId: string; athleteName: string; name: string; date: string };
 export type PlannerResult =
@@ -33,7 +44,7 @@ export type PlannerResult =
 
 const PROPOSE_SESSION_TOOL: Anthropic.Tool = {
   name: "propose_session",
-  description: "Propone un borrador de sesión de entrenamiento NUEVA para un atleta puntual. Llamalo solo cuando sepas para qué atleta es, tengas al menos un ejercicio o circuito, y el coach ya haya confirmado que eso es todo.",
+  description: "Propone un borrador de sesión de entrenamiento NUEVA para un atleta puntual. Llamalo solo cuando sepas para qué atleta es, tengas al menos un ejercicio, un circuito o un trabajo de campo, y el coach ya haya confirmado que eso es todo. Una sesión es de fuerza (items/circuits) O de campo (field), nunca las dos.",
   input_schema: {
     type: "object",
     properties: {
@@ -42,9 +53,41 @@ const PROPOSE_SESSION_TOOL: Anthropic.Tool = {
       date: { type: "string", description: "Fecha en formato YYYY-MM-DD." },
       name: { type: "string", description: "Nombre corto de la sesión, ej: 'Tren inferior — Martes'." },
       minutes: { type: "number", description: "Duración estimada en minutos." },
+      field: {
+        type: "object",
+        description: "SOLO para sesiones de campo: correr, bici, natación, remo u otro deporte de resistencia (ej: 'correr 10 km', 'rodaje 45 minutos', '8 × 400 m', 'nadar 2000 m'). Si usás `field`, dejá `items` y `circuits` vacíos. Nunca pongas una carrera, pedaleada o nado como ejercicio en `items`.",
+        properties: {
+          sport: { type: "string", enum: ["Correr", "Bici", "Natación", "Remo", "Otro"] },
+          type: {
+            type: "string",
+            enum: ["Continuo extensivo", "Continuo progresivo", "Fartlek", "Intervalos", "Series"],
+            description: "Continuo extensivo = rodaje/fondo a ritmo parejo; Continuo progresivo = de menos a más; Fartlek = cambios de ritmo; Intervalos o Series = pasadas con pausa (ej: 8 × 400 m).",
+          },
+          distance: { type: "string", description: "Distancia total como número, en km para correr/bici/otro y en metros para natación/remo. Vacío si no se dijo." },
+          duration: { type: "string", description: "Duración total en minutos, como número. Vacío si no se dijo." },
+          rpe: { type: "number", description: "Esfuerzo de 1 a 10 (suave 3, moderado 5-6, fuerte 8)." },
+          instructions: { type: "string", description: "Indicaciones extra para el atleta (entrada en calor, ritmo, terreno). Vacío si no hay." },
+          intervals: {
+            type: "array",
+            description: "Solo si type es Intervalos o Series: cada bloque de pasadas.",
+            items: {
+              type: "object",
+              properties: {
+                reps: { type: "string", description: "Cantidad de pasadas, ej: '8'." },
+                workVal: { type: "string", description: "Largo de cada pasada como número, ej: '400' o '3'." },
+                workUnit: { type: "string", enum: ["min", "km", "m"] },
+                rpe: { type: "number", description: "Esfuerzo de cada pasada de 1 a 10." },
+                rest: { type: "string", description: "Pausa entre pasadas en minutos, como número, ej: '1.5'." },
+              },
+              required: ["reps", "workVal", "workUnit"],
+            },
+          },
+        },
+        required: ["sport", "type"],
+      },
       items: {
         type: "array",
-        description: "Ejercicios sueltos de fuerza (sets/reps/peso). NO uses esto para AMRAP/EMOM/TABATA/ASAP — eso va en `circuits`.",
+        description: "Ejercicios sueltos de fuerza (sets/reps/peso). NO uses esto para AMRAP/EMOM/TABATA/ASAP — eso va en `circuits`. Tampoco para correr, bici, nadar o remar — eso va en `field`.",
         items: {
           type: "object",
           properties: {
@@ -151,6 +194,31 @@ const MOVE_SESSION_TOOL: Anthropic.Tool = {
 
 export type PlannerMessage = { role: "user" | "assistant"; content: string };
 
+const FIELD_SPORTS = ["Correr", "Bici", "Natación", "Remo", "Otro"] as const;
+const FIELD_TYPES = ["Continuo extensivo", "Continuo progresivo", "Fartlek", "Intervalos", "Series"] as const;
+function parseField(f: Record<string, unknown>): DraftField {
+  const sport = FIELD_SPORTS.find((x) => x === f["sport"]) ?? "Correr";
+  const type = FIELD_TYPES.find((x) => x === f["type"]) ?? "Continuo extensivo";
+  const rpe = Math.min(10, Math.max(1, Number(f["rpe"]) || 5));
+  return {
+    sport,
+    type,
+    distance: String(f["distance"] ?? "").replace(/[^\d.,]/g, ""),
+    duration: String(f["duration"] ?? "").replace(/[^\d.,]/g, ""),
+    rpe,
+    instructions: String(f["instructions"] ?? ""),
+    intervals: Array.isArray(f["intervals"])
+      ? (f["intervals"] as Record<string, unknown>[]).slice(0, 10).map((i) => ({
+          reps: String(i["reps"] ?? "1"),
+          workVal: String(i["workVal"] ?? ""),
+          workUnit: (["min", "km", "m"].includes(String(i["workUnit"])) ? i["workUnit"] : "m") as "min" | "km" | "m",
+          rpe: Math.min(10, Math.max(1, Number(i["rpe"]) || 8)),
+          rest: String(i["rest"] ?? ""),
+        }))
+      : [],
+  };
+}
+
 export const draftSessionWithToguito = createServerFn({ method: "POST" })
   .validator((data: { messages: PlannerMessage[]; athletes: { id: string; name: string }[]; exerciseNames: string[]; recentSessions: RecentSession[] }) => data)
   .handler(async ({ data }): Promise<PlannerResult> => {
@@ -179,7 +247,7 @@ Tenés estos modos, elegí el que corresponda al pedido:
 
 0) RESPONDER una pregunta sobre el estado de un atleta (ej: "¿qué le falta a Juan esta semana?", "¿cuántas sesiones tiene María?", "¿qué hizo ayer?"): contestá directo en texto plano usando la lista de sesiones recientes de arriba — no llames a ninguna herramienta. Si la lista no alcanza para responder con certeza, decilo honestamente en vez de inventar.
 
-1) CREAR una sesión nueva: si el pedido no deja claro para qué atleta es, o no tiene ningún ejercicio/circuito, respondé en texto plano haciendo UNA pregunta corta para aclararlo — no llames a ninguna herramienta todavía. No llames a propose_session apenas tengas el mínimo — el coach casi siempre va a querer agregar más. Antes de armar el borrador por primera vez en la conversación, preguntá en texto plano "¿algo más o armo la sesión así?". Solo llamá a propose_session cuando el coach ya confirmó que eso es todo (frases como "eso es todo", "listo", "dale", "armala", "nada más", "así está bien") o cuando pide un cambio después de ya haber visto un borrador. Si pide un AMRAP, EMOM, TABATA o ASAP, armalo SIEMPRE con el campo "circuits" — nunca como ejercicios sueltos. En cada ejercicio de un circuito, separá siempre cantidad y peso: "4 con 20 kg" es reps="4", weight="20kg" — el peso nunca va mezclado adentro de reps.
+1) CREAR una sesión nueva: si el pedido no deja claro para qué atleta es, o no tiene ningún ejercicio, circuito ni trabajo de campo, respondé en texto plano haciendo UNA pregunta corta para aclararlo — no llames a ninguna herramienta todavía. No llames a propose_session apenas tengas el mínimo — el coach casi siempre va a querer agregar más. Antes de armar el borrador por primera vez en la conversación, preguntá en texto plano "¿algo más o armo la sesión así?". Solo llamá a propose_session cuando el coach ya confirmó que eso es todo (frases como "eso es todo", "listo", "dale", "armala", "nada más", "así está bien") o cuando pide un cambio después de ya haber visto un borrador. Si la sesión es de correr, bici, natación o remo (un rodaje, un fondo, pasadas, X km, X metros de nado), es una sesión de CAMPO: armala SIEMPRE con el campo "field" y sin ejercicios en "items". Si pide un AMRAP, EMOM, TABATA o ASAP, armalo SIEMPRE con el campo "circuits" — nunca como ejercicios sueltos. En cada ejercicio de un circuito, separá siempre cantidad y peso: "4 con 20 kg" es reps="4", weight="20kg" — el peso nunca va mezclado adentro de reps.
 
 2) ABRIR (ver/editar en pantalla) una sesión que ya existe: buscala en la lista de sesiones recientes y llamá a open_session con su id exacto.
 
@@ -244,6 +312,7 @@ Tu respuesta en texto se lee en voz alta con texto-a-voz: nunca uses emojis ni s
                   weight: String(it["weight"] ?? ""),
                 }))
               : [],
+            ...(input["field"] && typeof input["field"] === "object" ? { field: parseField(input["field"] as Record<string, unknown>) } : {}),
             circuits: Array.isArray(input["circuits"])
               ? (input["circuits"] as Record<string, unknown>[]).map((c) => ({
                   name: String(c["name"] ?? ""),

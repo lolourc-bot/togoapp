@@ -702,15 +702,24 @@ function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }
   const id = url ? youtubeVideoId(url) : null;
   const [playing, setPlaying] = useState(false);
   const [visible, setVisible] = useState(false);
+  // iOS won't start a video by itself in Low Power Mode (and sometimes on slow networks): if it hasn't started after
+  // a few seconds, show YouTube's own player so a tap on its play button starts it.
+  const [needsTap, setNeedsTap] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!playing || !id || !holder.current) { setVisible(false); return; }
+    if (!playing || !id || !holder.current) { setVisible(false); setNeedsTap(false); return; }
     // YT.Player swaps its target for an <iframe>; give it a node React doesn't manage.
     const mount = document.createElement("div");
     holder.current.appendChild(mount);
     let cancelled = false;
     let revealTimer = 0;
+    let started = false;
+    const blockedTimer = window.setTimeout(() => {
+      if (cancelled || started) return;
+      setNeedsTap(true);
+      setVisible(true);
+    }, 3500);
     let player: any = null;
     const hideCaptions = (p: any) => {
       try { p.unloadModule?.("captions"); p.unloadModule?.("cc"); } catch { /* not loaded yet */ }
@@ -720,7 +729,7 @@ function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }
       player = new YT.Player(mount, {
         videoId: id,
         playerVars: {
-          autoplay: 1, mute: 1, controls: 0, rel: 0, fs: 0, disablekb: 1, playsinline: 1,
+          autoplay: 1, mute: 1, controls: 1, rel: 0, fs: 0, disablekb: 1, playsinline: 1,
           iv_load_policy: 3, cc_load_policy: 0, start: 2,
         },
         events: {
@@ -735,6 +744,8 @@ function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }
           onStateChange: (e: any) => {
             if (cancelled) return;
             if (e.data === 1) {
+              started = true;
+              setNeedsTap(false);
               hideCaptions(e.target);
               // Let YouTube's start-up logo fade before uncovering the player.
               if (!revealTimer) revealTimer = window.setTimeout(() => !cancelled && setVisible(true), 2600);
@@ -748,6 +759,7 @@ function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }
     return () => {
       cancelled = true;
       window.clearTimeout(revealTimer);
+      window.clearTimeout(blockedTimer);
       setVisible(false);
       player?.destroy?.();
       mount.remove();
@@ -790,7 +802,7 @@ function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }
       style={{ aspectRatio: "16 / 9", borderRadius: 12, marginBottom: 12, backgroundColor: "#0F172A", padding: 0, border: "none" }}
     >
       {/* player lives under the thumbnail; pointer-events off so it never opens YouTube or shows hover UI */}
-      <div ref={holder} aria-hidden="true" className="absolute inset-0" style={{ pointerEvents: "none" }} />
+      <div ref={holder} aria-hidden={!needsTap} className="absolute inset-0" style={{ pointerEvents: needsTap ? "auto" : "none" }} />
       <img
         src={`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`}
         onError={(e) => {
@@ -799,7 +811,7 @@ function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }
         alt=""
         loading="lazy"
         className="absolute inset-0 h-full w-full object-cover"
-        style={{ opacity: visible ? 0 : 1, transition: "opacity 0.4s" }}
+        style={{ opacity: visible ? 0 : 1, transition: "opacity 0.4s", pointerEvents: "none" }}
       />
       {playing ? (
         visible ? null : (
@@ -991,24 +1003,8 @@ export function AthleteSessionView({
             touchX.current = null;
           }}
         >
-          <button
-            type="button"
-            aria-label="Bloque anterior"
-            onClick={() => go(-1)}
-            className="absolute left-0 top-1/2 z-10 -translate-y-1/2"
-            style={{ padding: 2 }}
-          >
-            <ChevronLeft size={18} color="#CBD5E1" />
-          </button>
-          <button
-            type="button"
-            aria-label="Bloque siguiente"
-            onClick={() => go(1)}
-            className="absolute right-0 top-1/2 z-10 -translate-y-1/2"
-            style={{ padding: 2 }}
-          >
-            <ChevronRight size={18} color="#CBD5E1" />
-          </button>
+          {/* Blocks change by swiping, the dots at the top or "Completar bloque": no side arrows, which landed on
+              top of the sets in long blocks. */}
 
           {block.circuit && <CircuitView circuit={block.circuit} />}
 
@@ -1179,15 +1175,18 @@ export function AthleteSessionView({
 
           {/* BLOCK ACTIONS — part of the scroll, after the last exercise */}
           <div style={{ paddingTop: 20 }}>
-          <RestButton
-            resting={resting}
-            remaining={remaining}
-            onStart={() => {
-              setRemaining(REST_SECONDS);
-              setResting(true);
-            }}
-            onSkip={() => setResting(false)}
-          />
+          {/* Rest between sets is for strength blocks; AMRAP/EMOM/TABATA run on their own clock. */}
+          {!block.circuit ? (
+            <RestButton
+              resting={resting}
+              remaining={remaining}
+              onStart={() => {
+                setRemaining(REST_SECONDS);
+                setResting(true);
+              }}
+              onSkip={() => setResting(false)}
+            />
+          ) : null}
           <button
             type="button"
             onClick={completeBlock}

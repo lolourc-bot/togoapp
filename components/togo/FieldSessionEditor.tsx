@@ -119,6 +119,43 @@ const defaults = (): EditorState => ({
   ],
 });
 
+/** A field session described in words (e.g. by Toguito), turned into the same data the editor saves. */
+export type FieldPlan = {
+  sport: Sport;
+  type: "Continuo extensivo" | "Continuo progresivo" | "Fartlek" | "Intervalos" | "Series";
+  distance?: string;
+  duration?: string;
+  rpe?: number;
+  instructions?: string;
+  intervals?: { reps: string; workVal: string; workUnit: "min" | "km" | "m"; rpe: number; rest: string }[];
+};
+export const FIELD_SPORTS: Sport[] = ["Correr", "Bici", "Natación", "Remo", "Otro"];
+export function fieldFromPlan(plan: FieldPlan): NonNullable<DaySession["field"]> {
+  const st: EditorState = {
+    ...defaults(),
+    sport: plan.sport,
+    type: plan.type,
+    distance: plan.distance ?? "",
+    duration: plan.duration ?? "",
+    rpe: plan.rpe ?? 5,
+    instructions: plan.instructions ?? "",
+  };
+  const intervalType = plan.type === "Intervalos" || plan.type === "Series";
+  if (intervalType && plan.intervals?.length) {
+    st.sets = plan.intervals.map((i) => ({ reps: i.reps, workVal: i.workVal, workUnit: i.workUnit, pace: "", rpe: i.rpe, rest: i.rest, restType: "Trote" }));
+  }
+  return {
+    effort: st.type,
+    distance: st.distance,
+    unit: unitsFor(st.sport, false).dist,
+    duration: st.duration,
+    rpe: st.rpe,
+    intervals: intervalType ? st.sets.map((x) => ({ reps: x.reps, len: `${x.workVal} ${x.workUnit}`, zone: x.rpe, rest: `${x.rest} min` })) : null,
+    instructions: st.instructions,
+    editor: st,
+  } as NonNullable<DaySession["field"]>;
+}
+
 // ---------- small UI helpers ----------
 const labelCss: React.CSSProperties = { display: "block", fontSize: 11, fontWeight: 600, color: "#94A3B8", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 };
 const small: React.CSSProperties = { height: 34, borderRadius: 8, border: "1px solid #E2E8F0", padding: "0 8px", fontSize: 13, fontWeight: 600, color: "#111827", outline: "none", textAlign: "center", minWidth: 0 };
