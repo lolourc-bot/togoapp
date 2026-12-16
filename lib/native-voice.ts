@@ -6,7 +6,7 @@ import { isNativeApp } from "@/lib/native";
  * speaker. Only in the iOS build; elsewhere `nativeVoice()` is null and the browser's own voice is used.
  */
 type ToguitoVoicePlugin = {
-  speak(options: { text: string; lang?: string }): Promise<void>;
+  speak(options: { text: string; lang?: string; voice?: string }): Promise<void>;
   stop(): Promise<void>;
 };
 

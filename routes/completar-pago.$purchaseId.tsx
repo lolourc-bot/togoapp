@@ -1,6 +1,7 @@
 import { createFileRoute, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CheckCircle, XCircle } from "@/components/togo/icons";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 import {
   fetchProgramPurchaseForPayment, createProgramCheckoutSession, createProgramMpPreference,
   type ProgramPurchaseForPayment,
@@ -101,10 +102,13 @@ function CompletarPagoPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
+    <>
+      <NativeBackButton history />
     <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#F8FAFC", alignItems: "center", justifyContent: "center", padding: 24 }}>
       <div style={{ width: 400, padding: "40px 32px", backgroundColor: "#FFFFFF", borderRadius: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.08)" }}>
         {children}
       </div>
     </div>
+    </>
   );
 }

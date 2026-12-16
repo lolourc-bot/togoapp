@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronLeft, Pencil } from "@/components/togo/icons";
+import { CheckCircle2, ChevronLeft, MessageSquare, Pencil } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
+import { circuitItemId, fetchItemComments, sessionMediaUrls, type ItemComment } from "@/lib/session-media";
 
 /** Item id under which the athlete's log for interval block `i` of a field session is saved (one row per rep). */
 export const fieldIntervalItemId = (i: number) => `field-iv-${i}`;
@@ -26,6 +27,30 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** The athlete's comment on an exercise or circuit: text plus their photos and videos, full width. */
+function AthleteComment({ comment, urls }: { comment: ItemComment | undefined; urls: Record<string, string> }) {
+  if (!comment || (!comment.body.trim() && comment.media.length === 0)) return null;
+  return (
+    <div style={{ marginTop: 10, background: "#F8FAFC", borderRadius: 10, padding: 10 }}>
+      <div className="flex items-center" style={{ gap: 6, fontSize: 11, fontWeight: 600, color: "#64748B", marginBottom: comment.body.trim() ? 4 : 8 }}>
+        <MessageSquare size={12} color="#64748B" /> Comentario del atleta
+      </div>
+      {comment.body.trim() ? <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.5, whiteSpace: "pre-wrap", marginBottom: comment.media.length ? 8 : 0 }}>{comment.body}</p> : null}
+      {comment.media.map((m) => {
+        const url = urls[m.path];
+        if (!url) return <div key={m.path} style={{ height: 120, borderRadius: 10, background: "#E2E8F0", marginTop: 6 }} />;
+        return m.kind === "image" ? (
+          <a key={m.path} href={url} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 6 }}>
+            <img src={url} alt="Foto del atleta" style={{ width: "100%", borderRadius: 10, display: "block" }} />
+          </a>
+        ) : (
+          <video key={m.path} src={`${url}#t=0.1`} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: 10, marginTop: 6, background: "#0F172A", display: "block" }} />
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * What the coach sees first when opening a session that is already published or done: the plan and what the
  * athlete actually logged (sets, interval reps, distance, time, RPE, notes). Editing is one tap away.
@@ -43,6 +68,8 @@ export function SessionResultView({
 }) {
   const [logs, setLogs] = useState<SetLog[]>([]);
   const [completion, setCompletion] = useState<Completion | null>(null);
+  const [comments, setComments] = useState<Record<string, ItemComment>>({});
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let alive = true;
@@ -54,6 +81,14 @@ export function SessionResultView({
       setLogs((sets.data ?? []) as SetLog[]);
       setCompletion((comp.data as Completion | null) ?? null);
     });
+    fetchItemComments(session.id)
+      .then(async (c) => {
+        if (!alive) return;
+        setComments(c);
+        const urls = await sessionMediaUrls(session.id, Object.values(c).flatMap((x) => x.media.map((m) => m.path)));
+        if (alive) setMediaUrls(urls);
+      })
+      .catch(() => {});
     return () => { alive = false; };
   }, [session.id]);
 
@@ -176,6 +211,7 @@ export function SessionResultView({
                   ) : done ? (
                     <span style={{ fontSize: 12, color: "#64748B" }}>No cargó series.</span>
                   ) : null}
+                  <AthleteComment comment={comments[it.id]} urls={mediaUrls} />
                 </div>
               );
             })}
@@ -186,6 +222,7 @@ export function SessionResultView({
                 {c.exercises.map((e, j) => (
                   <div key={j} style={{ fontSize: 13, color: "#374151" }}>{e.name}{e.reps ? ` · ${e.reps}` : ""}</div>
                 ))}
+                <AthleteComment comment={comments[circuitItemId(i)]} urls={mediaUrls} />
               </div>
             ))}
           </>

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CLUB_VISIBILITY, GYM_VISIBILITY, type RoleVisibility } from "@/lib/data-consent";
 import { CONSUMER_CLAIMS_URL, LEGAL, MARKETPLACE_COMMISSION_PCT } from "@/lib/legal";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 export const Route = createFileRoute("/legal")({
   head: () => ({
@@ -51,6 +52,8 @@ const TOC: [string, string][] = [
 
 function LegalPage() {
   return (
+    <>
+      <NativeBackButton history />
     <div style={{ minHeight: "100vh", background: "#F8FAFC" }}>
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "calc(40px + env(safe-area-inset-top)) 20px calc(80px + env(safe-area-inset-bottom))" }}>
         <Link to="/" style={{ fontSize: 13, color: "#0272B7", textDecoration: "none" }}>← Volver a TOGO</Link>
@@ -349,5 +352,6 @@ function LegalPage() {
         <p style={p}>Para cualquier consulta sobre estos Términos o tus datos personales, escribinos a <Mail />.</p>
       </div>
     </div>
+    </>
   );
 }

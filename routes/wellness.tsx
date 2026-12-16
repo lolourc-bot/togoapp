@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import WellnessSheet from "@/components/togo/WellnessSheet";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 export const Route = createFileRoute("/wellness")({
   head: () => ({
@@ -28,6 +29,8 @@ function WellnessCheckIn() {
   const [show, setShow] = useState(true);
 
   return (
+    <>
+      <NativeBackButton history />
     <div
       className="flex min-h-screen items-center justify-center"
       style={{ backgroundColor: "#F1F5F9", padding: 24 }}
@@ -65,5 +68,6 @@ function WellnessCheckIn() {
         />
       </div>
     </div>
+    </>
   );
 }

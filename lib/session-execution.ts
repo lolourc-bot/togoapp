@@ -3,10 +3,11 @@ import { sessionTitle } from "./session-title";
 import type { CircuitType } from "@/components/togo/CircuitModal";
 import type { FieldData } from "@/components/togo/AthleteSessionCard";
 import { fetchLibraryExercises } from "@/lib/exercise-data";
+import { circuitItemId } from "@/lib/session-media";
 
 export type ExecSetRow = { reps: string; weight: string; done: boolean; note: string; noteOpen: boolean; manual?: boolean };
 export type ExecExercise = { id: string; label: string; name: string; suggestion: string; videoUrl?: string; sets: ExecSetRow[] };
-export type ExecCircuit = { type: CircuitType; name: string; rounds: number; minutes: number; items: { name: string; reps: string }[] };
+export type ExecCircuit = { key?: string; type: CircuitType; name: string; rounds: number; minutes: number; items: { name: string; reps: string }[] };
 export type ExecBlock = { letter: string; exercises: ExecExercise[]; circuit?: ExecCircuit };
 
 export type SessionForExecution = {
@@ -81,12 +82,13 @@ export async function fetchSessionForExecution(sessionId: string): Promise<Sessi
     blocks.push({ letter, exercises });
     i = j;
   }
-  for (const c of circuits) {
+  for (const [ci, c] of circuits.entries()) {
     const letter = String.fromCharCode(letterCode++);
     blocks.push({
       letter,
       exercises: [],
       circuit: {
+        key: circuitItemId(ci),
         type: c.type,
         name: c.name,
         rounds: c.type === "TABATA" ? c.tabataRounds : c.type === "EMOM" ? c.emomRounds : 1,

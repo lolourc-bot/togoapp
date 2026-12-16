@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LEGAL } from "@/lib/legal";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 /** Botón de baja: how to cancel a TOGO subscription by the same means it was contracted (Ley 24.240 art. 10 ter). */
 export const Route = createFileRoute("/baja")({
@@ -20,6 +21,8 @@ const btn: React.CSSProperties = { display: "inline-flex", alignItems: "center",
 function Baja() {
   const mail = `mailto:${LEGAL.email}?subject=${encodeURIComponent("Baja de mi plan de TOGO")}&body=${encodeURIComponent("Quiero dar de baja mi plan de TOGO.\n\nMail de la cuenta: \nNombre del club, gimnasio o coach: ")}`;
   return (
+    <>
+      <NativeBackButton history />
     <div style={{ minHeight: "100vh", background: "#F8FAFC" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "calc(40px + env(safe-area-inset-top)) 20px calc(80px + env(safe-area-inset-bottom))" }}>
         <Link to="/legal" style={{ fontSize: 13, color: "#0272B7", textDecoration: "none" }}>← Términos y Privacidad</Link>
@@ -53,5 +56,6 @@ function Baja() {
         </p>
       </div>
     </div>
+    </>
   );
 }

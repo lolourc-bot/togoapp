@@ -22,6 +22,8 @@ import {
   X,
 } from "@/components/togo/icons";
 import { syncExerciseSets, completeSessionExecution } from "@/lib/session-execution";
+import { ItemCommentBox } from "@/components/togo/ItemCommentBox";
+import { fetchItemComments, type ItemComment } from "@/lib/session-media";
 import { youtubeVideoId } from "@/lib/exercise-data";
 import { loadYoutubeIframeApi } from "@/lib/youtube-player";
 import { isUploadedVideo } from "@/lib/exercise-video-upload";
@@ -38,6 +40,8 @@ export type Exercise = { id: string; label: string; name: string; note?: string;
 type CircuitType = "AMRAP" | "EMOM" | "TABATA" | "ASAP" | "Custom";
 type CircuitItem = { name: string; reps: string };
 type Circuit = {
+  /** Item id its athlete comment is saved under (circuitItemId). */
+  key?: string;
   type: CircuitType;
   name: string;
   rounds: number;
@@ -237,58 +241,6 @@ function SetRowView({
         )}
       </div>
     </div>
-  );
-}
-
-function ExerciseComment({
-  note,
-  open,
-  onToggle,
-  onChange,
-}: {
-  note: string;
-  open: boolean;
-  onToggle: () => void;
-  onChange: (v: string) => void;
-}) {
-  if (open) {
-    return (
-      <textarea
-        autoFocus
-        rows={3}
-        placeholder="Añadir nota al ejercicio..."
-        value={note}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onToggle}
-        className="w-full outline-none"
-        style={{
-          marginTop: 8,
-          border: "1px solid #E2E8F0",
-          borderRadius: 10,
-          padding: "8px 12px",
-          fontSize: 12,
-          color: "#64748B",
-          resize: "none",
-        }}
-      />
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="flex w-full items-center"
-      style={{ gap: 8, marginTop: 8, padding: "6px 0" }}
-    >
-      <MessageSquare size={14} color={note ? "#64748B" : "#CBD5E1"} className="shrink-0" />
-      <span
-        className="text-[12px] italic"
-        style={{ color: note ? "#64748B" : "#CBD5E1", textAlign: "left" }}
-      >
-        {note || "Añadir nota al ejercicio..."}
-      </span>
-    </button>
   );
 }
 
@@ -564,52 +516,7 @@ function CircuitTimer({ type, minutes }: { type: CircuitType; minutes: number })
 }
 
 
-function CircuitComment() {
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
-
-  if (open) {
-    return (
-      <textarea
-        autoFocus
-        rows={3}
-        placeholder="Agregar comentario al bloque..."
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={() => setOpen(false)}
-        className="w-full outline-none"
-        style={{
-          marginTop: 12,
-          border: "1px solid #E2E8F0",
-          borderRadius: 10,
-          padding: "10px 12px",
-          fontSize: 12,
-          color: "#64748B",
-          resize: "none",
-        }}
-      />
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => setOpen(true)}
-      className="flex w-full items-center"
-      style={{ gap: 8, marginTop: 12, padding: "8px 0" }}
-    >
-      <MessageSquare size={14} color={note ? "#64748B" : "#CBD5E1"} />
-      <span
-        className="text-[12px] italic"
-        style={{ color: note ? "#64748B" : "#CBD5E1", textAlign: "left" }}
-      >
-        {note || "Agregar comentario al bloque..."}
-      </span>
-    </button>
-  );
-}
-
-function CircuitView({ circuit }: { circuit: Circuit }) {
+function CircuitView({ circuit, sessionId, comments }: { circuit: Circuit; sessionId: string | null; comments: Record<string, ItemComment> }) {
   return (
     <div style={{ paddingTop: 8 }}>
       <div className="flex items-center" style={{ gap: 8 }}>
@@ -638,7 +545,13 @@ function CircuitView({ circuit }: { circuit: Circuit }) {
         ))}
       </div>
 
-      <CircuitComment />
+      <ItemCommentBox
+        key={circuit.key ?? circuit.name}
+        sessionId={circuit.key ? sessionId : null}
+        itemId={circuit.key ?? circuit.name}
+        initial={circuit.key ? comments[circuit.key] : undefined}
+        placeholder="Comentario para tu coach (opcional), con foto o video si querés…"
+      />
       <CircuitTimer type={circuit.type} minutes={circuit.minutes} />
 
     </div>
@@ -856,8 +769,14 @@ export function AthleteSessionView({
     null,
   );
   const [allDoneFor, setAllDoneFor] = useState<Record<string, boolean>>({});
-  const [exNotes, setExNotes] = useState<Record<string, string>>({});
-  const [exNoteOpen, setExNoteOpen] = useState<Record<string, boolean>>({});
+  // The athlete's comments (text, photos, videos) on each exercise and circuit, saved for the coach.
+  const [comments, setComments] = useState<Record<string, ItemComment>>({});
+  useEffect(() => {
+    if (demo) return;
+    let alive = true;
+    fetchItemComments(sessionMeta.id).then((c) => alive && setComments(c)).catch(() => {});
+    return () => { alive = false; };
+  }, [demo, sessionMeta.id]);
   const [oneRm, setOneRm] = useState("100");
   const touchX = useRef<number | null>(null);
 
@@ -1006,7 +925,7 @@ export function AthleteSessionView({
           {/* Blocks change by swiping, the dots at the top or "Completar bloque": no side arrows, which landed on
               top of the sets in long blocks. */}
 
-          {block.circuit && <CircuitView circuit={block.circuit} />}
+          {block.circuit && <CircuitView circuit={block.circuit} sessionId={demo ? null : sessionMeta.id} comments={comments} />}
 
           {block.exercises.map((ex, exIdx) => (
 
@@ -1144,18 +1063,12 @@ export function AthleteSessionView({
                 ))}
               </div>
 
-              <ExerciseComment
-                note={exNotes[`${current}-${exIdx}`] ?? ""}
-                open={Boolean(exNoteOpen[`${current}-${exIdx}`])}
-                onToggle={() =>
-                  setExNoteOpen((prev) => ({
-                    ...prev,
-                    [`${current}-${exIdx}`]: !prev[`${current}-${exIdx}`],
-                  }))
-                }
-                onChange={(v) =>
-                  setExNotes((prev) => ({ ...prev, [`${current}-${exIdx}`]: v }))
-                }
+              <ItemCommentBox
+                key={ex.id}
+                sessionId={demo ? null : sessionMeta.id}
+                itemId={ex.id}
+                initial={comments[ex.id]}
+                placeholder="Nota para tu coach (opcional), con foto o video si querés…"
               />
 
 

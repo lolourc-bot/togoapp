@@ -33,7 +33,9 @@ public class ToguitoVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
             self.finishPending()
             self.synthesizer.stopSpeaking(at: .immediate)
             let utterance = AVSpeechUtterance(string: text)
-            utterance.voice = AVSpeechSynthesisVoice(language: lang) ?? AVSpeechSynthesisVoice(language: "es-ES")
+            // The voice the coach picked in "Voz de Toguito" (WebKit's voiceURI is the iPhone voice's identifier).
+            let picked = call.getString("voice").flatMap { AVSpeechSynthesisVoice(identifier: $0) }
+            utterance.voice = picked ?? AVSpeechSynthesisVoice(language: lang) ?? AVSpeechSynthesisVoice(language: "es-ES")
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
             utterance.volume = 1.0
             self.pending = call

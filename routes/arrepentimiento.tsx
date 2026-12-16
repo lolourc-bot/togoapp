@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { LEGAL } from "@/lib/legal";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 /**
  * Botón de arrepentimiento (Res. SCI 424/2020): anyone can revoke a purchase within 10 days without logging in.
@@ -42,6 +43,8 @@ function Arrepentimiento() {
   };
 
   return (
+    <>
+      <NativeBackButton history />
     <div style={{ minHeight: "100vh", background: "#F8FAFC" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "calc(40px + env(safe-area-inset-top)) 20px calc(80px + env(safe-area-inset-bottom))" }}>
         <Link to="/legal" style={{ fontSize: 13, color: "#0272B7", textDecoration: "none" }}>← Términos y Privacidad</Link>
@@ -94,5 +97,6 @@ function Arrepentimiento() {
         </p>
       </div>
     </div>
+    </>
   );
 }

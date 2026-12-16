@@ -250,7 +250,7 @@ function ToguitoPlanner() {
     if (native) {
       // iPhone app: the system voice through the loud speaker; resolves when it ends or is interrupted.
       speakingTimeoutRef.current = setTimeout(finish, Math.max(8000, replyText.length * 110) + 4000);
-      native.speak({ text: stripEmojiForSpeech(replyText), lang: voiceRef.current?.lang || "es-AR" }).then(finish, finish);
+      native.speak({ text: stripEmojiForSpeech(replyText), lang: voiceRef.current?.lang || "es-AR", ...(voiceRef.current?.voiceURI ? { voice: voiceRef.current.voiceURI } : {}) }).then(finish, finish);
       return;
     }
     if (!ttsSupported) {
@@ -270,6 +270,9 @@ function ToguitoPlanner() {
   const selectVoice = (v: SpeechSynthesisVoice) => {
     applyVoice(v);
     window.localStorage.setItem(VOICE_PREF_KEY, v.voiceURI);
+    // In the iPhone app the sample goes through the native voice too, so it sounds like Toguito will.
+    const native = nativeVoice();
+    if (native) { native.speak({ text: "Hola, así sueno yo.", lang: v.lang, voice: v.voiceURI }).catch(() => {}); return; }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance("Hola, así sueno yo.");
     utter.voice = v;

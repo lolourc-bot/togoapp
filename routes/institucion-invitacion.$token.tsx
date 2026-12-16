@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { fetchStaffInviteByToken, acceptStaffInvite, type StaffInviteDetails } from "@/lib/institution-staff";
+import { NativeBackButton } from "@/components/togo/NativeBackButton";
 
 export const Route = createFileRoute("/institucion-invitacion/$token")({
   head: () => ({
@@ -171,10 +172,13 @@ function InvitePage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
+    <>
+      <NativeBackButton history />
     <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#F8FAFC", alignItems: "center", justifyContent: "center", padding: 24 }}>
       <div style={{ width: 440, padding: "40px 36px", backgroundColor: "#FFFFFF", borderRadius: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.08)" }}>
         {children}
       </div>
     </div>
+    </>
   );
 }
