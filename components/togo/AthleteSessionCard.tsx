@@ -3,6 +3,7 @@ import { sessionTitle } from "@/lib/session-title";
 import { createPortal } from "react-dom";
 import {
   Activity,
+  CheckCircle2,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -211,6 +212,7 @@ export function SessionCard({
   onCopy,
   onRepeat,
   onEditDetail,
+  onViewResult,
 }: {
   session: DaySession;
   alignRight: boolean;
@@ -219,6 +221,8 @@ export function SessionCard({
   onCopy: () => void;
   onRepeat: (everyWeeks: number, times: number) => void;
   onEditDetail: () => void;
+  /** Opens what the athlete did (sets, comments, photos, videos); offered once the session is published. */
+  onViewResult?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -343,6 +347,9 @@ export function SessionCard({
                 </div>
               ) : (
                 <>
+                  {onViewResult && session.status !== "draft" ? (
+                    <MenuItem icon={<CheckCircle2 size={12} color="#16A34A" />} label="Ver lo que hizo" onClick={() => { closeMenu(); onViewResult(); }} />
+                  ) : null}
                   <MenuItem icon={<Edit2 size={12} color="#94A3B8" />} label="Editar en detalle" onClick={() => { closeMenu(); onEditDetail(); }} />
                   <MenuItem icon={<Copy size={12} color="#94A3B8" />} label="Copiar sesión" onClick={() => { closeMenu(); onCopy(); }} />
                   <MenuItem icon={<RefreshCw size={12} color="#94A3B8" />} label="Repetir" onClick={() => setRepeat(true)} />
@@ -582,6 +589,11 @@ export function SessionCard({
           )}
         </div>
         <div className="flex items-center" style={{ gap: 8, paddingTop: 6, marginTop: 6, borderTop: "1px solid #F8FAFC" }}>
+          {onViewResult && session.status !== "draft" ? (
+            <button type="button" onClick={onViewResult} className="cursor-pointer" style={{ fontSize: 11, fontWeight: 600, color: "#16A34A", background: "none", border: "none", padding: 0 }}>
+              Ver lo que hizo
+            </button>
+          ) : null}
           <button type="button" onClick={onEditDetail} className="cursor-pointer" style={{ fontSize: 11, color: "#94A3B8", background: "none", border: "none", padding: 0 }}>
             Editar en detalle
           </button>

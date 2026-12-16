@@ -49,6 +49,7 @@ import { fetchRecentWellness, type WellnessCheckin } from "@/lib/wellness";
 import { fetchAthleteNotes, createAthleteNote, deleteAthleteNote, type AthleteNote } from "@/lib/athlete-notes";
 import { QUESTIONS } from "@/components/togo/WellnessSheet";
 import { notifySessionsPublished } from "@/lib/notifications";
+import { SessionResultView } from "@/components/togo/SessionResultView";
 
 export const Route = createFileRoute("/atletas/$athleteId")({
   head: () => ({
@@ -183,6 +184,8 @@ function AthleteCalendar() {
   const sel = useDragSelect();
   const [athleteView, setAthleteView] = useState(false);
   const [aerobic, setAerobic] = useState<{ key: string; s: DaySession } | null>(null);
+  // Session whose results are open (what the athlete logged, their comments, photos and videos).
+  const [result, setResult] = useState<{ key: string; s: DaySession } | null>(null);
   const [q, setQ] = useState("");
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
@@ -644,6 +647,7 @@ function AthleteCalendar() {
                               onCopy={() => setCopied([{ key, s }])}
                               onRepeat={(every, times) => repeatSession(d, s, every, times)}
                               onEditDetail={() => (s.field ? setAerobic({ key, s }) : navigate({ to: "/sesiones/$sessionId", params: { sessionId: s.id }, search: { athleteId } }))}
+                              onViewResult={() => setResult({ key, s })}
                             />
                             </Selectable>
                           ))}
@@ -801,6 +805,24 @@ function AthleteCalendar() {
           }}
           onCancel={sel.clear}
         />
+
+        {result ? (
+          <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 80, background: "rgba(15,23,42,0.45)", padding: 16 }} onClick={() => setResult(null)}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 480, height: "min(860px, 90vh)", borderRadius: 16, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}>
+              <SessionResultView
+                session={{ ...result.s, date: result.key }}
+                athleteName={athlete.full_name}
+                onBack={() => setResult(null)}
+                onEdit={() => {
+                  const { key, s } = result;
+                  setResult(null);
+                  if (s.field) setAerobic({ key, s });
+                  else navigate({ to: "/sesiones/$sessionId", params: { sessionId: s.id }, search: { athleteId } });
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
 
         {aerobic ? (
           <AerobicEditor
