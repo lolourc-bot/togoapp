@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Copy, Footprints, Link2, Plus, Search, Send, Trash2, Unlink } from "@/components/togo/icons";
+import { ChevronLeft, Copy, Footprints, Link2, PlayCircle, Plus, Search, Send, Trash2, Unlink, X } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { toast } from "sonner";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
@@ -14,6 +14,7 @@ import { AerobicEditor } from "@/components/togo/FieldSessionEditor";
 import { SessionResultView } from "@/components/togo/SessionResultView";
 import { notifySessionsPublished } from "@/lib/notifications";
 import { ScreenLoading } from "@/components/togo/ScreenLoading";
+import { ExerciseVideo } from "@/components/togo/AthleteSessionView";
 
 export const Route = createFileRoute("/coach-app/sesion/$athleteId")({
   validateSearch: (search: Record<string, unknown>): { sessionId?: string; date?: string } => ({
@@ -89,6 +90,9 @@ function SesionEditor() {
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Exercise whose video is open, so the coach can check it is the one they mean. `addable` when opened from the search.
+  const [preview, setPreview] = useState<{ ex: LibraryExercise; addable: boolean } | null>(null);
+  const videoFor = (exName: string) => library.find((e) => e.name === exName && e.videoUrl);
 
   const backToCalendar = () => navigate({ to: "/coach-app/atleta/$athleteId", params: { athleteId } });
 
@@ -376,6 +380,11 @@ function SesionEditor() {
                       <div className="flex items-center" style={{ gap: 8, marginBottom: 8 }}>
                         <span style={{ fontSize: 11, fontWeight: 700, color: group.length > 1 ? "#2563EB" : "#94A3B8", width: 22, flexShrink: 0 }}>{labelFor(gi, si)}</span>
                         <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.name}</span>
+                        {videoFor(it.name) ? (
+                          <button type="button" onClick={() => setPreview({ ex: videoFor(it.name)!, addable: false })} aria-label={`Ver video: ${it.name}`} style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0, flexShrink: 0 }}>
+                            <PlayCircle size={16} color="#2563EB" />
+                          </button>
+                        ) : null}
                         {!(gi === 0 && si === 0) ? (
                           <button
                             type="button"
@@ -472,9 +481,16 @@ function SesionEditor() {
               </div>
               <div className="flex flex-col" style={{ gap: 2, maxHeight: 220, overflowY: "auto" }}>
                 {filtered.map((ex) => (
-                  <button key={ex.name} type="button" onClick={() => addExercise(ex)} style={{ textAlign: "left", padding: "8px 6px", fontSize: 13, color: "#374151", background: "none", border: 0, cursor: "pointer", borderRadius: 6 }}>
-                    {ex.name}
-                  </button>
+                  <div key={ex.name} className="flex items-center" style={{ gap: 4 }}>
+                    <button type="button" onClick={() => addExercise(ex)} style={{ flex: 1, minWidth: 0, textAlign: "left", padding: "8px 6px", fontSize: 13, color: "#374151", background: "none", border: 0, cursor: "pointer", borderRadius: 6 }}>
+                      {ex.name}
+                    </button>
+                    {ex.videoUrl ? (
+                      <button type="button" onClick={() => setPreview({ ex, addable: true })} aria-label={`Ver video: ${ex.name}`} style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0, padding: 6, flexShrink: 0 }}>
+                        <PlayCircle size={18} color="#2563EB" />
+                      </button>
+                    ) : null}
+                  </div>
                 ))}
                 {filtered.length === 0 ? <p style={{ fontSize: 12, color: "#94A3B8", padding: "8px 6px" }}>Sin resultados.</p> : null}
               </div>
@@ -538,6 +554,25 @@ function SesionEditor() {
         initial={editingCircuitIdx !== null ? circuits[editingCircuitIdx] ?? null : null}
         mode={editingCircuitIdx !== null ? "edit" : "create"}
       />
+
+      {preview ? (
+        <div className="absolute inset-0 flex flex-col justify-end" style={{ zIndex: 60, background: "rgba(15,23,42,0.55)" }} onClick={() => setPreview(null)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#FFF", borderRadius: "18px 18px 0 0", padding: "16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)" }}>
+            <div className="flex items-center" style={{ gap: 8, marginBottom: 12 }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: "#111827" }}>{preview.ex.name}</span>
+              <button type="button" aria-label="Cerrar" onClick={() => setPreview(null)} style={{ background: "#F1F5F9", border: 0, borderRadius: 999, width: 30, height: 30, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <X size={14} color="#374151" />
+              </button>
+            </div>
+            <ExerciseVideo key={preview.ex.name} name={preview.ex.name} url={preview.ex.videoUrl} />
+            {preview.addable ? (
+              <button type="button" onClick={() => { addExercise(preview.ex); setPreview(null); }} style={{ width: "100%", background: "#111827", color: "#FFF", borderRadius: 12, height: 46, fontSize: 14, fontWeight: 600, border: 0, cursor: "pointer" }}>
+                Agregar este ejercicio
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </PhoneFrame>
   );
 }

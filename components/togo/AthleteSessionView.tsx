@@ -698,7 +698,7 @@ function Sheet({
  * thumbnail over the player until YouTube's start-up logo has faded. The channel watermark can't be
  * removed from here; it's set per channel in YouTube Studio.
  */
-function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }) {
+export function ExerciseVideo({ name, url }: { name: string; url?: string | undefined }) {
   const id = url ? youtubeVideoId(url) : null;
   const [playing, setPlaying] = useState(false);
   const [visible, setVisible] = useState(false);
