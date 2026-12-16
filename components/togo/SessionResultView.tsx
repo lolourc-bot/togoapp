@@ -64,7 +64,8 @@ export function SessionResultView({
   session: DaySession & { date: string };
   athleteName: string;
   onBack: () => void;
-  onEdit: () => void;
+  /** Omitted for a team member's copy: team sessions are edited for the whole team, not from one athlete. */
+  onEdit?: () => void;
 }) {
   const [logs, setLogs] = useState<SetLog[]>([]);
   const [completion, setCompletion] = useState<Completion | null>(null);
@@ -108,9 +109,9 @@ export function SessionResultView({
           <span className="truncate" style={{ fontSize: 16, fontWeight: 600, color: "#111827" }}>{session.name}</span>
           <span className="truncate" style={{ fontSize: 12, color: "#64748B" }}>{athleteName} · {dateLabel}</span>
         </div>
-        <button type="button" onClick={onEdit} className="flex items-center" style={{ gap: 6, height: 36, padding: "0 12px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#FFFFFF", fontSize: 13, fontWeight: 600, color: "#111827", cursor: "pointer" }}>
+        {onEdit ? <button type="button" onClick={onEdit} className="flex items-center" style={{ gap: 6, height: 36, padding: "0 12px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#FFFFFF", fontSize: 13, fontWeight: 600, color: "#111827", cursor: "pointer" }}>
           <Pencil size={14} color="#111827" /> Editar
-        </button>
+        </button> : null}
       </div>
 
       <div className="flex flex-1 flex-col overflow-y-auto" style={{ padding: 16, gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>

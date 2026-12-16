@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Copy, MoreVertical, Plus, Search, Trash2 } from "@/components/togo/icons";
 import { toast } from "sonner";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
+import { TeamSessionResults } from "@/components/togo/TeamSessionResults";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { getCoachId } from "@/lib/programs";
 import { supabase } from "@/lib/supabase";
@@ -65,6 +66,8 @@ function TeamDetail() {
   const [showMembers, setShowMembers] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Team session whose results are open: who completed it, and what each athlete logged.
+  const [resultsFor, setResultsFor] = useState<TeamDaySession | null>(null);
 
   const [creating, setCreating] = useState(false);
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
@@ -316,10 +319,15 @@ function TeamDetail() {
             {daySessions.map((s) => (
               <div key={s.id} style={{ position: "relative" }}>
                 <div className="flex items-center" style={{ gap: 10, background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => s.status !== "draft" && setResultsFor(s)}
+                    style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: 0, padding: 0, cursor: s.status !== "draft" ? "pointer" : "default" }}
+                  >
                     <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#111827" }}>{sessionTitle(s)}</span>
                     <span style={{ display: "block", fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{s.items.length} ejercicio{s.items.length === 1 ? "" : "s"} · {s.minutes} min · {team.members.length} atletas</span>
-                  </span>
+                    {s.status !== "draft" ? <span style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#16A34A", marginTop: 3 }}>Ver quién la hizo ›</span> : null}
+                  </button>
                   <span style={{ fontSize: 10, fontWeight: 700, color: STATUS_COLOR[s.status], flexShrink: 0 }}>{STATUS_LABEL[s.status]}</span>
                   <button type="button" onClick={() => setOpenMenuId(openMenuId === s.id ? null : s.id)} aria-label="Más opciones" style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0, flexShrink: 0 }}>
                     <MoreVertical size={16} color="#94A3B8" />
@@ -352,6 +360,11 @@ function TeamDetail() {
       </div>
 
       <CoachAppBottomNav active="Equipos" />
+      {resultsFor ? (
+        <div className="absolute inset-0" style={{ zIndex: 40 }}>
+          <TeamSessionResults title={sessionTitle(resultsFor)} memberSessionIds={resultsFor.memberSessionIds} onClose={() => setResultsFor(null)} />
+        </div>
+      ) : null}
     </PhoneFrame>
   );
 }

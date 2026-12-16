@@ -51,6 +51,8 @@ import {
 } from "@/lib/teams";
 import { uploadTeamPhoto } from "@/lib/team-photos";
 import { Camera } from "@/components/togo/icons";
+import { sessionTitle } from "@/lib/session-title";
+import { TeamSessionResults } from "@/components/togo/TeamSessionResults";
 import {
   fetchTeamSessions,
   addTeamSession,
@@ -369,6 +371,8 @@ function TeamsPage() {
   // Field sessions (run, bike, swim…) for the whole team, with the same editor as for one athlete.
   const [fieldFor, setFieldFor] = useState<string | null>(null);
   const [fieldEdit, setFieldEdit] = useState<{ key: string; s: TeamDaySession } | null>(null);
+  // Team session whose results are open: who completed it, and what each athlete logged.
+  const [teamResults, setTeamResults] = useState<TeamDaySession | null>(null);
   const [pendingField, setPendingField] = useState<{ key: string; fs: DaySession } | null>(null);
   const [teamPlayers, setTeamPlayers] = useState<TeamPlayer[]>([]);
   useEffect(() => {
@@ -774,6 +778,8 @@ function TeamsPage() {
                                         onCopy={() => { setCopied([{ key, s }]); flash("Sesión copiada"); }}
                                         onRepeat={() => { duplicateSelected(7); flash("Sesión repetida la semana siguiente"); }}
                                         onEditDetail={() => (s.field ? setFieldEdit({ key, s }) : navigate({ to: "/sesiones/$sessionId", params: { sessionId: s.id }, search: { teamId: team.id } }))}
+                                        onViewResult={() => setTeamResults(s)}
+                                        resultLabel="Ver quién la hizo"
                                       />
                                     </Selectable>
                                   ))}
@@ -1028,6 +1034,14 @@ function TeamsPage() {
             setPendingField(null);
           }}
         />
+      ) : null}
+
+      {teamResults ? (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 80, background: "rgba(15,23,42,0.45)", padding: 16 }} onClick={() => setTeamResults(null)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 480, height: "min(860px, 90vh)", borderRadius: 16, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}>
+            <TeamSessionResults title={sessionTitle(teamResults)} memberSessionIds={teamResults.memberSessionIds} onClose={() => setTeamResults(null)} />
+          </div>
+        </div>
       ) : null}
 
       {fieldEdit ? (

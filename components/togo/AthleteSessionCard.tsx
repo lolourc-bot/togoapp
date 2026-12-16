@@ -215,6 +215,7 @@ export function SessionCard({
   onRepeat,
   onEditDetail,
   onViewResult,
+  resultLabel = "Ver lo que hizo",
   comment,
 }: {
   session: DaySession;
@@ -226,6 +227,8 @@ export function SessionCard({
   onEditDetail: () => void;
   /** Opens what the athlete did (sets, comments, photos, videos); offered once the session is published. */
   onViewResult?: () => void;
+  /** Label for that option ("Ver quién la hizo" for team sessions). */
+  resultLabel?: string;
   /** The athlete left comments on this session (`media` = photos/videos attached): shows a badge that opens them. */
   comment?: { media: number } | undefined;
 }) {
@@ -353,7 +356,7 @@ export function SessionCard({
               ) : (
                 <>
                   {onViewResult && session.status !== "draft" ? (
-                    <MenuItem icon={<CheckCircle2 size={12} color="#16A34A" />} label="Ver lo que hizo" onClick={() => { closeMenu(); onViewResult(); }} />
+                    <MenuItem icon={<CheckCircle2 size={12} color="#16A34A" />} label={resultLabel} onClick={() => { closeMenu(); onViewResult(); }} />
                   ) : null}
                   <MenuItem icon={<Edit2 size={12} color="#94A3B8" />} label="Editar en detalle" onClick={() => { closeMenu(); onEditDetail(); }} />
                   <MenuItem icon={<Copy size={12} color="#94A3B8" />} label="Copiar sesión" onClick={() => { closeMenu(); onCopy(); }} />
@@ -609,7 +612,7 @@ export function SessionCard({
         <div className="flex items-center" style={{ gap: 8, paddingTop: 6, marginTop: 6, borderTop: "1px solid #F8FAFC" }}>
           {onViewResult && session.status !== "draft" ? (
             <button type="button" onClick={onViewResult} className="cursor-pointer" style={{ fontSize: 11, fontWeight: 600, color: "#16A34A", background: "none", border: "none", padding: 0 }}>
-              Ver lo que hizo
+              {resultLabel}
             </button>
           ) : null}
           <button type="button" onClick={onEditDetail} className="cursor-pointer" style={{ fontSize: 11, color: "#94A3B8", background: "none", border: "none", padding: 0 }}>
