@@ -146,3 +146,18 @@ export async function saveItemComment(sessionId: string, itemId: string, c: Item
   const { error } = await supabase.rpc("save_my_item_comment", { p_session_id: sessionId, p_item_id: itemId, p_body: c.body, p_media: c.media });
   if (error) throw error;
 }
+
+/** Which of these sessions the athlete commented on, and how many photos/videos they attached (for the calendar). */
+export async function fetchCommentedSessions(sessionIds: string[]): Promise<Record<string, { media: number }>> {
+  const { supabase } = await import("@/lib/supabase");
+  const out: Record<string, { media: number }> = {};
+  for (let i = 0; i < sessionIds.length; i += 200) {
+    const { data } = await supabase.from("athlete_item_comments").select("session_id, media").in("session_id", sessionIds.slice(i, i + 200));
+    for (const r of (data ?? []) as { session_id: string; media: unknown[] | null }[]) {
+      const cur = out[r.session_id] ?? { media: 0 };
+      cur.media += Array.isArray(r.media) ? r.media.length : 0;
+      out[r.session_id] = cur;
+    }
+  }
+  return out;
+}

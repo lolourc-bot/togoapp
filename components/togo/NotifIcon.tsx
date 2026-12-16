@@ -1,10 +1,10 @@
-import { AlertCircle, Bell, Calendar, CheckCircle, Clock, CreditCard, MessageCircle, Star, UserCheck, UserPlus, Users } from "@/components/togo/icons";
+import { AlertCircle, Bell, Calendar, Camera, CheckCircle, Clock, CreditCard, MessageCircle, Star, UserCheck, UserPlus, Users } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { NOTIF_STYLE } from "@/lib/notifications";
 
 const ICONS: Record<string, React.ComponentType<{ size?: number; color?: string }>> = {
   session: Dumbbell, message: MessageCircle, done: CheckCircle, class: Calendar, fee: CreditCard,
-  coach: UserCheck, team: Users, reminder: Clock, newAthlete: UserPlus, inactive: AlertCircle, request: Star, noWeek: Calendar, practice: Calendar,
+  coach: UserCheck, team: Users, reminder: Clock, newAthlete: UserPlus, inactive: AlertCircle, request: Star, noWeek: Calendar, practice: Calendar, athleteComment: Camera,
 };
 
 export function NotifIcon({ kind, size }: { kind: string; size: number }) {

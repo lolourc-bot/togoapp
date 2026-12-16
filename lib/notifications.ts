@@ -24,6 +24,7 @@ export const NOTIF_STYLE: Record<string, { bg: string; fg: string }> = {
   request: { bg: "#FFFBEB", fg: "#D97706" },
   noWeek: { bg: "#F1F5F9", fg: "#64748B" },
   practice: { bg: "#FFFBEB", fg: "#D97706" },
+  athleteComment: { bg: "#EFF6FF", fg: "#2563EB" },
 };
 
 function timeLabel(iso: string) {

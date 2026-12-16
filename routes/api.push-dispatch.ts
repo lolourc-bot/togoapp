@@ -10,6 +10,7 @@ type NotificationRow = { coach_id: string; athlete_id: string | null; audience: 
 /** Notification kind → the push switch that controls it (labels as stored by Configuración → Notificaciones). */
 const COACH_PUSH_PREF: Record<string, string> = {
   done: "Actividad de atletas",
+  athleteComment: "Actividad de atletas",
   message: "Mensajes",
   teamMessage: "Mensajes",
 };
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/api/push-dispatch")({
         } else if (row.audience !== "athlete") {
           userId = row.coach_id;
           // Pushes open the coach's phone app: a finished session goes straight to that athlete.
-          url = row.kind === "done" && row.athlete_id ? `/coach-app/atleta/${row.athlete_id}` : "/coach-app";
+          url = (row.kind === "done" || row.kind === "athleteComment") && row.athlete_id ? `/coach-app/atleta/${row.athlete_id}` : "/coach-app";
           // The coach's switches in Configuración → Notificaciones (the in-app notification is kept either way).
           const pref = COACH_PUSH_PREF[row.kind];
           if (pref) {

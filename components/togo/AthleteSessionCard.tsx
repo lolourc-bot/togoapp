@@ -3,7 +3,9 @@ import { sessionTitle } from "@/lib/session-title";
 import { createPortal } from "react-dom";
 import {
   Activity,
+  Camera,
   CheckCircle2,
+  MessageSquare,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -213,6 +215,7 @@ export function SessionCard({
   onRepeat,
   onEditDetail,
   onViewResult,
+  comment,
 }: {
   session: DaySession;
   alignRight: boolean;
@@ -223,6 +226,8 @@ export function SessionCard({
   onEditDetail: () => void;
   /** Opens what the athlete did (sets, comments, photos, videos); offered once the session is published. */
   onViewResult?: () => void;
+  /** The athlete left comments on this session (`media` = photos/videos attached): shows a badge that opens them. */
+  comment?: { media: number } | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -407,6 +412,19 @@ export function SessionCard({
         </div>
       </div>
       {open && saved ? <span style={{ fontSize: 10, color: "#94A3B8", whiteSpace: "nowrap" }}>Guardado ✓</span> : null}
+      {comment && onViewResult ? (
+        <button
+          type="button"
+          onClick={onViewResult}
+          aria-label={comment.media ? `El atleta comentó y subió ${comment.media} foto(s) o video(s)` : "El atleta dejó un comentario"}
+          title={comment.media ? `Comentó y subió ${comment.media} foto${comment.media === 1 ? "" : "s"}/video${comment.media === 1 ? "" : "s"}` : "Dejó un comentario"}
+          className="flex cursor-pointer items-center"
+          style={{ gap: 2, background: "#EFF6FF", border: "none", borderRadius: 999, padding: "1px 5px", fontSize: 10, fontWeight: 600, color: "#2563EB" }}
+        >
+          {comment.media ? <Camera size={11} color="#2563EB" /> : <MessageSquare size={11} color="#2563EB" />}
+          {comment.media ? comment.media : null}
+        </button>
+      ) : null}
       <button
         type="button"
         aria-label={open ? "Contraer sesión" : "Expandir sesión"}

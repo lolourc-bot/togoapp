@@ -4,7 +4,8 @@ import { AvailabilityBadge } from "@/components/togo/AthleteInjuries";
 import { PHASE_LABEL, fetchActiveInjuriesByAthlete, returnHint, type Injury } from "@/lib/injuries";
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, MoreVertical, Plus, Trash2 } from "@/components/togo/icons";
+import { Camera, ChevronLeft, ChevronRight, Copy, MessageSquare, MoreVertical, Plus, Trash2 } from "@/components/togo/icons";
+import { fetchCommentedSessions } from "@/lib/session-media";
 import { toast } from "sonner";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
@@ -56,6 +57,15 @@ function AthleteCalendar() {
   const [isClub, setIsClub] = useState(false);
   const [injury, setInjury] = useState<Injury | null>(null);
   const [grouped, setGrouped] = useState<Record<string, DaySession[]>>({});
+  // Sessions the athlete commented on (with how many photos/videos), shown as a badge on each row.
+  const [commented, setCommented] = useState<Record<string, { media: number }>>({});
+  const sessionIdsKey = Object.values(grouped).flat().filter((s) => s.status !== "draft").map((s) => s.id).sort().join(",");
+  useEffect(() => {
+    if (!sessionIdsKey) return;
+    let alive = true;
+    fetchCommentedSessions(sessionIdsKey.split(",")).then((c) => alive && setCommented(c)).catch(() => {});
+    return () => { alive = false; };
+  }, [sessionIdsKey]);
   const [loading, setLoading] = useState(true);
   const today = todayKey();
   const [weekStart, setWeekStart] = useState<Date>(() => mondayOf(today));
@@ -257,6 +267,12 @@ function AthleteCalendar() {
                     <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#111827" }}>{sessionTitle(s)}</span>
                     <span style={{ display: "block", fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{s.items.length} ejercicio{s.items.length === 1 ? "" : "s"} · {s.minutes} min</span>
                   </span>
+                  {commented[s.id] ? (
+                    <span className="flex items-center" aria-label="El atleta dejó comentarios" style={{ gap: 3, background: "#EFF6FF", borderRadius: 999, padding: "2px 7px", fontSize: 11, fontWeight: 600, color: "#2563EB", flexShrink: 0 }}>
+                      {commented[s.id]!.media ? <Camera size={12} color="#2563EB" /> : <MessageSquare size={12} color="#2563EB" />}
+                      {commented[s.id]!.media || null}
+                    </span>
+                  ) : null}
                   <span style={{ fontSize: 10, fontWeight: 700, color: STATUS_COLOR[s.status], flexShrink: 0 }}>{STATUS_LABEL[s.status]}</span>
                   <button
                     type="button"

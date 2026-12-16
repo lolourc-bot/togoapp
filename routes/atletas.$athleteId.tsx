@@ -50,6 +50,7 @@ import { fetchAthleteNotes, createAthleteNote, deleteAthleteNote, type AthleteNo
 import { QUESTIONS } from "@/components/togo/WellnessSheet";
 import { notifySessionsPublished } from "@/lib/notifications";
 import { SessionResultView } from "@/components/togo/SessionResultView";
+import { fetchCommentedSessions } from "@/lib/session-media";
 
 export const Route = createFileRoute("/atletas/$athleteId")({
   head: () => ({
@@ -186,6 +187,15 @@ function AthleteCalendar() {
   const [aerobic, setAerobic] = useState<{ key: string; s: DaySession } | null>(null);
   // Session whose results are open (what the athlete logged, their comments, photos and videos).
   const [result, setResult] = useState<{ key: string; s: DaySession } | null>(null);
+  // Sessions the athlete commented on (badge on the card), refreshed when the sessions change.
+  const [commented, setCommented] = useState<Record<string, { media: number }>>({});
+  const sessionIdsKey = Object.values(sessions).flat().filter((s) => s.status !== "draft").map((s) => s.id).sort().join(",");
+  React.useEffect(() => {
+    if (!sessionIdsKey) return;
+    let alive = true;
+    fetchCommentedSessions(sessionIdsKey.split(",")).then((c) => alive && setCommented(c)).catch(() => {});
+    return () => { alive = false; };
+  }, [sessionIdsKey]);
   const [q, setQ] = useState("");
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
@@ -648,6 +658,7 @@ function AthleteCalendar() {
                               onRepeat={(every, times) => repeatSession(d, s, every, times)}
                               onEditDetail={() => (s.field ? setAerobic({ key, s }) : navigate({ to: "/sesiones/$sessionId", params: { sessionId: s.id }, search: { athleteId } }))}
                               onViewResult={() => setResult({ key, s })}
+                              comment={commented[s.id]}
                             />
                             </Selectable>
                           ))}
