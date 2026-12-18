@@ -12,6 +12,7 @@ import { fetchAthleteProfile, updateAthleteProfile, type AthleteProfile } from "
 import { fetchAthleteProgress, computeProfileStats } from "@/lib/athlete-progress";
 import { useAthleteAuth } from "@/hooks/useAthleteAuth";
 import { supabase } from "@/lib/supabase";
+import { saveMyName } from "@/lib/my-name";
 import { changePassword } from "@/lib/coach-settings";
 
 export const Route = createFileRoute("/perfil")({
@@ -298,6 +299,9 @@ function AthleteProfile() {
                   onClick={() => {
                     setP(draft);
                     setEditing(false);
+                    const fullName = `${draft.nombre} ${draft.apellido}`.trim();
+                    // Their account name too, so every coach, club or gym sees the new name.
+                    if (fullName.length >= 2) void saveMyName(fullName).catch(() => {});
                     if (athleteId) {
                       updateAthleteProfile(athleteId, {
                         fullName: `${draft.nombre} ${draft.apellido}`.trim(),

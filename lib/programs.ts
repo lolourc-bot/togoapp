@@ -70,6 +70,18 @@ export async function archiveProgram(id: string) {
   if (error) throw error;
 }
 
+/**
+ * Deletes a program for good, with its weeks and sessions and who it was assigned to (sessions already sent to athletes
+ * stay on their calendars). A program someone bought on the marketplace can't be deleted, only archived, so buyers
+ * keep it.
+ */
+export async function deleteProgram(id: string) {
+  const { count } = await supabase.from("program_purchases").select("id", { count: "exact", head: true }).eq("program_id", id);
+  if ((count ?? 0) > 0) throw new Error("Este programa ya se vendió en el marketplace: archivalo en lugar de borrarlo, así quienes lo compraron lo conservan.");
+  const { error } = await supabase.from("programs").delete().eq("id", id);
+  if (error) throw new Error("No se pudo borrar el programa");
+}
+
 /** Copies a program (its data and every session in its weeks) as a new, unpublished "(copia)". */
 export async function duplicateProgram(coachId: string, programId: string): Promise<string> {
   const { data: src, error } = await supabase.from("programs").select("*").eq("id", programId).single();

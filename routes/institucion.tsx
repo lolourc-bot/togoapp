@@ -221,8 +221,11 @@ function useInstitutionPlanGate(institutionId: string) {
   const [hasActivePlan, setHasActivePlan] = useState(false);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    supabase.from("institution_subscriptions").select("status").eq("institution_id", institutionId).maybeSingle().then(({ data }) => {
-      setHasActivePlan(data?.status === "active");
+    // Active subscription, free access given by TOGO, or an admin owner (institution_is_paid, migration 0080).
+    supabase.rpc("institution_is_paid", { p_institution: institutionId }).then(async ({ data, error }) => {
+      if (!error) { setHasActivePlan(data === true); setLoading(false); return; }
+      const { data: sub } = await supabase.from("institution_subscriptions").select("status").eq("institution_id", institutionId).maybeSingle();
+      setHasActivePlan(sub?.status === "active");
       setLoading(false);
     });
   }, [institutionId]);

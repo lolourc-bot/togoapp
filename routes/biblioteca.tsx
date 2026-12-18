@@ -155,7 +155,8 @@ function ExerciseCard({
   return (
     <div
       className="togo-ex-card"
-      style={{ backgroundColor: "#FFFFFF", borderRadius: 14, border: "1px solid #E2E8F0", overflow: "hidden", cursor: "pointer", transition: "border-color 120ms ease, transform 120ms ease" }}
+      // Not overflow:hidden: the "⋯" menu opens below the card's footer and must not be clipped.
+      style={{ position: "relative", backgroundColor: "#FFFFFF", borderRadius: 14, border: "1px solid #E2E8F0", cursor: "pointer", transition: "border-color 120ms ease, transform 120ms ease", zIndex: menuOpen ? 30 : undefined }}
     >
       <button
         type="button"
@@ -163,7 +164,7 @@ function ExerciseCard({
         disabled={!item.videoUrl}
         aria-label={item.videoUrl ? `Reproducir video de ${item.name}` : "Sin video"}
         className="relative flex w-full items-center justify-center"
-        style={{ height: 140, backgroundColor: "#F1F5F9", backgroundImage: thumb ? `url(${thumb})` : undefined, backgroundSize: "cover", backgroundPosition: "center", border: "none", padding: 0, cursor: item.videoUrl ? "pointer" : "default" }}
+        style={{ height: 140, overflow: "hidden", borderRadius: "13px 13px 0 0", backgroundColor: "#F1F5F9", backgroundImage: thumb ? `url(${thumb})` : undefined, backgroundSize: "cover", backgroundPosition: "center", border: "none", padding: 0, cursor: item.videoUrl ? "pointer" : "default" }}
       >
         {isUploadedVideo(item.videoUrl) ? <VideoStill url={item.videoUrl} /> : null}
         {!thumb && !isUploadedVideo(item.videoUrl) ? <PlayCircle size={32} color="#94A3B8" /> : (
@@ -346,8 +347,8 @@ function ExerciseTable({
   onPlay: (i: LibraryItem) => void;
 }) {
   return (
-    <div style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, overflow: "hidden" }}>
-      <div style={{ height: 40, padding: "0 16px", backgroundColor: "#F8FAFC", borderBottom: "1px solid #E2E8F0", fontSize: 11, fontWeight: 500, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.4px" }} className="flex items-center">
+    <div style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12 }}>
+      <div style={{ height: 40, padding: "0 16px", backgroundColor: "#F8FAFC", borderRadius: "12px 12px 0 0", borderBottom: "1px solid #E2E8F0", fontSize: 11, fontWeight: 500, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.4px" }} className="flex items-center">
         <span style={{ width: 48, marginRight: 16 }} />
         <span style={{ flex: 1 }}>Ejercicio</span>
         <span style={{ width: 180 }}>Patrón de movimiento</span>
@@ -545,14 +546,14 @@ function LibraryScreen() {
       description: item.description,
       videoUrl: item.videoUrl,
     })
-      .then(() => reloadOwn(coachId))
+      .then(() => { toast.success("Ejercicio duplicado en Míos"); reloadOwn(coachId); })
       .catch(() => toast.error("No se pudo duplicar el ejercicio"));
   };
 
   const handleDelete = (item: LibraryItem) => {
     if (!coachId || !item.mine) return;
     deleteCoachVideo(item.id)
-      .then(() => reloadOwn(coachId))
+      .then(() => { toast.success("Ejercicio eliminado"); reloadOwn(coachId); })
       .catch(() => toast.error("No se pudo eliminar el ejercicio"));
   };
 

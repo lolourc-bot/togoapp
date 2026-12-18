@@ -15,6 +15,7 @@ import {
 } from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { supabase } from "@/lib/supabase";
+import { MyNameEditor } from "@/components/togo/MyNameEditor";
 import { getCoachId } from "@/lib/programs";
 import {
   fetchCoachAccount, updateCoachAccountPrefs, changePassword,
@@ -200,6 +201,11 @@ function ConfiguracionPage() {
 function PerfilTab({ coachId }: { coachId: string | null }) {
   return (
     <div style={{ maxWidth: 560 }}>
+      <p style={LABEL_STYLE}>Tu nombre</p>
+      <div style={{ background: "#FFFFFF", borderRadius: 14, border: "1px solid #E2E8F0", padding: 20, marginBottom: 24 }}>
+        <MyNameEditor />
+        <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>Es como te ven tus atletas, el club o el gimnasio.</p>
+      </div>
       <p style={LABEL_STYLE}>Perfil público (marketplace)</p>
       <div
         style={{

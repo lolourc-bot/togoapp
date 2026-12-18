@@ -5,6 +5,7 @@ import { LogOut } from "@/components/togo/icons";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { supabase } from "@/lib/supabase";
+import { MyNameEditor } from "@/components/togo/MyNameEditor";
 import { deleteCurrentAccount } from "@/lib/account-deletion";
 import { toast } from "sonner";
 import { ScreenLoading } from "@/components/togo/ScreenLoading";
@@ -53,7 +54,8 @@ function CoachAppPerfil() {
             {fullName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?"}
           </span>
           <p style={{ fontSize: 16, fontWeight: 700, color: "#111827" }}>{fullName || "Coach"}</p>
-          <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 2 }}>{email}</p>
+          <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 2, marginBottom: 14 }}>{email}</p>
+          <MyNameEditor initial={fullName} onSaved={setFullName} />
         </div>
 
         <p style={{ fontSize: 12, color: "#94A3B8", marginBottom: 16 }}>

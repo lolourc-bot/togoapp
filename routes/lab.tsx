@@ -14,6 +14,7 @@ import {
   User,
   Copy,
   Archive,
+  Trash2,
   Calendar,
   Users,
   Clock,
@@ -31,6 +32,7 @@ import {
   fetchPrograms,
   createProgram,
   archiveProgram,
+  deleteProgram,
   duplicateProgram,
   assignProgramToAthletes,
   fetchAthletesForAssign,
@@ -75,6 +77,7 @@ const PROGRAM_MENU = [
   { label: "Asignar a atleta", icon: User },
   { label: "Duplicar", icon: Copy },
   { label: "Archivar", icon: Archive },
+  { label: "Eliminar", icon: Trash2 },
 ];
 
 function FilterChips({
@@ -174,6 +177,7 @@ function LabPage() {
 
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [assignProgram, setAssignProgram] = useState<ProgramWithCounts | null>(null);
+  const [deletingProgram, setDeletingProgram] = useState<ProgramWithCounts | null>(null);
   const [publishProgram, setPublishProgram] = useState<ProgramWithCounts | null>(null);
   const [newProgramOpen, setNewProgramOpen] = useState(false);
 
@@ -371,10 +375,37 @@ function LabPage() {
                         .then(() => { if (coachId) reloadPrograms(coachId); })
                         .catch(() => toast.error("No se pudo archivar el programa"));
                     }}
+                    onDelete={() => setDeletingProgram(p)}
                   />
                 ))}
                 <PlaceholderCard label="Nuevo programa" onClick={() => setNewProgramOpen(true)} />
               </div>
+              {deletingProgram ? (
+                <>
+                  <div role="presentation" onClick={() => setDeletingProgram(null)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.45)", zIndex: 70 }} />
+                  <div role="dialog" aria-label="Eliminar programa"
+                    style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: 420, maxWidth: "calc(100vw - 32px)", background: "#FFFFFF", borderRadius: 16, padding: 24, zIndex: 71, boxShadow: "0 8px 32px rgba(0,0,0,.14)" }}>
+                    <p style={{ fontSize: 16, fontWeight: 600, color: "#111827" }}>¿Eliminar "{deletingProgram.name}"?</p>
+                    <p style={{ fontSize: 13, color: "#64748B", marginTop: 8, lineHeight: 1.5 }}>
+                      Se borra el programa con sus semanas y sesiones, y deja de estar asignado. Las sesiones que ya les llegaron a tus atletas quedan en su calendario. No se puede deshacer; si solo querés sacarlo de la vista, archivalo.
+                    </p>
+                    <div className="flex justify-end" style={{ gap: 8, marginTop: 18 }}>
+                      <button type="button" onClick={() => setDeletingProgram(null)} style={{ height: 38, padding: "0 14px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#FFFFFF", color: "#111827", fontSize: 13, fontWeight: 500, cursor: "pointer" }}>Cancelar</button>
+                      <button type="button"
+                        onClick={() => {
+                          const prog = deletingProgram;
+                          setDeletingProgram(null);
+                          deleteProgram(prog.id)
+                            .then(() => { toast.success("Programa eliminado"); if (coachId) reloadPrograms(coachId); })
+                            .catch((e) => toast.error(e instanceof Error ? e.message : "No se pudo borrar el programa"));
+                        }}
+                        style={{ height: 38, padding: "0 14px", borderRadius: 10, border: 0, background: "#DC2626", color: "#FFFFFF", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
             </>
           ) : null}
 
@@ -549,6 +580,7 @@ function ProgramCard({
   onPublish,
   onDuplicate,
   onArchive,
+  onDelete,
 }: {
   program: ProgramWithCounts;
   menuOpen: boolean;
@@ -559,6 +591,7 @@ function ProgramCard({
   onPublish: () => void;
   onDuplicate: () => void;
   onArchive: () => void;
+  onDelete: () => void;
 }) {
   const [hover, setHover] = useState(false);
   const chip = statusChipStyle[program.status];
@@ -621,11 +654,12 @@ function ProgramCard({
                       if (label === "Duplicar") onDuplicate();
                       if (label === "Asignar a atleta") onAssign();
                       if (label === "Archivar") onArchive();
+                      if (label === "Eliminar") onDelete();
                     }}
                     className="flex w-full flex-row items-center gap-2 whitespace-nowrap rounded-[6px] text-left text-[12px] hover:bg-[#F8FAFC]"
-                    style={{ padding: "8px 12px", color: "#374151" }}
+                    style={{ padding: "8px 12px", color: label === "Eliminar" ? "#DC2626" : "#374151" }}
                   >
-                    <Icon size={12} style={{ color: "#94A3B8" }} />
+                    <Icon size={12} style={{ color: label === "Eliminar" ? "#DC2626" : "#94A3B8" }} />
                     {label === "Publicar en marketplace" && program.status === "Publicado" ? "Editar publicación" : label}
                   </button>
                 ))}
