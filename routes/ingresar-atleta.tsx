@@ -17,6 +17,11 @@ function AthleteLoginPage() {
   const { t } = useT();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  // From the invitation email (?invitado=<mail>): start on "Crear cuenta" with their email filled in.
+  useEffect(() => {
+    const invited = new URLSearchParams(window.location.search).get("invitado");
+    if (invited && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invited)) { setEmail(invited.trim().toLowerCase()); setMode("register"); }
+  }, []);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");

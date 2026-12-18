@@ -54,17 +54,17 @@ async function contextFor(userId: string, kind: InviteKind, email: string, insti
   return { ...base, role: "staff", landing: `/institucion-invitacion/${row["invite_token"]}`, magic: false, staffToken: String(row["invite_token"]) };
 }
 
-/** A one-tap link that signs them in (and creates the account if it's new); the plain page if that fails. */
+/**
+ * The button's link. It never expires: it opens "Crear cuenta" with the invited email already filled in, and the
+ * account the invitation reserves for that email is finished there (name + password, lib/athlete-invites.ts).
+ */
 async function joinLink(email: string, ctx: Ctx): Promise<string> {
   const page = `${APP()}${ctx.landing}`;
-  if (!ctx.magic) return ctx.landing.startsWith("/ingresar") ? `${page}?email=${encodeURIComponent(email)}` : page;
+  if (!ctx.magic) return ctx.landing.startsWith("/ingresar") ? `${page}?invitado=${encodeURIComponent(email)}` : page;
   const { getSupabaseAdmin } = await import("@/lib/supabase-admin");
-  const admin = getSupabaseAdmin();
-  for (const type of ["magiclink", "invite"] as const) {
-    const { data, error } = await admin.auth.admin.generateLink({ type, email, options: { redirectTo: page } });
-    if (!error && data?.properties?.action_link) return data.properties.action_link;
-  }
-  return `${page}?email=${encodeURIComponent(email)}`;
+  // Reserve the account for this email (no password yet); an existing account is left as it is.
+  await getSupabaseAdmin().auth.admin.createUser({ email, email_confirm: true }).catch(() => null);
+  return `${page}?invitado=${encodeURIComponent(email)}`;
 }
 
 /** Sends TOGO's invitation email. `sent: false` when mail isn't configured on the server (the caller falls back). */

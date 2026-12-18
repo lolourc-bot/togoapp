@@ -3,6 +3,7 @@ import { authErrorEs } from "@/lib/auth-errors";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
+import { activateInvitedAccount } from "@/lib/athlete-invites";
 import { isCoachOrInstitutionAccount } from "@/lib/native";
 import { useT } from "@/lib/i18n";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
@@ -37,6 +38,11 @@ function MemberLoginPage() {
   const { t } = useT();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  // From the invitation email (?invitado=<mail>): start on "Crear cuenta" with their email filled in.
+  useEffect(() => {
+    const invited = new URLSearchParams(window.location.search).get("invitado");
+    if (invited && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invited)) { setEmail(invited.trim().toLowerCase()); setMode("register"); }
+  }, []);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -95,7 +101,23 @@ function MemberLoginPage() {
       }
     } else {
       const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) {
+      // The gym's or club's invitation already reserved this email (no password yet): finish that account here.
+      const alreadyExists = (error && /already registered|already exists/i.test(error.message)) || (!error && data.user && data.user.identities?.length === 0);
+      if (alreadyExists) {
+        try {
+          const { activated } = await activateInvitedAccount({ data: { email, password, fullName: "" } });
+          if (!activated) {
+            setError(t("Ese mail ya tiene una cuenta. Ingresá con tu contraseña o tocá \"¿Olvidaste tu contraseña?\"."));
+            setMode("login");
+          } else {
+            const { error: loginErr } = await supabase.auth.signInWithPassword({ email, password });
+            if (loginErr) setError(authErrorEs(loginErr.message));
+            else navigate({ to: await claimAndHome() });
+          }
+        } catch (e) {
+          setError((e as Error).message || t("No se pudo crear la cuenta"));
+        }
+      } else if (error) {
         setError(authErrorEs(error.message));
       } else if (!data.session) {
         setInfo(t("Revisá tu correo para confirmar tu cuenta antes de ingresar."));

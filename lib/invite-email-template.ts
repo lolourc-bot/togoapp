@@ -15,9 +15,7 @@ export function inviteHtml(email: string, ctx: InviteCtx, link: string): { subje
     : ctx.role === "socio" ? "Vas a poder reservar clases, ver tu membresía y tus entrenamientos desde la app."
     : ctx.role === "entrenador" ? "Vas a planificar y seguir a tus atletas desde TOGO, con todo lo del club o gimnasio en un solo lugar."
     : "Vas a tener acceso a la gestión de la institución en TOGO, con los permisos que te dieron.";
-  const linkNote = ctx.magic
-    ? "El botón vence en 1 hora. Si venció, entrá a togo-training.com y tocá \"Crear cuenta\" con este mismo mail."
-    : "Si el botón no abre, copiá este link en el navegador.";
+  const linkNote = "El botón no vence: usalo cuando quieras. Si ya tenés cuenta en TOGO, entrá con tu contraseña de siempre.";
   const steps = ctx.magic
     ? ["Tocá <b>Sumarme a TOGO</b>.", "Poné tu nombre y elegí una contraseña.", "Bajá la app <b>TOGO</b> en tu celular y entrá con este mail."]
     : ctx.role === "staff"
