@@ -1,4 +1,5 @@
 import { isCoachOrInstitutionAccount } from "@/lib/native";
+import { interleaveCircuits } from "@/lib/circuit-order";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { PendingMatchRpe } from "@/components/togo/PendingMatchRpe";
 import { useNotifs, forUser } from "@/lib/notifications";
@@ -253,13 +254,18 @@ function daySessionToPreview(ds: DaySession, coachName: string, equipmentByExerc
     (f.intervals ?? []).forEach((iv, k) => plan.push({ label: `iv${k}`, icon: RefreshCw, content: `${iv.reps} × ${iv.len}`, right: `Z${iv.zone}${iv.rest ? ` · pausa ${iv.rest}` : ""}` }));
     return { id: ds.id, title: ds.name, minutes: ds.minutes, coach: coachName, blocks: plan, equipment: [], done, field: true };
   }
-  const blocks: BlockPreview[] = ds.items.map((item, i) => ({
-    label: String.fromCharCode(65 + i),
-    content: item.name,
-    right: `${item.sets} × ${item.reps}`,
-  }));
-  ds.circuits.forEach((c, i) => {
-    blocks.push({ label: String.fromCharCode(65 + ds.items.length + i), content: c.name || c.type, right: null });
+  // Blocks in session order: circuits sit where the coach put them (lib/circuit-order.ts).
+  const runs: typeof ds.items[] = [];
+  for (const it of ds.items) {
+    if (it.chain && runs.length > 0) runs[runs.length - 1]!.push(it);
+    else runs.push([it]);
+  }
+  const blocks: BlockPreview[] = [];
+  interleaveCircuits(runs, ds.circuits).forEach((step, k) => {
+    const letter = String.fromCharCode(65 + k);
+    if (step.kind === "circuit") { blocks.push({ label: letter, content: step.circuit.name || step.circuit.type, right: null }); return; }
+    const sup = step.group.length > 1;
+    step.group.forEach((item, n) => blocks.push({ label: sup ? `${letter}${n + 1}` : letter, content: item.name, right: `${item.sets} × ${item.reps}` }));
   });
   const exerciseNames = [...ds.items.map((it) => it.name), ...ds.circuits.flatMap((c) => c.exercises.map((e) => e.name))];
   const equipment = Array.from(

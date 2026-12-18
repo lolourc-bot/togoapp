@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { interleaveCircuits } from "@/lib/circuit-order";
 import { CheckCircle2, ChevronLeft, MessageSquare, Pencil } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import type { DaySession } from "@/components/togo/AthleteSessionCard";
@@ -187,7 +188,7 @@ export function SessionResultView({
           </>
         ) : (
           <>
-            {session.items.map((it) => {
+            {interleaveCircuits(runsOf(session.items), session.circuits).flatMap((step) => step.kind === "circuit" ? [renderCircuit(step.circuit, step.ci)] : step.group.map((it) => {
               const ls = logsFor(it.id);
               const unit = it.weightUnit && it.weightUnit !== "Ninguna" ? ` ${it.weightUnit}` : "";
               return (
@@ -215,8 +216,14 @@ export function SessionResultView({
                   <AthleteComment comment={comments[it.id]} urls={mediaUrls} />
                 </div>
               );
-            })}
-            {session.circuits.map((c, i) => (
+            }))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+  function renderCircuit(c: DaySession["circuits"][number], i: number) {
+    return (
               <div key={`c${i}`} style={card}>
                 <div style={{ fontSize: 14, fontWeight: 600, color: "#111827", marginBottom: 4 }}>{c.name || c.type}</div>
                 <div style={{ fontSize: 12, color: "#64748B", marginBottom: 6 }}>{c.type}</div>
@@ -225,10 +232,16 @@ export function SessionResultView({
                 ))}
                 <AthleteComment comment={comments[circuitItemId(i)]} urls={mediaUrls} />
               </div>
-            ))}
-          </>
-        )}
-      </div>
-    </div>
-  );
+    );
+  }
+}
+
+/** Exercises grouped into blocks (supersets chained together), to place the circuits among them. */
+function runsOf<T extends { chain?: boolean }>(items: T[]): T[][] {
+  const runs: T[][] = [];
+  for (const it of items) {
+    if (it.chain && runs.length > 0) runs[runs.length - 1]!.push(it);
+    else runs.push([it]);
+  }
+  return runs;
 }

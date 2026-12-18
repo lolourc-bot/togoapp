@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { interleaveCircuits } from "@/lib/circuit-order";
 import { sessionTitle } from "@/lib/session-title";
 import { createPortal } from "react-dom";
 import {
@@ -162,36 +163,34 @@ function labels(items: CalEx[]) {
 
 function denseRows(s: DaySession): DenseRow[] {
   const out: DenseRow[] = [];
-  let block = 0;
-  let i = 0;
-  while (i < s.items.length) {
-    let j = i + 1;
-    while (j < s.items.length && s.items[j]!.chain) j++;
-    const letter = String.fromCharCode(65 + block++);
-    for (let k = i; k < j; k++) {
-      const e = s.items[k]!;
-      const sup = j - i > 1;
-      out.push({
-        label: sup ? `${letter}${k - i + 1}` : letter,
+  const runs: CalEx[][] = [];
+  for (const it of s.items) {
+    if (it.chain && runs.length > 0) runs[runs.length - 1]!.push(it);
+    else runs.push([it]);
+  }
+  // Circuits sit where the coach put them among the blocks; one letter per block, top to bottom.
+  interleaveCircuits(runs, s.circuits).forEach((step, k) => {
+    const letter = String.fromCharCode(65 + k);
+    if (step.kind === "group") {
+      const sup = step.group.length > 1;
+      step.group.forEach((e, n) => out.push({
+        label: sup ? `${letter}${n + 1}` : letter,
         kind: sup ? "superset" : "single",
         ...(sup ? { group: letter } : {}),
         name: e.name,
         detail: `${e.sets} × ${e.reps}${e.weight ? ` @ ${e.weight} kg` : ""}`,
-      });
+      }));
+      return;
     }
-    i = j;
-  }
-  s.circuits.forEach((c, ci) =>
-    c.exercises.forEach((e, ei) =>
-      out.push({
-        label: `C${ei + 1}`,
-        kind: "circuit",
-        group: `C${ci}`,
-        name: e.name,
-        detail: `${e.reps || "—"}${e.weight ? ` @ ${e.weight} ${e.unit}` : ""}${ei === 0 ? ` · ${c.type}` : ""}`,
-      }),
-    ),
-  );
+    const c = step.circuit;
+    c.exercises.forEach((e, ei) => out.push({
+      label: `${letter}${ei + 1}`,
+      kind: "circuit",
+      group: `C${step.ci}`,
+      name: e.name,
+      detail: `${e.reps || "—"}${e.weight ? ` @ ${e.weight} ${e.unit}` : ""}${ei === 0 ? ` · ${c.type}` : ""}`,
+    }));
+  });
   return out;
 }
 
@@ -629,7 +628,7 @@ export function SessionCard({
           const idx = circuitModal?.index ?? null;
           setDraft((d) => ({
             ...d,
-            circuits: idx === null ? [...d.circuits, cfg] : d.circuits.map((c, i) => (i === idx ? cfg : c)),
+            circuits: idx === null ? [...d.circuits, cfg] : d.circuits.map((c, i) => (i === idx ? (c.at !== undefined ? { ...cfg, at: c.at } : cfg) : c)),
           }));
           setCircuitModal(null);
         }}

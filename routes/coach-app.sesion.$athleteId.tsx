@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Copy, Footprints, Link2, PlayCircle, Plus, Search, Send, Trash2, Unlink, X } from "@/components/togo/icons";
+import { ChevronDown, ChevronLeft, ChevronUp, Copy, Footprints, Link2, PlayCircle, Plus, Search, Send, Trash2, Unlink, X } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { toast } from "sonner";
 import { PhoneFrame } from "@/components/togo/Entrenamiento";
@@ -10,6 +10,7 @@ import { fetchLibraryExercises, type LibraryExercise } from "@/lib/exercise-data
 import { insertAthleteSession, updateAthleteSession, patchAthleteSessionStatus, deleteAthleteSession, fetchAthleteSessionById, moveAthleteSessionDate } from "@/lib/athlete-sessions";
 import type { CalEx, DaySession } from "@/components/togo/AthleteSessionCard";
 import { CircuitModal, circuitTimerLabel, type CircuitConfig } from "@/components/togo/CircuitModal";
+import { circuitAt, interleaveCircuits } from "@/lib/circuit-order";
 import { AerobicEditor } from "@/components/togo/FieldSessionEditor";
 import { SessionResultView } from "@/components/togo/SessionResultView";
 import { notifySessionsPublished } from "@/lib/notifications";
@@ -47,8 +48,8 @@ function groupItems(items: CalEx[]): CalEx[][] {
   return groups;
 }
 
-function labelFor(groupIdx: number, subIdx: number): string {
-  const letter = String.fromCharCode(65 + groupIdx);
+function labelFor(stepIdx: number, subIdx: number): string {
+  const letter = String.fromCharCode(65 + stepIdx);
   return subIdx === 0 ? letter : `${letter}${subIdx + 1}`;
 }
 
@@ -147,10 +148,34 @@ function SesionEditor() {
   };
 
   const updateItem = (id: string, patch: Partial<CalEx>) => setItems((r) => r.map((it) => (it.id === id ? { ...it, ...patch } : it)));
-  const removeItem = (id: string) => setItems((r) => r.filter((it) => it.id !== id));
+  /** Blocks after block `gi` changed by `delta` (a block removed, two joined, one split): circuits move with them. */
+  const shiftCircuits = (gi: number, delta: number) =>
+    setCircuits((cs) => cs.map((c) => (c.at !== undefined && c.at > gi ? { ...c, at: Math.max(gi, c.at + delta) } : c)));
+  const removeItem = (id: string) => {
+    const gs = groupItems(items);
+    const gi = gs.findIndex((g) => g.some((x) => x.id === id));
+    if (gi >= 0 && gs[gi]!.length === 1) shiftCircuits(gi, -1);
+    setItems((r) => r.filter((it) => it.id !== id));
+  };
+  const toggleChain = (it: CalEx, gi: number) => {
+    // Joining with the previous block removes one block; splitting a superset adds one.
+    if (it.chain) shiftCircuits(gi, 1);
+    else shiftCircuits(gi, -1);
+    updateItem(it.id, { chain: !it.chain });
+  };
+  /** ↑ / ↓ on a circuit: it jumps over the block before / after it. */
+  const moveCircuit = (idx: number, dir: -1 | 1) => setCircuits((cs) => {
+    const G = groupItems(items).length;
+    const next = cs.map((c, i) => (i === idx ? { ...c, at: Math.max(0, Math.min(G, circuitAt(c, G) + dir)) } : c));
+    return next.map((x, i) => ({ x, i })).sort((a, b) => circuitAt(a.x, G) - circuitAt(b.x, G) || a.i - b.i).map(({ x }) => x);
+  });
 
   const saveCircuit = (cfg: CircuitConfig) => {
-    setCircuits((cs) => (editingCircuitIdx !== null ? cs.map((c, i) => (i === editingCircuitIdx ? cfg : c)) : [...cs, cfg]));
+    // A new circuit goes after the last exercise; an edited one keeps its place.
+    const G = groupItems(items).length;
+    setCircuits((cs) => (editingCircuitIdx !== null
+      ? cs.map((c, i) => (i === editingCircuitIdx ? (c.at !== undefined ? { ...cfg, at: c.at } : cfg) : c))
+      : [...cs, { ...cfg, at: G }]));
     setCircuitModalOpen(false);
     setEditingCircuitIdx(null);
   };
@@ -285,6 +310,38 @@ function SesionEditor() {
   }
 
   const groups = groupItems(items);
+  // Exercise blocks and circuits in session order; letters follow it (A, B, C…), like the athlete sees it.
+  const steps = interleaveCircuits(groups, circuits);
+  const stepOfGroup: number[] = [];
+  steps.forEach((st, k) => { if (st.kind === "group") stepOfGroup[st.gi] = k; });
+  const renderCircuit = (c: CircuitConfig, i: number, k: number) => {
+    const at = circuitAt(c, groups.length);
+    const arrow = { background: "none", border: 0, cursor: "pointer", lineHeight: 0, flexShrink: 0, padding: 2 } as const;
+    return (
+      <div
+        key={`circuit-${i}`}
+        role="button"
+        tabIndex={0}
+        onClick={() => { setEditingCircuitIdx(i); setCircuitModalOpen(true); }}
+        style={{ textAlign: "left", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 12, padding: 12, cursor: "pointer" }}
+      >
+        <div className="flex items-center" style={{ gap: 8 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: "#D97706", width: 22, flexShrink: 0 }}>{String.fromCharCode(65 + k)}</span>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, color: "#92400E", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name || c.type}</span>
+          {groups.length > 0 ? (
+            <>
+              <button type="button" disabled={at === 0} onClick={(e) => { e.stopPropagation(); moveCircuit(i, -1); }} aria-label="Subir circuito" style={{ ...arrow, opacity: at === 0 ? 0.3 : 1 }}><ChevronUp size={16} color="#D97706" /></button>
+              <button type="button" disabled={at >= groups.length} onClick={(e) => { e.stopPropagation(); moveCircuit(i, 1); }} aria-label="Bajar circuito" style={{ ...arrow, opacity: at >= groups.length ? 0.3 : 1 }}><ChevronDown size={16} color="#D97706" /></button>
+            </>
+          ) : null}
+          <button type="button" onClick={(e) => { e.stopPropagation(); removeCircuit(i); }} aria-label="Quitar circuito" style={arrow}>
+            <Trash2 size={14} color="#D97706" />
+          </button>
+        </div>
+        <p style={{ fontSize: 11, color: "#B45309", marginTop: 2 }}>{c.type} · {c.exercises.length} ejercicio{c.exercises.length === 1 ? "" : "s"}{circuitTimerLabel(c) ? ` · ${circuitTimerLabel(c)}` : ""}</p>
+      </div>
+    );
+  };
 
   return (
     <PhoneFrame>
@@ -364,7 +421,7 @@ function SesionEditor() {
         </div>
 
         <div className="flex flex-col" style={{ gap: 10, marginTop: 8 }}>
-          {groups.map((group, gi) => (
+          {steps.map((step, k) => step.kind === "circuit" ? renderCircuit(step.circuit, step.ci, k) : (() => { const { group, gi } = step; return (
             <div key={group[0]!.id} style={{ background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, overflow: "hidden" }}>
               {group.map((it, si) => {
                 const isOpen = !!expanded[it.id];
@@ -378,17 +435,17 @@ function SesionEditor() {
                     ) : null}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="flex items-center" style={{ gap: 8, marginBottom: 8 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: group.length > 1 ? "#2563EB" : "#94A3B8", width: 22, flexShrink: 0 }}>{labelFor(gi, si)}</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: group.length > 1 ? "#2563EB" : "#94A3B8", width: 22, flexShrink: 0 }}>{labelFor(stepOfGroup[gi] ?? gi, si)}</span>
                         <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.name}</span>
                         {videoFor(it.name) ? (
                           <button type="button" onClick={() => setPreview({ ex: videoFor(it.name)!, addable: false })} aria-label={`Ver video: ${it.name}`} style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0, flexShrink: 0 }}>
                             <PlayCircle size={16} color="#2563EB" />
                           </button>
                         ) : null}
-                        {!(gi === 0 && si === 0) ? (
+                        {!(gi === 0 && si === 0) && !(si === 0 && circuits.some((c) => circuitAt(c, groups.length) === gi)) ? (
                           <button
                             type="button"
-                            onClick={() => updateItem(it.id, { chain: !it.chain })}
+                            onClick={() => toggleChain(it, gi)}
                             aria-label={it.chain ? "Desencadenar" : "Encadenar con el anterior"}
                             style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0, flexShrink: 0 }}
                           >
@@ -471,7 +528,7 @@ function SesionEditor() {
                 );
               })}
             </div>
-          ))}
+          ); })())}
 
           {picking ? (
             <div style={{ background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 10 }}>
@@ -506,23 +563,6 @@ function SesionEditor() {
               <span style={{ fontSize: 13, color: "#94A3B8" }}>Agregar ejercicio</span>
             </button>
           )}
-
-          {circuits.map((c, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => { setEditingCircuitIdx(i); setCircuitModalOpen(true); }}
-              style={{ textAlign: "left", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 12, padding: 12, cursor: "pointer" }}
-            >
-              <div className="flex items-center" style={{ gap: 8 }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, color: "#92400E", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name || c.type}</span>
-                <button type="button" onClick={(e) => { e.stopPropagation(); removeCircuit(i); }} aria-label="Quitar circuito" style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0, flexShrink: 0 }}>
-                  <Trash2 size={14} color="#D97706" />
-                </button>
-              </div>
-              <p style={{ fontSize: 11, color: "#B45309", marginTop: 2 }}>{c.type} · {c.exercises.length} ejercicio{c.exercises.length === 1 ? "" : "s"}{circuitTimerLabel(c) ? ` · ${circuitTimerLabel(c)}` : ""}</p>
-            </button>
-          ))}
 
           <button
             type="button"
