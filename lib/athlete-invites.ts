@@ -2,8 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { supabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-/** Sends a magic-link email that signs the athlete in directly (creates the auth user if needed). */
+/**
+ * Invites the athlete by email: TOGO's own invitation from togo.training@gmail.com (lib/invite-email.ts) when mail is
+ * set up on the server; otherwise Supabase's magic-link email that signs them in directly (creates the auth user if needed).
+ */
 export async function resendAthleteInvite(email: string) {
+  const { sendInvite } = await import("@/lib/invite-email");
+  if (await sendInvite("athlete", email).catch(() => false)) return;
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {

@@ -156,7 +156,9 @@ function AtletasPage() {
 
   const isInvited = (a: Athlete) => !!a.email && !a.auth_user_id;
 
-  const activeCount = athletes.filter(a => (a.status ?? "active") === "active").length;
+  // "Activos" are athletes who already joined; someone invited who hasn't created their account yet is only in "Invitados".
+  const isActive = (a: Athlete) => (a.status ?? "active") === "active" && !isInvited(a);
+  const activeCount = athletes.filter(isActive).length;
   const pausedCount = athletes.filter(a => a.status === "paused").length;
   const invitedCount = athletes.filter(isInvited).length;
 
@@ -166,7 +168,7 @@ function AtletasPage() {
       if (statusFilter === "all") return true;
       if (statusFilter === "paused") return a.status === "paused";
       if (statusFilter === "invited") return isInvited(a);
-      return (a.status ?? "active") === "active";
+      return isActive(a);
     })
     .sort((a, b) => (a.status === "paused" ? 1 : 0) - (b.status === "paused" ? 1 : 0));
 

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Search, UserMinus, UserPlus, X } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { inviteeName } from "@/lib/invitee-name";
+import { sendInvite } from "@/lib/invite-email";
 import { AvailabilityBadge } from "./AthleteInjuries";
 import { fetchActiveInjuriesByAthlete, type Injury } from "@/lib/injuries";
 import { createDivision, deleteDivision, fetchDivisions, renameDivision, type Division } from "@/lib/divisions";
@@ -208,6 +209,7 @@ export function ClubRoster({ institutionTeamId, canManage, onChanged }: { instit
               toast.error("No se pudo agregar. Revisá que el mail no esté repetido.");
               return;
             }
+            if (v.email) void sendInvite("player", v.email, institutionId).catch(() => false);
             toast.success(`${v.name} se sumó al equipo`);
             setAdding(null);
             changed();

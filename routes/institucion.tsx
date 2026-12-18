@@ -29,6 +29,7 @@ import {
 } from "@/lib/google-calendar";
 import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
 import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
+import { sendInvite } from "@/lib/invite-email";
 import { fetchInstitutionMembers, createInstitutionMember, updateInstitutionMember, deleteInstitutionMember, type InstitutionMember } from "@/lib/institution-members";
 import { fetchInstitutionTeams, createInstitutionTeam, updateInstitutionTeam, deleteInstitutionTeam, type InstitutionTeam } from "@/lib/institution-teams";
 import { fetchInstitutionClasses, createInstitutionClasses, updateInstitutionClass, deleteInstitutionClass, type InstitutionClass, type ClassInput } from "@/lib/institution-classes";
@@ -304,7 +305,11 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
           institutionMode={institutionMode}
           onClose={() => setModal(null)}
           onSave={async (input) => {
-            if (modal.mode === "add") { await createInstitutionCoach(institutionId, input); resyncInstitutionBilling(institutionId, institutionMode); }
+            if (modal.mode === "add") {
+              await createInstitutionCoach(institutionId, input);
+              resyncInstitutionBilling(institutionId, institutionMode);
+              if (input.email) void sendInvite("coach", input.email, institutionId).catch(() => false);
+            }
             else await updateInstitutionCoach(modal.coach!.id, input);
             setModal(null);
             notify(modal.mode === "add" ? "Listo, agregado al cuerpo técnico ✓" : "Datos actualizados ✓");
@@ -502,6 +507,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
         <MemberModal mode={mode} onClose={() => setAdding(false)} onSave={async (input) => {
           await createInstitutionMember(institutionId, input);
           resyncInstitutionBilling(institutionId, mode);
+          if (input.email) void sendInvite(mode === "gym" ? "member" : "player", input.email, institutionId).catch(() => false);
           setAdding(false);
           notify(`${noun === "atleta" ? "Atleta" : "Socio"} agregado ✓`);
           load();
@@ -1639,7 +1645,8 @@ function InstitutionStaffSection({ institutionId, mode, canWrite }: { institutio
             try {
               await inviteInstitutionStaff(institutionId, input);
               setInviting(false);
-              sonnerToast.success("Invitación creada ✓ — copiá el link de abajo y compartiselo");
+              const mailed = await sendInvite("staff", input.email, institutionId).catch(() => false);
+              sonnerToast.success(mailed ? `Invitación enviada a ${input.email} ✓` : "Invitación creada ✓ — copiá el link de abajo y compartiselo");
               load();
             } catch (err) {
               sonnerToast.error(err instanceof Error ? err.message : "No se pudo invitar");
