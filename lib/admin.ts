@@ -309,3 +309,152 @@ export const adminReviewTogo = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message.includes("reviewed") ? "Falta correr la actualización de la base (0079) en Supabase." : "No se pudo guardar: " + error.message);
     return { ok: true, reviewedAt: data.reviewed === true ? now : null };
   });
+
+/* ── Clubs, gyms and athletes (Admin → Cuentas) ── */
+
+export type AdminInstitution = {
+  id: string;
+  name: string;
+  mode: "club" | "gym";
+  ownerName: string;
+  ownerEmail: string;
+  members: number;
+  coaches: number;
+  subscription: string; // none | incomplete | active | past_due | canceled
+  ownerIsAdmin: boolean;
+  grant: CoachGrant | null;
+  createdAt: string | null;
+};
+
+export type AdminAthlete = {
+  id: string;
+  name: string;
+  email: string;
+  joined: boolean; // has created their account
+  of: string; // coach, club or gym name
+  kind: "coach" | "club" | "gym";
+  status: string;
+};
+
+async function allEmails(admin: Awaited<ReturnType<typeof adminFor>>["admin"]) {
+  const emails = new Map<string, string>();
+  for (let page = 1; page < 50; page++) {
+    const { data: list } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    for (const u of list?.users ?? []) if (u.email) emails.set(u.id, u.email);
+    if ((list?.users.length ?? 0) < 1000) break;
+  }
+  return emails;
+}
+
+export const adminListInstitutions = createServerFn({ method: "POST" })
+  .validator(tokenOnly)
+  .handler(async ({ data }): Promise<AdminInstitution[]> => {
+    const { admin } = await adminFor(data.accessToken);
+    const { data: insts } = await admin.from("institutions").select("id, name, mode, owner_id, created_at").order("created_at", { ascending: false });
+    const ids = (insts ?? []).map((i) => i["id"] as string);
+    if (ids.length === 0) return [];
+    const owners = (insts ?? []).map((i) => i["owner_id"] as string);
+    const [emails, { data: profs }, { data: subs }, { data: grants }, { data: members }, { data: coaches }] = await Promise.all([
+      allEmails(admin),
+      admin.from("profiles").select("id, full_name, is_admin").in("id", owners),
+      admin.from("institution_subscriptions").select("institution_id, status").in("institution_id", ids),
+      admin.from("institution_grants").select("*").in("institution_id", ids),
+      admin.from("institution_members").select("institution_id").in("institution_id", ids).eq("status", "active"),
+      admin.from("institution_coaches").select("institution_id").in("institution_id", ids),
+    ]);
+    const prof = new Map((profs ?? []).map((p) => [p["id"] as string, p]));
+    const sub = new Map((subs ?? []).map((s) => [s["institution_id"] as string, s["status"] as string]));
+    const grant = new Map(((grants ?? []) as (GrantRow & { institution_id: string })[]).map((g) => [g.institution_id, rowToGrant(g)]));
+    const count = (rows: { institution_id?: unknown }[] | null, id: string) => (rows ?? []).filter((r) => r["institution_id"] === id).length;
+    return (insts ?? []).map((i) => {
+      const id = i["id"] as string;
+      const owner = i["owner_id"] as string;
+      const p = prof.get(owner);
+      return {
+        id,
+        name: String(i["name"] ?? ""),
+        mode: i["mode"] === "gym" ? "gym" : "club",
+        ownerName: (p?.["full_name"] as string | null) ?? "",
+        ownerEmail: emails.get(owner) ?? "",
+        members: count(members as { institution_id?: unknown }[] | null, id),
+        coaches: count(coaches as { institution_id?: unknown }[] | null, id),
+        subscription: sub.get(id) ?? "none",
+        ownerIsAdmin: !!p?.["is_admin"],
+        grant: grant.get(id) ?? null,
+        createdAt: (i["created_at"] as string | null) ?? null,
+      };
+    });
+  });
+
+export const adminSetInstitutionGrant = createServerFn({ method: "POST" })
+  .validator((data: { accessToken: string; institutionId: string; grant: CoachGrant | null }) => {
+    tokenOnly(data);
+    if (!isUuid(data.institutionId)) throw new Error("Institución inválida");
+    const g = data.grant;
+    if (!g) return { accessToken: data.accessToken, institutionId: data.institutionId, grant: null };
+    const pct = Math.round(Number(g.discountPercent ?? 0));
+    if (!(pct >= 0 && pct <= 100)) throw new Error("El descuento va de 0 a 100%");
+    if (g.freeUntil !== null && !isDate(g.freeUntil)) throw new Error("Fecha inválida");
+    if (g.discountUntil !== null && !isDate(g.discountUntil)) throw new Error("Fecha inválida");
+    return { accessToken: data.accessToken, institutionId: data.institutionId, grant: { ...g, discountPercent: pct, note: String(g.note ?? "").slice(0, 300) } };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const { admin, userId } = await adminFor(data.accessToken);
+    const g = data.grant;
+    if (!g || (!g.freeForever && !g.freeUntil && !g.discountPercent)) {
+      await admin.from("institution_grants").delete().eq("institution_id", data.institutionId);
+    } else {
+      const { error } = await admin.from("institution_grants").upsert({
+        institution_id: data.institutionId,
+        free_forever: g.freeForever,
+        free_until: g.freeUntil,
+        discount_percent: g.discountPercent,
+        discount_until: g.discountUntil,
+        note: g.note || null,
+        granted_by: userId,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw new Error(error.message.includes("institution_grants") ? "Falta correr la actualización de la base (0080) en Supabase." : "No se pudo guardar: " + error.message);
+    }
+    const { syncInstitutionMpAmountFor } = await import("@/lib/institution-billing-mp");
+    await syncInstitutionMpAmountFor(data.institutionId).catch((e) => console.error("[admin] inst mp sync", e));
+    return { ok: true };
+  });
+
+export const adminListAthletes = createServerFn({ method: "POST" })
+  .validator(tokenOnly)
+  .handler(async ({ data }): Promise<AdminAthlete[]> => {
+    const { admin } = await adminFor(data.accessToken);
+    const [{ data: aths }, { data: mems }, { data: insts }] = await Promise.all([
+      admin.from("athletes").select("id, full_name, email, auth_user_id, status, coach_id, institution_id, profiles!athletes_coach_id_fkey(full_name)").limit(5000),
+      admin.from("institution_members").select("id, full_name, email, auth_user_id, status, institution_id").limit(5000),
+      admin.from("institutions").select("id, name, mode"),
+    ]);
+    const inst = new Map((insts ?? []).map((i) => [i["id"] as string, i]));
+    const out: AdminAthlete[] = [];
+    for (const a of aths ?? []) {
+      if (a["institution_id"]) continue; // institution athletes are listed from institution_members
+      out.push({
+        id: a["id"] as string,
+        name: String(a["full_name"] ?? ""),
+        email: String(a["email"] ?? ""),
+        joined: !!a["auth_user_id"],
+        of: ((a["profiles"] as unknown as { full_name: string | null } | null)?.full_name) ?? "Coach",
+        kind: "coach",
+        status: String(a["status"] ?? "active"),
+      });
+    }
+    for (const m of mems ?? []) {
+      const i = inst.get(m["institution_id"] as string);
+      out.push({
+        id: m["id"] as string,
+        name: String(m["full_name"] ?? ""),
+        email: String(m["email"] ?? ""),
+        joined: !!m["auth_user_id"],
+        of: String(i?.["name"] ?? ""),
+        kind: i?.["mode"] === "gym" ? "gym" : "club",
+        status: String(m["status"] ?? "active"),
+      });
+    }
+    return out.sort((x, y) => x.name.localeCompare(y.name, "es"));
+  });

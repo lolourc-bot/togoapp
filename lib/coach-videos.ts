@@ -12,6 +12,8 @@ export type CoachVideo = {
   description: string;
   videoUrl: string;
   imageUrl: string;
+  /** Shared with the whole coach community (false = only the coach and their shared library). */
+  shared: boolean;
 };
 
 type CoachVideoRow = {
@@ -24,6 +26,7 @@ type CoachVideoRow = {
   description: string | null;
   video_url: string | null;
   image_url: string | null;
+  visibility?: string | null;
 };
 
 function rowToVideo(row: CoachVideoRow, coachName: string): CoachVideo {
@@ -38,10 +41,12 @@ function rowToVideo(row: CoachVideoRow, coachName: string): CoachVideo {
     description: row.description ?? "",
     videoUrl: row.video_url ?? "",
     imageUrl: row.image_url ?? "",
+    shared: row.visibility !== "private",
   };
 }
 
-const COLUMNS = "id, coach_id, name, pattern, equipment, laterality, description, video_url, image_url";
+// "*" so visibility (migration 0080) comes along when it exists without breaking the query when it doesn't yet.
+const COLUMNS = "*";
 
 /** The coach's own videos, plus those of coaches sharing a library with them (tagged with their name). */
 export async function fetchOwnVideos(coachId: string): Promise<CoachVideo[]> {
@@ -119,40 +124,44 @@ export type CoachVideoInput = {
   laterality: string;
   description: string;
   videoUrl: string;
+  /** true = shared with the community, false = only for the coach (and their shared library). */
+  shared?: boolean;
 };
+
+const visibilityOf = (input: CoachVideoInput) =>
+  input.shared === undefined ? {} : { visibility: input.shared ? "community" : "private" };
+/** Retries without `visibility` while migration 0080 isn't applied (the column doesn't exist yet). */
+const missingVisibility = (e: { message?: string } | null) => !!e?.message && e.message.includes("visibility");
 
 
 export async function createCoachVideo(coachId: string, input: CoachVideoInput): Promise<string> {
-  const { data, error } = await supabase
-    .from("coach_videos")
-    .insert({
-      coach_id: coachId,
-      name: input.name,
-      pattern: input.pattern || null,
-      equipment: input.equipment || null,
-      laterality: input.laterality || null,
-      description: input.description || null,
-      video_url: input.videoUrl || null,
-    })
-    .select("id")
-    .single();
-  if (error) throw error;
+  const row = {
+    coach_id: coachId,
+    name: input.name,
+    pattern: input.pattern || null,
+    equipment: input.equipment || null,
+    laterality: input.laterality || null,
+    description: input.description || null,
+    video_url: input.videoUrl || null,
+  };
+  let { data, error } = await supabase.from("coach_videos").insert({ ...row, ...visibilityOf(input) }).select("id").single();
+  if (error && missingVisibility(error)) ({ data, error } = await supabase.from("coach_videos").insert(row).select("id").single());
+  if (error || !data) throw error ?? new Error("No se pudo guardar");
   // Followers are notified by the database (migration 0051).
   return data.id as string;
 }
 
 export async function updateCoachVideo(id: string, input: CoachVideoInput) {
-  const { error } = await supabase
-    .from("coach_videos")
-    .update({
-      name: input.name,
-      pattern: input.pattern || null,
-      equipment: input.equipment || null,
-      laterality: input.laterality || null,
-      description: input.description || null,
-      video_url: input.videoUrl || null,
-    })
-    .eq("id", id);
+  const row = {
+    name: input.name,
+    pattern: input.pattern || null,
+    equipment: input.equipment || null,
+    laterality: input.laterality || null,
+    description: input.description || null,
+    video_url: input.videoUrl || null,
+  };
+  let { error } = await supabase.from("coach_videos").update({ ...row, ...visibilityOf(input) }).eq("id", id);
+  if (error && missingVisibility(error)) ({ error } = await supabase.from("coach_videos").update(row).eq("id", id));
   if (error) throw error;
 }
 

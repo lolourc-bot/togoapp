@@ -47,6 +47,7 @@ type LibraryItem = {
   badge: string;
   mine: boolean;
   coachId?: string;
+  shared?: boolean;
 };
 
 function togoToItem(v: TogoVideo): LibraryItem {
@@ -54,7 +55,8 @@ function togoToItem(v: TogoVideo): LibraryItem {
 }
 
 function coachToItem(v: CoachVideo, mine: boolean): LibraryItem {
-  return { ...v, badge: mine ? "Mío" : v.coachName, mine };
+  // Own items: "Mío", or the partner's name in a shared library.
+  return { ...v, badge: mine ? (v.coachName === "Mío" ? "Mío" : v.coachName) : v.coachName, mine };
 }
 
 export const Route = createFileRoute("/biblioteca")({
@@ -545,6 +547,7 @@ function LibraryScreen() {
       laterality: item.laterality,
       description: item.description,
       videoUrl: item.videoUrl,
+      shared: false,
     })
       .then(() => { toast.success("Ejercicio duplicado en Míos"); reloadOwn(coachId); })
       .catch(() => toast.error("No se pudo duplicar el ejercicio"));
@@ -565,7 +568,7 @@ function LibraryScreen() {
   };
 
   const editingInitial: NewExerciseInitial | null = editing
-    ? { name: editing.name, pattern: editing.pattern, equipment: editing.equipment, laterality: editing.laterality, description: editing.description, videoUrl: editing.videoUrl, imageUrl: editing.imageUrl }
+    ? { name: editing.name, pattern: editing.pattern, equipment: editing.equipment, laterality: editing.laterality, description: editing.description, videoUrl: editing.videoUrl, imageUrl: editing.imageUrl, shared: editing.shared ?? false }
     : null;
 
   return (

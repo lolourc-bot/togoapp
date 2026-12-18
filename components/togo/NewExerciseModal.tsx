@@ -13,6 +13,8 @@ export type NewExerciseInput = {
   laterality: string;
   description: string;
   videoUrl: string;
+  /** Shared with the coach community, or only for the coach (and their shared library). */
+  shared: boolean;
 };
 
 export type NewExerciseInitial = {
@@ -23,6 +25,7 @@ export type NewExerciseInitial = {
   description: string;
   videoUrl: string;
   imageUrl: string;
+  shared?: boolean;
 };
 
 // Same canonical lists the Biblioteca filters use — keep in sync so exercises created
@@ -98,6 +101,7 @@ export function NewExerciseModal({
   const [laterality, setLaterality] = useState("Bilateral");
   const [description, setDescription] = useState("");
   const [video, setVideo] = useState("");
+  const [shared, setShared] = useState(false);
   // Own videos are for paid plans; the free plan uses TOGO's videos.
   const { paid } = useCoachPlan();
 
@@ -109,6 +113,7 @@ export function NewExerciseModal({
     setLaterality(initial?.laterality || "Bilateral");
     setDescription(initial?.description ?? "");
     setVideo(initial?.videoUrl ?? "");
+    setShared(initial?.shared ?? false);
   }, [open, initial]);
 
   if (!open) return null;
@@ -124,6 +129,7 @@ export function NewExerciseModal({
     setLaterality("Bilateral");
     setDescription("");
     setVideo("");
+    setShared(false);
   };
 
   const handleSave = () => {
@@ -133,6 +139,7 @@ export function NewExerciseModal({
       pattern,
       equipment: equipment.trim() || "Peso corporal",
       laterality,
+      shared,
       description: description.trim(),
       // On the free plan an edit keeps whatever video the exercise already had.
       videoUrl: paid ? video.trim() : (initial?.videoUrl ?? ""),
@@ -249,6 +256,20 @@ export function NewExerciseModal({
                 </Chip>
               ))}
             </div>
+          </div>
+
+          {/* QUIÉN LO VE */}
+          <div className="flex flex-col" style={{ gap: 8 }}>
+            <span style={labelStyle}>¿Quién lo ve?</span>
+            <div className="flex" style={{ gap: 8, flexWrap: "wrap" }}>
+              <Chip selected={!shared} onClick={() => setShared(false)}>Solo para mí</Chip>
+              <Chip selected={shared} onClick={() => setShared(true)}>Compartir con la comunidad</Chip>
+            </div>
+            <span style={{ fontSize: 11.5, color: "#94A3B8", lineHeight: 1.4 }}>
+              {shared
+                ? "Lo ven todos los coaches de TOGO en su biblioteca, y te pueden seguir por tus ejercicios."
+                : "Queda en tu biblioteca (y en la que compartís con otro coach, si tenés una). Nadie más lo ve."}
+            </span>
           </div>
 
           {/* DESCRIPCIÓN */}

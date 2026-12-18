@@ -12,7 +12,9 @@ export type MovementPattern =
   | "Tracción horizontal"
   | "Isométricos"
   | "Pliométricos"
-  | "DLO";
+  | "DLO"
+  | "Movilidad"
+  | "Mixto";
 
 export type Laterality = "Bilateral" | "Unilateral";
 
@@ -79,6 +81,8 @@ export const MOVEMENT_PATTERNS = [
   "Isométricos",
   "Pliométricos",
   "DLO",
+  "Movilidad",
+  "Mixto",
 ];
 
 export const EQUIPMENT_OPTIONS = [
@@ -161,6 +165,8 @@ export const PICKER_PATTERN_CHIPS = [
   "Tracción vertical",
   "Core",
   "Estocada",
+  "Movilidad",
+  "Mixto",
 ];
 
 export async function createLibraryExercise(
@@ -175,6 +181,7 @@ export async function createLibraryExercise(
     laterality: input.laterality,
     description: "",
     videoUrl: input.videoUrl ?? "",
+    shared: false,
   });
   return { name: input.name, pattern: input.pattern, equipment: input.equipment, laterality: input.laterality, source: "Coach" };
 }

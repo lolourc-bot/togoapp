@@ -46,3 +46,18 @@ begin
 end;
 $$;
 grant execute on function public.set_my_name(text) to authenticated;
+
+-- Coach exercises: when saving one, the coach chooses "solo para mí" (them and their shared library) or "compartir
+-- con la comunidad" (every coach sees it in Seguidos/Descubrir). Existing ones stay shared, as they were.
+alter table public.coach_videos add column if not exists visibility text not null default 'community'
+  check (visibility in ('private', 'community'));
+drop policy if exists "Any coach reads coach videos" on public.coach_videos;
+create policy "Any coach reads coach videos" on public.coach_videos
+  for select using (
+    auth.uid() is not null
+    and (visibility = 'community' or coach_id in (select public.my_library_coaches()))
+  );
+-- Followers only hear about exercises shared with the community.
+drop trigger if exists coach_video_notify on public.coach_videos;
+create trigger coach_video_notify after insert on public.coach_videos
+  for each row when (new.visibility = 'community') execute function public.notify_new_coach_video();
