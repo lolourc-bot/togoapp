@@ -8,6 +8,7 @@ import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { getCoachId } from "@/lib/programs";
 import { supabase } from "@/lib/supabase";
+import { coachIsPaid } from "@/lib/coach-plan";
 import { resendAthleteInvite } from "@/lib/athlete-invites";
 import { inviteeName } from "@/lib/invitee-name";
 import { InviteModeTabs, InviteByCode, type InviteMode } from "@/components/togo/InviteModeTabs";
@@ -75,8 +76,7 @@ function CoachAppHome() {
     setSaving(true);
     try {
       const { data: activeCount } = await supabase.rpc("coach_athlete_count", { target_coach_id: coachId });
-      const { data: sub } = await supabase.from("coach_subscriptions").select("status").eq("coach_id", coachId).maybeSingle();
-      const hasPaidPlan = sub?.status === "active";
+      const hasPaidPlan = await coachIsPaid(coachId);
       if (Number(activeCount ?? 0) >= FREE_TIER_MAX_ATHLETES && !hasPaidPlan) {
         toast.error("Llegaste al límite del plan gratis (3 atletas) — elegí un plan desde la compu para seguir agregando.");
         return;

@@ -6,6 +6,7 @@ import { myAthletesQuery } from "@/lib/coach-scope";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
+import { coachIsPaid } from "@/lib/coach-plan";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { TopBar } from "@/components/togo/TopBar";
 import { Plus, Search, ChevronRight, MoreVertical, Pause, Play, Trash2, Mail, KeyRound } from "@/components/togo/icons";
@@ -76,8 +77,7 @@ function AtletasPage() {
     const coachId = session.user.id;
 
     const { data: activeCount } = await supabase.rpc("coach_athlete_count", { target_coach_id: coachId });
-    const { data: sub } = await supabase.from("coach_subscriptions").select("status").eq("coach_id", coachId).maybeSingle();
-    const hasPaidPlan = sub?.status === "active";
+    const hasPaidPlan = await coachIsPaid(coachId);
     if (Number(activeCount ?? 0) >= FREE_TIER_MAX_ATHLETES && !hasPaidPlan) {
       setSaving(false);
       toast.error("Llegaste al límite del plan gratis (3 atletas) — elegí un plan para seguir agregando.", {

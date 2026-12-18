@@ -831,14 +831,27 @@ function SuscripcionTab({ coachId }: { coachId: string | null }) {
   const [busy, setBusy] = useState(false);
   const [cancel, setCancel] = useState(false);
   const [previewCount, setPreviewCount] = useState(0);
+  // What a TOGO admin gave this coach (/admin): free access or a discount. Admins themselves are unlimited.
+  const [perk, setPerk] = useState<{ admin: boolean; freeForever: boolean; freeUntil: string | null; discount: number; discountUntil: string | null } | null>(null);
 
   const load = async () => {
     if (!coachId) return;
-    const [{ data: row }, { data: count }, account] = await Promise.all([
+    const [{ data: row }, { data: count }, account, { data: grant }, { data: prof }] = await Promise.all([
       supabase.from("coach_subscriptions").select("*").eq("coach_id", coachId).maybeSingle(),
       supabase.rpc("coach_athlete_count", { target_coach_id: coachId }),
       fetchCoachAccount(coachId),
+      supabase.from("coach_grants").select("free_forever, free_until, discount_percent, discount_until").eq("coach_id", coachId).maybeSingle(),
+      supabase.from("profiles").select("is_admin").eq("id", coachId).maybeSingle(),
     ]);
+    const today = new Date().toISOString().slice(0, 10);
+    const discountOn = grant?.discount_percent && (!grant.discount_until || grant.discount_until >= today);
+    setPerk({
+      admin: !!prof?.is_admin,
+      freeForever: !!grant?.free_forever,
+      freeUntil: grant?.free_until && grant.free_until >= today ? grant.free_until : null,
+      discount: discountOn ? Number(grant!.discount_percent) : 0,
+      discountUntil: discountOn ? grant!.discount_until : null,
+    });
     setSub(row as CoachSubscriptionRow | null);
     setAthleteCount(Number(count ?? 0));
     setPreviewCount(Number(count ?? 0));
@@ -929,8 +942,30 @@ function SuscripcionTab({ coachId }: { coachId: string | null }) {
     </div>
   );
 
+  const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("es-AR");
+  if (perk && (perk.admin || perk.freeForever || perk.freeUntil) && status !== "active") return (
+    <div style={{ maxWidth: 560, background: "#FFFFFF", borderRadius: 16, border: "1px solid #E2E8F0", padding: 24 }}>
+      <span style={{ background: "#DCFCE7", color: "#16A34A", fontSize: 11, fontWeight: 600, borderRadius: 6, padding: "3px 8px" }}>
+        {perk.admin ? "ADMIN" : "ACCESO GRATIS"}
+      </span>
+      <p style={{ fontSize: 18, fontWeight: 600, color: "#111827", marginTop: 10 }}>
+        {perk.admin || perk.freeForever ? "Tenés acceso ilimitado a TOGO" : `Tenés acceso gratis hasta el ${fmtDate(perk.freeUntil!)}`}
+      </p>
+      <p style={{ fontSize: 13, color: "#64748B", marginTop: 6, lineHeight: 1.5 }}>
+        Sin límite de atletas, con dictado por voz a Toguito y tus propios videos. No se te cobra nada
+        {perk.freeUntil && !perk.admin && !perk.freeForever ? "; antes de que venza vas a poder elegir un plan acá." : "."}
+      </p>
+      <p style={{ fontSize: 13, color: "#111827", marginTop: 12 }}>{athleteCount} {athleteCount === 1 ? "atleta" : "atletas"} activos</p>
+    </div>
+  );
+
   return (
     <div style={{ maxWidth: 560 }}>
+      {perk?.discount && isArs ? (
+        <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 12, padding: "12px 14px", marginBottom: 16, fontSize: 13, color: "#1E3A8A", lineHeight: 1.5 }}>
+          Tenés un <b>{perk.discount}% de descuento</b>{perk.discountUntil ? ` hasta el ${fmtDate(perk.discountUntil)}` : ""}: se aplica sobre los precios de abajo cuando Mercado Pago te cobra.
+        </div>
+      ) : null}
       <div style={{ background: "#FFFFFF", borderRadius: 16, border: "2px solid #111827", padding: 24, marginBottom: 24 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: 16, fontWeight: 700, color: "#111827" }}>

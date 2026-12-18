@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { tierByKey } from "@/lib/billing-pricing";
 import {
   Home, Users, BookOpen, ShoppingBag, MessageCircle,
-  Activity, FlaskConical, Receipt, Settings, LogOut, type LucideIcon,
+  Activity, FlaskConical, Receipt, Settings, LogOut, ShieldCheck, type LucideIcon,
 } from "@/components/togo/icons";
 
 const navItems: { icon: LucideIcon; label: string; to: string }[] = [
@@ -59,32 +59,43 @@ function useUnreadMessages(): number {
 export function Sidebar({ active = "Inicio" }: { active?: string }) {
   const navigate = useNavigate();
   const { profile } = useProfile();
+  const isAdmin = !!(profile as { is_admin?: boolean } | null)?.is_admin;
   // The account line under the name: the coach's real TOGO plan (profiles.plan was never kept in sync).
   const [planLabel, setPlanLabel] = useState<string | null>(null);
   useEffect(() => {
     if (!profile?.id) return;
     let cancelled = false;
-    supabase.from("coach_subscriptions").select("status, selected_tier_key, tier_key").eq("coach_id", profile.id).maybeSingle()
-      .then(({ data }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    Promise.all([
+      supabase.from("coach_subscriptions").select("status, selected_tier_key, tier_key").eq("coach_id", profile.id).maybeSingle(),
+      supabase.from("coach_grants").select("free_forever, free_until").eq("coach_id", profile.id).maybeSingle(),
+    ]).then(([{ data }, { data: grant }]) => {
         if (cancelled) return;
+        if (isAdmin) { setPlanLabel("Admin · acceso ilimitado"); return; }
+        if (grant && (grant.free_forever || (grant.free_until && grant.free_until >= today))) {
+          setPlanLabel(grant.free_forever ? "Acceso gratis ilimitado" : `Acceso gratis hasta el ${new Date(grant.free_until + "T12:00:00").toLocaleDateString("es-AR")}`);
+          return;
+        }
         const t = data && data.status === "active" ? tierByKey((data.selected_tier_key ?? data.tier_key) as string) : null;
         setPlanLabel(t && t.maxAthletes ? `Plan hasta ${t.maxAthletes} atletas` : t ? "Plan más de 100 atletas" : "Plan gratis · hasta 3 atletas");
       });
     return () => { cancelled = true; };
-  }, [profile?.id]);
+  }, [profile?.id, isAdmin]);
   const unreadMessages = useUnreadMessages();
   const { kind } = useCoachKind();
   // Gym/club coaches: no marketplace or billing (the institution handles that). Club: work by teams (Equipos first,
   // athletes reached from each team). The club's head coach doesn't plan sessions: no Lab / Biblioteca / Inicio.
   const pick = (labels: string[]) => labels.map((l) => navItems.find((n) => n.label === l)!).filter(Boolean);
-  const items =
+  const items = [...(
     kind === "independent"
       ? navItems
       : kind === "gym"
         ? navItems.filter((n) => n.label !== "Marketplace" && n.label !== "Facturación")
         : kind === "club_pf"
           ? pick(["Inicio", "Equipos", "Atletas", "Biblioteca", "Mensajes", "Bienestar", "Lab"])
-          : pick(["Equipos", "Mensajes", "Bienestar"]);
+          : pick(["Equipos", "Mensajes", "Bienestar"]))];
+  // TOGO admins: free access, discounts and the public exercise library.
+  if (isAdmin) items.push({ icon: ShieldCheck, label: "Admin", to: "/admin" });
   const initials = profile?.full_name
     ? profile.full_name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()
     : "??";

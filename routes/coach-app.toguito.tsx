@@ -330,8 +330,7 @@ function ToguitoPlanner() {
               ? "El dictado por voz no está incluido en el plan gratis. Escribile a Toguito qué sesión armar."
               : "Tu navegador no soporta voz — escribí tu pedido abajo.",
         );
-        // Conversación fluida: arranca escuchando sola apenas entrás, sin tocar nada.
-        if (on) startListening();
+        // The microphone opens only when the coach taps the orb (never on its own when entering).
       } finally {
         setReady(true);
       }

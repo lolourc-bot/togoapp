@@ -46,6 +46,7 @@ import { Route as ProgresoRouteImport } from './routes/progreso'
 import { Route as SesionAtletaRouteImport } from './routes/sesion-atleta'
 import { Route as TimerRouteImport } from './routes/timer'
 import { Route as WellnessRouteImport } from './routes/wellness'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminVideosRouteImport } from './routes/admin.videos'
 import { Route as ApiGoogleOauthCallbackRouteImport } from './routes/api.google-oauth-callback'
 import { Route as ApiIcsRouteImport } from './routes/api.ics'
@@ -259,6 +260,11 @@ const WellnessRoute = WellnessRouteImport.update({
   path: '/wellness',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminVideosRoute = AdminVideosRouteImport.update({
   id: '/admin/videos',
   path: '/admin/videos',
@@ -455,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/mi-equipo/$teamId': typeof MiEquipoTeamIdRoute
   '/perfil-coach/$coachId': typeof PerfilCoachCoachIdRoute
   '/sesiones/$sessionId': typeof SesionesSessionIdRoute
+  '/admin/': typeof AdminIndexRoute
   '/atletas/': typeof AtletasIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/coach-app/': typeof CoachAppIndexRoute
@@ -520,6 +527,7 @@ export interface FileRoutesByTo {
   '/mi-equipo/$teamId': typeof MiEquipoTeamIdRoute
   '/perfil-coach/$coachId': typeof PerfilCoachCoachIdRoute
   '/sesiones/$sessionId': typeof SesionesSessionIdRoute
+  '/admin': typeof AdminIndexRoute
   '/atletas': typeof AtletasIndexRoute
   '/chat': typeof ChatIndexRoute
   '/coach-app': typeof CoachAppIndexRoute
@@ -587,6 +595,7 @@ export interface FileRoutesById {
   '/mi-equipo/$teamId': typeof MiEquipoTeamIdRoute
   '/perfil-coach/$coachId': typeof PerfilCoachCoachIdRoute
   '/sesiones/$sessionId': typeof SesionesSessionIdRoute
+  '/admin/': typeof AdminIndexRoute
   '/atletas/': typeof AtletasIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/coach-app/': typeof CoachAppIndexRoute
@@ -655,6 +664,7 @@ export interface FileRouteTypes {
     | '/mi-equipo/$teamId'
     | '/perfil-coach/$coachId'
     | '/sesiones/$sessionId'
+    | '/admin/'
     | '/atletas/'
     | '/chat/'
     | '/coach-app/'
@@ -720,6 +730,7 @@ export interface FileRouteTypes {
     | '/mi-equipo/$teamId'
     | '/perfil-coach/$coachId'
     | '/sesiones/$sessionId'
+    | '/admin'
     | '/atletas'
     | '/chat'
     | '/coach-app'
@@ -786,6 +797,7 @@ export interface FileRouteTypes {
     | '/mi-equipo/$teamId'
     | '/perfil-coach/$coachId'
     | '/sesiones/$sessionId'
+    | '/admin/'
     | '/atletas/'
     | '/chat/'
     | '/coach-app/'
@@ -852,6 +864,7 @@ export interface RootRouteChildren {
   MiEquipoTeamIdRoute: typeof MiEquipoTeamIdRoute
   PerfilCoachCoachIdRoute: typeof PerfilCoachCoachIdRoute
   SesionesSessionIdRoute: typeof SesionesSessionIdRoute
+  AdminIndexRoute: typeof AdminIndexRoute
   AtletasIndexRoute: typeof AtletasIndexRoute
   CoachAppIndexRoute: typeof CoachAppIndexRoute
   CoachAppAtletaAthleteIdRoute: typeof CoachAppAtletaAthleteIdRoute
@@ -1120,6 +1133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WellnessRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/videos': {
       id: '/admin/videos'
       path: '/admin/videos'
@@ -1382,6 +1402,7 @@ const rootRouteChildren: RootRouteChildren = {
   MiEquipoTeamIdRoute: MiEquipoTeamIdRoute,
   PerfilCoachCoachIdRoute: PerfilCoachCoachIdRoute,
   SesionesSessionIdRoute: SesionesSessionIdRoute,
+  AdminIndexRoute: AdminIndexRoute,
   AtletasIndexRoute: AtletasIndexRoute,
   CoachAppIndexRoute: CoachAppIndexRoute,
   CoachAppAtletaAthleteIdRoute: CoachAppAtletaAthleteIdRoute,
