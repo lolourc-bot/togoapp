@@ -893,9 +893,25 @@ export function SessionEditor({
 
   const inputStyle: React.CSSProperties = { backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 6, height: 34, width: "100%", textAlign: "center", fontSize: 14, color: "#0F172A" };
 
+  /**
+   * Typing the first serie fills the ones below that are still empty or still had the first one's value (4 × 6: type
+   * 6 once). A serie the coach changed by hand keeps its own value.
+   */
   const updateSerie = (exIdx: number, i: number, key: "weight" | "reps", value: string) =>
-    setExStates((prev) => prev.map((e, ei) => (ei === exIdx ? { ...e, series: e.series.map((s, si) => (si === i ? { ...s, [key]: value } : s)) } : e)));
-  const addSerie = (exIdx: number) => setExStates((prev) => prev.map((e, ei) => (ei === exIdx ? { ...e, series: [...e.series, { weight: "", reps: "" }] } : e)));
+    setExStates((prev) => prev.map((e, ei) => {
+      if (ei !== exIdx) return e;
+      const old = e.series[0]?.[key] ?? "";
+      return {
+        ...e,
+        series: e.series.map((s, si) => (si === i || (i === 0 && si > 0 && (s[key] === "" || s[key] === old)) ? { ...s, [key]: value } : s)),
+      };
+    }));
+  /** A new serie starts as a copy of the last one. */
+  const addSerie = (exIdx: number) => setExStates((prev) => prev.map((e, ei) => {
+    if (ei !== exIdx) return e;
+    const last = e.series[e.series.length - 1];
+    return { ...e, series: [...e.series, { weight: last?.weight ?? "", reps: last?.reps ?? "" }] };
+  }));
   const removeSerie = (exIdx: number, i: number) => setExStates((prev) => prev.map((e, ei) => (ei === exIdx ? { ...e, series: e.series.filter((_, si) => si !== i) } : e)));
   const setExField = <K extends keyof ExState>(exIdx: number, key: K, value: ExState[K]) => setExStates((prev) => prev.map((e, ei) => (ei === exIdx ? { ...e, [key]: value } : e)));
   const renameExercise = (exIdx: number, name: string) => setExercises((prev) => prev.map((e, i) => (i === exIdx ? { ...e, name: name.trim() || e.name } : e)));
