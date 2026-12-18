@@ -157,12 +157,4 @@ html body.togo-aire .card-surface:hover,html body.togo-aire main .rounded-xl.bor
 html body.togo-aire main .rounded-full.bg-border,html body.togo-aire main div.rounded-full[style*="background-color: rgb(241, 245, 249)"]{background:linear-gradient(135deg,#D9EEFB,#DBF4EA) !important;color:#0272B7 !important}
 /* Inputs and tabs */
 html body.togo-aire main input[type="search"],html body.togo-aire main input[placeholder^="Buscar"]{border-radius:999px !important;background:rgba(255,255,255,.75) !important;border-color:rgba(255,255,255,.95) !important;box-shadow:0 4px 14px rgba(1,23,38,.04)}
-/* Pill buttons */
-/* Only filled primary buttons (blue background), never text or tabs that merely use the dark or blue color. */
-html body.togo-aire button[style*="background: var(--color-primary)"],html body.togo-aire button[style*="background-color: var(--color-primary)"],
-html body.togo-aire button.bg-primary,html body.togo-aire a.bg-primary,
-html body.togo-aire button[style*="background: rgb(17, 24, 39)"],html body.togo-aire button[style*="background-color: rgb(17, 24, 39)"],
-html body.togo-aire button[style*="background: rgb(2, 114, 183)"],html body.togo-aire button[style*="background-color: rgb(2, 114, 183)"]{border-radius:999px !important;box-shadow:0 8px 20px rgba(2,114,183,.25) !important}
-html body.togo-aire main button.bg-primary{border-radius:999px !important}
-/* Aire on the public page: pill buttons (layout and fonts unchanged). */
-html .togo-landing button.rounded-\[8px\],html .togo-landing a.rounded-\[8px\]{border-radius:999px !important}
+
