@@ -82,6 +82,11 @@ export function Sidebar({ active = "Inicio" }: { active?: string }) {
     return () => { cancelled = true; };
   }, [profile?.id, isAdmin]);
   const unreadMessages = useUnreadMessages();
+  // "Aire" finish for the coach web app (theme-brand.css), only while this menu is on screen.
+  useEffect(() => {
+    document.body.classList.add("togo-aire");
+    return () => document.body.classList.remove("togo-aire");
+  }, []);
   const { kind } = useCoachKind();
   // Gym/club coaches: no marketplace or billing (the institution handles that). Club: work by teams (Equipos first,
   // athletes reached from each team). The club's head coach doesn't plan sessions: no Lab / Biblioteca / Inicio.
@@ -120,8 +125,8 @@ export function Sidebar({ active = "Inicio" }: { active?: string }) {
           return (
             <button key={label} type="button" onClick={() => navigate({ to: to as any })}
               className="flex h-10 items-center gap-3 rounded-sm px-3 text-left text-[0.875rem] transition-colors"
-              style={isActive ? { backgroundColor: "var(--color-primary-light)", color: "var(--color-primary)", fontWeight: 600 } : undefined}>
-              <Icon size={16} strokeWidth={2} className={isActive ? "" : "text-muted-foreground"} />
+              style={isActive ? { backgroundColor: "#011726", color: "#FFFFFF", fontWeight: 600, boxShadow: "0 6px 16px rgba(1,23,38,.18)" } : undefined}>
+              <Icon size={16} strokeWidth={2} className={isActive ? "" : "text-muted-foreground"} {...(isActive ? { color: "#5FC4F5" } : {})} />
               <span className={`flex-1 ${isActive ? "" : "text-muted-foreground"}`}>{label}</span>
               {badge && (
                 <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none"

@@ -127,3 +127,38 @@ input[type="password"]::placeholder {
   font-family: "Montserrat", sans-serif;
   letter-spacing: normal;
 }
+
+/* ── Aire (coach web app): soft colored light behind the screens, floating menu, glass cards, pill buttons.
+   Only adds finish on top of the existing screens; fonts and layout stay as they are. The Sidebar puts the
+   `togo-aire` class on <body> while it's mounted, so the phone app and the landing aren't affected. ── */
+html body.togo-aire{background:
+  radial-gradient(900px 600px at 100% -5%, rgba(2,114,183,.20), transparent 60%),
+  radial-gradient(800px 600px at -5% 105%, rgba(16,185,129,.16), transparent 60%),
+  radial-gradient(700px 500px at 55% 45%, rgba(0,182,214,.05), transparent 70%),
+  #F6F9FC !important;background-attachment:fixed !important}
+html body.togo-aire .bg-background,html body.togo-aire div.min-h-screen[style*="background-color: rgb(248, 250, 252)"],
+html body.togo-aire :has(> aside.w-\[240px\]),html body.togo-aire :has(> aside.w-\[240px\]) > main{background:transparent !important}
+/* Floating glass menu */
+html body.togo-aire aside.w-\[240px\]{margin:12px 0 12px 12px;height:calc(100vh - 24px) !important;top:12px !important;width:228px !important;border-radius:22px;border:1px solid rgba(255,255,255,.9) !important;background:rgba(255,255,255,.66) !important;backdrop-filter:blur(18px);box-shadow:0 12px 32px rgba(1,23,38,.07)}
+html body.togo-aire aside.w-\[240px\] nav button{border-radius:999px !important}
+html body.togo-aire aside.w-\[240px\] > div.mt-auto{border-top-color:rgba(1,23,38,.06) !important}
+/* Top bar: transparent */
+html body.togo-aire header.h-14{background:transparent !important;border-bottom-color:transparent !important}
+html body.togo-aire header.h-14 input{border-radius:999px !important;background:rgba(255,255,255,.75) !important;border-color:rgba(255,255,255,.95) !important;box-shadow:0 4px 14px rgba(1,23,38,.05)}
+html body.togo-aire header.h-14 .chip{background:rgba(255,255,255,.75) !important;box-shadow:0 4px 14px rgba(1,23,38,.05)}
+/* Glass cards */
+html body.togo-aire .card-surface,html body.togo-aire main .rounded-xl.border.bg-surface,
+html body.togo-aire main div[style*="background-color: rgb(255, 255, 255)"][style*="border: 1px solid rgb(226, 232, 240)"][style*="border-radius: 1"]{
+  background:rgba(255,255,255,.78) !important;border-color:rgba(255,255,255,.95) !important;
+  box-shadow:0 10px 30px rgba(2,114,183,.07),0 1px 2px rgba(1,23,38,.04) !important}
+html body.togo-aire .card-surface,html body.togo-aire main .rounded-xl.border.bg-surface{border-radius:20px !important}
+html body.togo-aire .card-surface:hover,html body.togo-aire main .rounded-xl.border.bg-surface:hover{background:rgba(255,255,255,.92) !important}
+/* Avatars: soft blue-to-mint tint */
+html body.togo-aire main .rounded-full.bg-border,html body.togo-aire main div.rounded-full[style*="background-color: rgb(241, 245, 249)"]{background:linear-gradient(135deg,#D9EEFB,#DBF4EA) !important;color:#0272B7 !important}
+/* Inputs and tabs */
+html body.togo-aire main input[type="search"],html body.togo-aire main input[placeholder^="Buscar"]{border-radius:999px !important;background:rgba(255,255,255,.75) !important;border-color:rgba(255,255,255,.95) !important;box-shadow:0 4px 14px rgba(1,23,38,.04)}
+/* Pill buttons */
+html body.togo-aire button[style*="var(--color-primary)"],html body.togo-aire button.bg-primary,html body.togo-aire a.bg-primary,html body.togo-aire button[style*="rgb(17, 24, 39)"],html body.togo-aire button[style*="rgb(2, 114, 183)"]{border-radius:999px !important;box-shadow:0 8px 20px rgba(2,114,183,.25) !important}
+html body.togo-aire main button.bg-primary,html body.togo-aire main button[class*="bg-primary"],html body.togo-aire main button[style*="background"][style*="rgb(2, 114, 183)"]{border-radius:999px !important}
+/* Aire on the public page: pill buttons (layout and fonts unchanged). */
+html .togo-landing button.rounded-\[8px\],html .togo-landing a.rounded-\[8px\]{border-radius:999px !important}

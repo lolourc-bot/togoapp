@@ -271,14 +271,13 @@ function LandingPage() {
     "inline-flex items-center justify-center gap-2 rounded-[8px] border border-[#E2E8F0] bg-white px-6 font-semibold text-[#011726] shadow-[0_1px_2px_rgba(1,23,38,0.06)] transition hover:bg-[#F8FAFC] hover:shadow-[0_6px_16px_rgba(1,23,38,0.08)]";
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-white text-[#011726]">
+    <div className="togo-landing min-h-screen overflow-x-clip bg-white text-[#011726]">
       {/* NAVBAR */}
       <header
-        className={`fixed inset-x-0 top-0 z-30 transition-all duration-300 ${
-          compact ? "border-b border-[#E2E8F0] bg-white/80 py-2 backdrop-blur-md" : "py-4"
-        }`}
+        className={`fixed inset-x-0 top-0 z-30 px-3 transition-all duration-300 ${compact ? "py-2" : "py-3"}`}
       >
-        <div className="mx-auto flex max-w-[1200px] items-center gap-6 px-6">
+        {/* Floating glass bar ("Aire"). */}
+        <div className="mx-auto flex max-w-[1200px] items-center gap-6 rounded-full border border-white/90 bg-white/65 px-5 py-2 shadow-[0_10px_30px_rgba(1,23,38,0.06)] backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <BrandLogo className="h-9 w-9" />
             <span className="text-[20px] font-extrabold tracking-tight">TOGO</span>
@@ -307,6 +306,7 @@ function LandingPage() {
       <section className="relative overflow-hidden pb-24 pt-32 md:pt-40 lg:pb-28">
         <div className="pointer-events-none absolute left-1/2 top-0 h-[700px] w-[1100px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(2,114,183,0.14),transparent_65%)]" />
         <div className="pointer-events-none absolute -right-40 top-20 hidden h-[760px] w-[760px] rounded-full bg-[radial-gradient(circle,rgba(2,114,183,0.18),transparent_62%)] lg:block" />
+        <div className="pointer-events-none absolute -bottom-72 -left-72 h-[760px] w-[900px] rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.09),transparent_65%)]" />
         <div className="relative mx-auto grid max-w-[1200px] items-center gap-16 px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8">
         <div className="text-center lg:-mt-24 lg:text-left">
           <motion.span

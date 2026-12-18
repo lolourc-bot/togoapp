@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { motion } from "framer-motion";
+import { useT } from "@/lib/i18n";
 import { AthleteNavBar } from "../AthleteBottomNav";
 import { AthleteSessionView, type Block, type SetRow } from "../AthleteSessionView";
 
@@ -194,9 +195,32 @@ export function PhoneShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Small glass card floating next to the hero phone: something that happens in the app. */
+function FloatCard({ className, delay, icon, iconClass, title, sub }: { className: string; delay: number; icon: ReactNode; iconClass: string; title: string; sub: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.6 }}
+      className={`absolute z-10 hidden items-center gap-2.5 rounded-[20px] border border-white/95 bg-white/80 px-4 py-3 shadow-[0_14px_34px_rgba(2,114,183,0.14)] backdrop-blur-md lg:flex ${className}`}
+    >
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${iconClass}`}>{icon}</span>
+      <span className="flex flex-col whitespace-nowrap">
+        <span className="text-[13px] font-semibold text-[#011726]">{title}</span>
+        <span className="text-[11.5px] text-[#64748B]">{sub}</span>
+      </span>
+    </motion.div>
+  );
+}
+
 export function HeroPhone() {
+  const { t } = useT();
   return (
     <div className="relative mx-auto w-[300px] [perspective:1600px] sm:w-[330px]">
+      <FloatCard className="-left-44 top-[56%]" delay={1.6} icon="LF" iconClass="bg-gradient-to-br from-[#D9EEFB] to-[#DBF4EA] text-[#0272B7]"
+        title={t("Lucía completó la sesión")} sub={t("Fuerza tren inferior · RPE 8")} />
+      <FloatCard className="-right-24 top-[16%]" delay={1.9} icon="✓" iconClass="bg-[#DCFCE7] text-[#15803D]"
+        title={t("Semana planificada")} sub={t("Todos tus atletas al día")} />
       {/* floor shadow */}
       <div className="absolute -bottom-10 left-1/2 h-10 w-[80%] -translate-x-1/2 rounded-[50%] bg-[#011726]/25 blur-2xl" />
       <motion.div
