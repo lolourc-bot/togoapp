@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, CalendarCheck, CheckCircle, ChevronLeft, Clock, MapPin, User, Users } from "@/components/togo/icons";
 import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
+import { MyShifts } from "@/components/togo/GymShifts";
 import { useInstitutionMemberAuth } from "@/hooks/useInstitutionMemberAuth";
 import { fetchInstitutionById, type Institution } from "@/lib/institutions";
 import { fetchInstitutionClasses, type InstitutionClass } from "@/lib/institution-classes";
@@ -120,7 +121,7 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
           ) : mine ? (
             <div style={{ padding: "16px 20px 100px" }}>
               <button onClick={() => setMine(false)} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "#94A3B8", marginBottom: 8 }}><ChevronLeft size={14} />Clases</button>
-              <div style={{ fontSize: 22, fontWeight: 800, color: "#111827", marginBottom: 14 }}>Mis turnos</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#111827", marginBottom: 14 }}>Mis reservas</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {myList.length === 0 && <div style={{ fontSize: 13, color: "#94A3B8", textAlign: "center", padding: 30 }}>No tenés turnos reservados.</div>}
                 {myList.map((c) => {
@@ -147,8 +148,10 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
                   <div style={{ fontSize: 22, fontWeight: 800, color: "#111827" }}>Clases</div>
                   <div style={{ fontSize: 12, color: "#94A3B8" }}>{institution?.name ?? ""}</div>
                 </div>
-                <button onClick={() => setMine(true)} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "#3B82F6", marginTop: 6 }}><CalendarCheck size={13} />Mis turnos</button>
+                <button onClick={() => setMine(true)} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "#3B82F6", marginTop: 6 }}><CalendarCheck size={13} />Mis reservas</button>
               </div>
+              {/* Fixed shift ("turno") of gyms that use them: next days, "no voy", weekly picks and make-ups. */}
+              <div style={{ paddingTop: 12 }}><MyShifts memberId={memberId} institutionId={institutionId} /></div>
               <div style={{ display: "flex", gap: 8, padding: "12px 16px", overflowX: "auto", whiteSpace: "nowrap", scrollbarWidth: "none" }}>
                 {days.map((d) => {
                   const dt = parseIso(d);

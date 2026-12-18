@@ -30,6 +30,7 @@ import {
 import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
 import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
 import { sendInvite } from "@/lib/invite-email";
+import { ShiftsPanel } from "@/components/togo/GymShifts";
 import { fetchInstitutionMembers, createInstitutionMember, updateInstitutionMember, deleteInstitutionMember, type InstitutionMember } from "@/lib/institution-members";
 import { fetchInstitutionTeams, createInstitutionTeam, updateInstitutionTeam, deleteInstitutionTeam, type InstitutionTeam } from "@/lib/institution-teams";
 import { fetchInstitutionClasses, createInstitutionClasses, updateInstitutionClass, deleteInstitutionClass, type InstitutionClass, type ClassInput } from "@/lib/institution-classes";
@@ -2096,6 +2097,7 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
         { icon: LayoutDashboard, label: "Resumen" },
         { icon: Dumbbell, label: "Entrenadores" },
         { icon: CalendarDays, label: "Clases" },
+        { icon: Clock, label: "Turnos" },
         { icon: Users, label: "Socios" },
         { icon: CreditCard, label: "Caja" },
         { icon: BarChart2, label: "Reportes" },
@@ -2148,6 +2150,8 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
           <TeamsPanel institutionId={institution.id} notify={notify} canWrite={canWrite} canLoadInjuries={permission === "medical"} canNutrition={permission === "nutrition"} />
         ) : active === "Clases" ? (
           <ClassesPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
+        ) : active === "Turnos" ? (
+          <ShiftsPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Calendario" ? (
           <PracticesPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Atletas" || active === "Socios" ? (
