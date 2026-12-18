@@ -35,6 +35,10 @@ import { supabase } from "@/lib/supabase";
 import { getCoachId } from "@/lib/programs";
 import { fetchSessionTemplate, fetchSessionTemplates, createSessionTemplate, updateSessionTemplate } from "@/lib/session-templates";
 import { createCircuitTemplate, fetchCircuitTemplates } from "@/lib/circuit-templates";
+import { circuitAt, interleaveCircuits } from "@/lib/circuit-order";
+
+/** A circuit without its place in this session (for the library and for comparing with it). */
+const withoutAt = (c: CircuitConfig): CircuitConfig => { const { at: _at, ...rest } = c; return rest; };
 import { CircuitPickerModal } from "./CircuitPickerModal";
 import { RecipientButton, RecipientPicker, type TeamPlayer } from "./RecipientPicker";
 import type { LabSession, Ex } from "@/components/togo/LabSessions";
@@ -478,7 +482,7 @@ export function SessionEditor({
     if (!coachId) return;
     fetchLibraryExercises(coachId).then(setLibrary);
     fetchCircuitTemplates(coachId).then((list) => {
-      setSavedCircuitSigs(new Set(list.map((t) => JSON.stringify(t.config))));
+      setSavedCircuitSigs(new Set(list.map((t) => JSON.stringify(withoutAt(t.config)))));
       setLibraryCircuitNames(list.map((t) => t.config.name));
     });
   }, [coachId]);
@@ -643,7 +647,12 @@ export function SessionEditor({
   }, []);
 
   const blockLabels: string[] = [];
-  groups.forEach((g, gi) => g.forEach((exIdx, pos) => { blockLabels[exIdx] = `${letterAt(gi)}${pos + 1}`; }));
+  // One letter per step, top to bottom: exercise blocks (A1, A2…) and circuits share the sequence, like the athlete sees it.
+  const circuitLabels: string[] = [];
+  interleaveCircuits(groups, customCircuits).forEach((step, k) => {
+    if (step.kind === "group") step.group.forEach((exIdx, pos) => { blockLabels[exIdx] = `${letterAt(k)}${pos + 1}`; });
+    else circuitLabels[step.ci] = letterAt(k);
+  });
 
   const totalExercises = exercises.length + customCircuits.reduce((acc, c) => acc + c.exercises.length, 0);
   const circuitMinutes = (c: CircuitConfig) => {
@@ -655,6 +664,11 @@ export function SessionEditor({
   const rawMinutes = exStates.reduce((acc, st) => acc + st.series.length * 3, 0) + customCircuits.reduce((acc, c) => acc + circuitMinutes(c), 0);
   const estimatedMinutes = Math.max(5, Math.round(rawMinutes / 5) * 5);
 
+  /** Blocks after block `gi` changed by `delta`: circuits placed after it move with them. */
+  const shiftCircuits = (gi: number, delta: number) => {
+    if (!delta) return;
+    setCustomCircuits((prev) => prev.map((c) => (c.at !== undefined && c.at > gi ? { ...c, at: Math.max(gi + 1, c.at + delta) } : c)));
+  };
   const chainGroups = (gi: number) => {
     setGroups((prev) => {
       if (gi < 0 || gi + 1 >= prev.length) return prev;
@@ -663,6 +677,7 @@ export function SessionEditor({
       next.splice(gi, 2, merged);
       return next;
     });
+    shiftCircuits(gi, -1);
   };
   const unchainGroup = (gi: number) => {
     setGroups((prev) => {
@@ -671,6 +686,7 @@ export function SessionEditor({
       next.splice(gi, 1, ...singles);
       return next;
     });
+    shiftCircuits(gi, (groups[gi]?.length ?? 1) - 1);
   };
 
   const addExerciseFromLibrary = (lib: LibraryExercise) => {
@@ -685,16 +701,11 @@ export function SessionEditor({
     setExStates((prev) => [...prev, blankExState()]);
     setUnits((prev) => [...prev, { reps: "Reps", weight: "kg" }]);
     setExtras((prev) => [...prev, []]);
-    setGroups((prev) => {
-      const nextIdx = prev.reduce((acc, g) => acc + g.length, 0);
-      const next = prev.map((g) => [...g]);
-      const activeGroup = next.findIndex((g) => g.includes(activeExercise));
-      if (activeGroup >= 0 && next[activeGroup]!.length > 1) {
-        next[activeGroup]!.push(nextIdx);
-        return next;
-      }
-      return [...next, [nextIdx]];
-    });
+    // New exercises always go last: the coach builds the session from first to last (chain them afterwards).
+    const newIdx = exercises.length;
+    setGroups((prev) => [...prev.map((g) => [...g]), [newIdx]]);
+    setActiveExercise(newIdx);
+    setTimeout(() => sectionRefs.current[newIdx]?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
 
   const defaultCircuitDescription = (c: CircuitConfig): string => {
@@ -709,7 +720,9 @@ export function SessionEditor({
 
   const submitCircuit = (config: CircuitConfig) => {
     const withDefaults = editingCircuit === null && !config.description ? { ...config, description: defaultCircuitDescription(config) } : config;
-    setCustomCircuits((prev) => (editingCircuit === null ? [...prev, withDefaults] : prev.map((c, i) => (i === editingCircuit ? withDefaults : c))));
+    setCustomCircuits((prev) => (editingCircuit === null
+      ? [...prev, { ...withDefaults, at: groups.length }]
+      : prev.map((c, i) => (i === editingCircuit ? (c.at !== undefined ? { ...withDefaults, at: c.at } : withoutAt(withDefaults)) : c))));
     setCircuitOpen(false);
     setEditingCircuit(null);
   };
@@ -723,7 +736,7 @@ export function SessionEditor({
   };
   const addExistingCircuit = (config: CircuitConfig) => {
     // Same circuit added twice to one session gets "Nombre 2" so names stay unique.
-    setCustomCircuits((prev) => [...prev, { ...structuredClone(config), name: uniqueName(config.name || "Circuito", prev.map((c) => c.name)) }]);
+    setCustomCircuits((prev) => [...prev, { ...structuredClone(withoutAt(config)), name: uniqueName(config.name || "Circuito", prev.map((c) => c.name)), at: groups.length }]);
     setCircuitPickerOpen(false);
     toast.success(`"${config.name || "Circuito"}" agregado a la sesión`);
   };
@@ -732,8 +745,8 @@ export function SessionEditor({
     if (!c || !coachId) return;
     setSavingCircuit(ci);
     try {
-      await createCircuitTemplate(coachId, c);
-      setSavedCircuitSigs((prev) => new Set(prev).add(JSON.stringify(c)));
+      await createCircuitTemplate(coachId, withoutAt(c));
+      setSavedCircuitSigs((prev) => new Set(prev).add(JSON.stringify(withoutAt(c))));
       setLibraryCircuitNames((prev) => [...prev, c.name]);
       toast.success("Circuito guardado: lo vas a encontrar en Lab → Bloques");
     } catch {
@@ -745,6 +758,8 @@ export function SessionEditor({
   const openPickerFor = (blockId: string | null) => { setActiveBlockId(blockId); setPickerOpen(true); };
 
   const removeExercise = (exIdx: number) => {
+    const gi = groups.findIndex((g) => g.includes(exIdx));
+    if (gi >= 0 && groups[gi]!.length === 1) setCustomCircuits((prev) => prev.map((c) => (c.at !== undefined && c.at > gi ? { ...c, at: c.at - 1 } : c)));
     setExercises((prev) => prev.filter((_, i) => i !== exIdx));
     setExStates((prev) => prev.filter((_, i) => i !== exIdx));
     setUnits((prev) => prev.filter((_, i) => i !== exIdx));
@@ -767,7 +782,28 @@ export function SessionEditor({
    * rewritten in display order so the saved order matches what the coach sees. Circuits reorder among themselves.
    */
   const [drag, setDrag] = useState<{ kind: "ex" | "circuit"; idx: number } | null>(null);
-  const [dropAt, setDropAt] = useState<{ kind: "ex" | "circuit"; pos: number } | null>(null);
+  const [dropAt, setDropAt] = useState<{ kind: "ex" | "circuit"; pos: number; at?: number } | null>(null);
+  /** Dragging a circuit over an exercise row of block `gi`: it goes before or after that block. */
+  const circuitOverExercise = (gi: number) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (drag?.kind !== "circuit") return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const at = e.clientY < r.top + r.height / 2 ? gi : gi + 1;
+      const G = groups.length;
+      const pos = customCircuits.filter((c) => circuitAt(c, G) <= at).length;
+      if (dropAt?.kind !== "circuit" || dropAt.at !== at || dropAt.pos !== pos) setDropAt({ kind: "circuit", pos, at });
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (drag?.kind !== "circuit") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (dropAt?.kind === "circuit" && dropAt.at !== undefined) moveCircuit(drag.idx, dropAt.pos, dropAt.at);
+      setDrag(null);
+      setDropAt(null);
+    },
+  });
   const moveExercise = (from: number, toPos: number) => {
     const display = groups.flat();
     const fromPos = display.indexOf(from);
@@ -797,18 +833,17 @@ export function SessionEditor({
     setGroups(nextGroups);
     setActiveExercise((a) => Math.max(0, order.indexOf(a)));
   };
-  const moveCircuit = (from: number, toPos: number) => {
+  /** Circuits move anywhere: `at` is the block they now follow, `toPos` their place among circuits. */
+  const moveCircuit = (from: number, toPos: number, at: number) => {
     const insertAt = toPos > from ? toPos - 1 : toPos;
-    if (insertAt === from) return;
     setCustomCircuits((prev) => {
       const next = [...prev];
       const [c] = next.splice(from, 1);
-      next.splice(insertAt, 0, c!);
-      return next;
+      next.splice(insertAt, 0, { ...c!, at });
+      // Keep the list in session order so C1, C2… read top to bottom.
+      const G = groups.length;
+      return next.map((x, i) => ({ x, i })).sort((a, b) => circuitAt(a.x, G) - circuitAt(b.x, G) || a.i - b.i).map(({ x }) => x.at === undefined ? { ...x, at: G } : x);
     });
-    const refs = circuitRefs.current;
-    const [r] = refs.splice(from, 1);
-    refs.splice(insertAt, 0, r ?? null);
   };
   const dragProps = (kind: "ex" | "circuit", idx: number, pos: number) =>
     ({
@@ -823,13 +858,15 @@ export function SessionEditor({
             e.preventDefault();
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
             const p = e.clientY < r.top + r.height / 2 ? pos : pos + 1;
-            if (dropAt?.kind !== kind || dropAt.pos !== p) setDropAt({ kind, pos: p });
+            // A circuit dropped next to another circuit takes that circuit's place in the session.
+            const at = kind === "circuit" ? circuitAt(customCircuits[pos]!, groups.length) : undefined;
+            if (dropAt?.kind !== kind || dropAt.pos !== p || dropAt.at !== at) setDropAt(at === undefined ? { kind, pos: p } : { kind, pos: p, at });
           },
           onDrop: (e: React.DragEvent) => {
             e.preventDefault();
             if (drag && dropAt && drag.kind === kind) {
               if (kind === "ex") moveExercise(drag.idx, dropAt.pos);
-              else moveCircuit(drag.idx, dropAt.pos);
+              else moveCircuit(drag.idx, dropAt.pos, dropAt.at ?? groups.length);
             }
             setDrag(null);
             setDropAt(null);
@@ -839,6 +876,16 @@ export function SessionEditor({
             setDropAt(null);
           },
         });
+  /** Exercise rows take exercises (reorder) and circuits (placed before / after the block). */
+  const rowDrag = (exIdx: number, displayPos: number, gi: number) => {
+    const ex = dragProps("ex", exIdx, displayPos);
+    const circ = circuitOverExercise(gi);
+    return {
+      ...ex,
+      onDragOver: (e: React.DragEvent) => (drag?.kind === "circuit" ? circ.onDragOver(e) : ex.onDragOver(e)),
+      onDrop: (e: React.DragEvent) => (drag?.kind === "circuit" ? circ.onDrop(e) : ex.onDrop(e)),
+    };
+  };
   const dropLine = (kind: "ex" | "circuit", pos: number, edge: "top" | "bottom") =>
     dropAt?.kind === kind && dropAt.pos === (edge === "top" ? pos : pos + 1) ? (
       <span className="pointer-events-none absolute left-1 right-1 h-[2px] rounded-full bg-[#0272B7]" style={{ [edge]: -3 }} />
@@ -1311,8 +1358,9 @@ export function SessionEditor({
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: 8, gap: 4 }}>
-              {groups.map((indices, gi) =>
-                indices.map((exIdx, posInGroup) => {
+              {interleaveCircuits(groups, customCircuits).map((step) => step.kind === "group" ? (() => {
+                const { group: indices, gi } = step;
+                return <Fragment key={`g-${exercises[indices[0]!]?.id ?? gi}`}>{indices.map((exIdx, posInGroup) => {
                   const displayPos = groups.slice(0, gi).reduce((acc, g) => acc + g.length, 0) + posInGroup;
                   const ex = exercises[exIdx]!;
                   const st = exStates[exIdx];
@@ -1325,12 +1373,14 @@ export function SessionEditor({
                       tabIndex={0}
                       onClick={() => selectExercise(exIdx)}
                       onKeyDown={(e) => { if (e.key === "Enter") selectExercise(exIdx); }}
-                      {...dragProps("ex", exIdx, displayPos)}
+                      {...rowDrag(exIdx, displayPos, gi)}
                       className="relative flex cursor-pointer items-center text-left"
                       style={{ gap: 8, padding: "8px 10px", borderRadius: 6, backgroundColor: active ? "#F1F5F9" : "transparent", opacity: drag?.kind === "ex" && drag.idx === exIdx ? 0.4 : 1 }}
                     >
                       {dropLine("ex", displayPos, "top")}
                       {displayPos === exercises.length - 1 ? dropLine("ex", displayPos, "bottom") : null}
+                      {posInGroup === 0 && dropAt?.kind === "circuit" && dropAt.at === gi ? <span className="pointer-events-none absolute left-1 right-1 h-[2px] rounded-full bg-[#D97706]" style={{ top: -3 }} /> : null}
+                      {posInGroup === indices.length - 1 && dropAt?.kind === "circuit" && dropAt.at === gi + 1 && !customCircuits.some((c) => circuitAt(c, groups.length) === gi + 1) ? <span className="pointer-events-none absolute left-1 right-1 h-[2px] rounded-full bg-[#D97706]" style={{ bottom: -3 }} /> : null}
                       <span className="cursor-grab active:cursor-grabbing" title="Arrastrá para cambiar el orden"><GripVertical size={14} color="#94A3B8" /></span>
                       <span className="font-mono text-[11px] font-bold" style={{ color: chained ? "#6366F1" : "#94A3B8" }}>{blockLabels[exIdx]}</span>
                       <span className="flex-1 truncate text-[13px]" style={{ color: "#0F172A", fontWeight: active ? 600 : 400 }}>{ex.name}</span>
@@ -1339,10 +1389,9 @@ export function SessionEditor({
                       <ChevronRight size={14} color={active ? "#111827" : "#CBD5E1"} />
                     </div>
                   );
-                }),
-              )}
-
-              {customCircuits.map((c, i) => {
+                })}</Fragment>;
+              })() : (() => {
+                const { circuit: c, ci: i } = step;
                 const timer = circuitTimerLabel(c);
                 return (
                   <button
@@ -1356,12 +1405,12 @@ export function SessionEditor({
                     {dropLine("circuit", i, "top")}
                     {i === customCircuits.length - 1 ? dropLine("circuit", i, "bottom") : null}
                     <span className="cursor-grab active:cursor-grabbing" title="Arrastrá para cambiar el orden"><GripVertical size={14} color="#94A3B8" /></span>
-                    <span className="font-mono text-[11px] font-bold" style={{ color: "#D97706" }}>C{i + 1}</span>
+                    <span className="font-mono text-[11px] font-bold" style={{ color: "#D97706" }}>{circuitLabels[i]}</span>
                     <span className="flex-1 truncate text-[13px]" style={{ color: "#0F172A" }}>{c.name}</span>
                     <span className="text-[11px]" style={{ color: "#94A3B8" }}>{timer || c.type.toUpperCase()}</span>
                   </button>
                 );
-              })}
+              })())}
             </div>
 
             <div className="flex flex-col" style={{ padding: 12, borderTop: "1px solid #E2E8F0", gap: 8 }}>
@@ -1462,9 +1511,11 @@ export function SessionEditor({
 
           <main className="min-h-0 min-w-0" style={{ backgroundColor: "#F8FAFC", overflowY: "scroll", height: "100%", boxSizing: "border-box", padding: 24 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              {groups.map((indices, gi) => {
+              {interleaveCircuits(groups, customCircuits).map((step) => step.kind === "group" ? (() => {
+                const { group: indices, gi } = step;
                 const groupActive = indices.includes(activeExercise);
-                const canChain = gi < groups.length - 1;
+                // Chaining joins this block with the next one; not across a circuit placed between them.
+                const canChain = gi < groups.length - 1 && !customCircuits.some((c) => circuitAt(c, groups.length) === gi + 1);
                 if (indices.length === 1) {
                   const exIdx = indices[0]!;
                   const ex = exercises[exIdx]!;
@@ -1521,9 +1572,8 @@ export function SessionEditor({
                     {canChain && <ChainConnector onClick={() => chainGroups(gi)} />}
                   </Fragment>
                 );
-              })}
-
-              {customCircuits.map((c, i) => {
+              })() : (() => {
+                const { circuit: c, ci: i } = step;
                 const timer = circuitTimerLabel(c);
                 const prefix = c.type === "EMOM" ? "M" : c.type === "TABATA" && c.tabataAlternate ? "S" : "E";
                 const colHeadStyle: React.CSSProperties = { fontSize: 10, fontWeight: 600, color: "#D97706", textTransform: "uppercase", letterSpacing: "0.4px", textAlign: "center", width: 64 };
@@ -1543,7 +1593,7 @@ export function SessionEditor({
                       />
                       <span className="flex-1 truncate text-[12px]" style={{ color: "#94A3B8", whiteSpace: "nowrap" }}>{c.type.toUpperCase()}{timer ? ` · ${timer}` : ""}</span>
                       {!demo && coachId ? (
-                        savedCircuitSigs.has(JSON.stringify(c)) ? (
+                        savedCircuitSigs.has(JSON.stringify(withoutAt(c))) ? (
                           <span className="inline-flex shrink-0 items-center gap-1 text-[12px]" style={{ color: "#16A34A" }}>
                             <Check size={13} /> Guardado en Lab
                           </span>
@@ -1628,7 +1678,7 @@ export function SessionEditor({
                     </div>
                   </section>
                 );
-              })}
+              })())}
 
               <div className="flex flex-col" style={{ gap: 8 }}>
                 {["Agregar ejercicio", "Agregar circuito"].map((label) => (

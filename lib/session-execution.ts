@@ -1,3 +1,4 @@
+import { interleaveCircuits } from "@/lib/circuit-order";
 import { supabase } from "@/lib/supabase";
 import { sessionTitle } from "./session-title";
 import type { CircuitType } from "@/components/togo/CircuitModal";
@@ -49,6 +50,7 @@ export async function fetchSessionForExecution(sessionId: string): Promise<Sessi
     amrapSeconds: number;
     emomRounds: number;
     tabataRounds: number;
+    at?: number;
   }[];
 
   const blocks: ExecBlock[] = [];
@@ -62,11 +64,33 @@ export async function fetchSessionForExecution(sessionId: string): Promise<Sessi
     // No library access: the session still opens, just without videos.
   }
 
-  let i = 0;
-  while (i < items.length) {
+  const runs: (typeof items)[] = [];
+  for (let i = 0; i < items.length;) {
     let j = i + 1;
     while (j < items.length && items[j]?.chain) j++;
-    const run = items.slice(i, j);
+    runs.push(items.slice(i, j));
+    i = j;
+  }
+  // Circuits sit where the coach put them among the blocks (lib/circuit-order.ts).
+  for (const step of interleaveCircuits(runs, circuits)) {
+    if (step.kind === "circuit") {
+      const c = step.circuit;
+      const letter = String.fromCharCode(letterCode++);
+      blocks.push({
+        letter,
+        exercises: [],
+        circuit: {
+          key: circuitItemId(step.ci),
+          type: c.type,
+          name: c.name,
+          rounds: c.type === "TABATA" ? c.tabataRounds : c.type === "EMOM" ? c.emomRounds : 1,
+          minutes: c.type === "AMRAP" ? Math.round((c.amrapSeconds ?? 0) / 60) : 0,
+          items: c.exercises.map((e) => ({ name: e.name, reps: e.reps })),
+        },
+      });
+      continue;
+    }
+    const run = step.group;
     const letter = String.fromCharCode(letterCode++);
     const exercises: ExecExercise[] = run.map((item, k) => ({
       id: item.id,
@@ -80,22 +104,6 @@ export async function fetchSessionForExecution(sessionId: string): Promise<Sessi
       }),
     }));
     blocks.push({ letter, exercises });
-    i = j;
-  }
-  for (const [ci, c] of circuits.entries()) {
-    const letter = String.fromCharCode(letterCode++);
-    blocks.push({
-      letter,
-      exercises: [],
-      circuit: {
-        key: circuitItemId(ci),
-        type: c.type,
-        name: c.name,
-        rounds: c.type === "TABATA" ? c.tabataRounds : c.type === "EMOM" ? c.emomRounds : 1,
-        minutes: c.type === "AMRAP" ? Math.round((c.amrapSeconds ?? 0) / 60) : 0,
-        items: c.exercises.map((e) => ({ name: e.name, reps: e.reps })),
-      },
-    });
   }
 
   return { id: data.id, coachId: data.coach_id, athleteId: data.athlete_id, name: sessionTitle(data), status: data.status, blocks, field: (data.field as FieldData | null) ?? null };

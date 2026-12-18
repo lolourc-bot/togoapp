@@ -30,6 +30,8 @@ export type CircuitConfig = {
   work: number;
   rest: number;
   tabataRounds: number;
+  /** Exercise blocks before this circuit in the session (lib/circuit-order.ts); missing = at the end. */
+  at?: number;
 };
 
 const TYPES: CircuitType[] = ["AMRAP", "EMOM", "TABATA", "ASAP", "Custom"];
