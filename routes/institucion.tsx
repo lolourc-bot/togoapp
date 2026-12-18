@@ -2104,9 +2104,15 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
 
   const instIni = institution.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
+  // "Aire" finish (theme-brand.css), same as the coach web app.
+  useEffect(() => {
+    document.body.classList.add("togo-aire");
+    return () => document.body.classList.remove("togo-aire");
+  }, []);
+
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#F8FAFC", color: "#111827" }}>
-      <aside style={{ width: 240, position: "fixed", top: 0, left: 0, height: "100vh", background: "#FFFFFF", borderRight: "1px solid #E2E8F0", display: "flex", flexDirection: "column", padding: "20px 12px" }}>
+      <aside className="togo-inst-aside" style={{ width: 240, position: "fixed", top: 0, left: 0, height: "100vh", background: "#FFFFFF", borderRight: "1px solid #E2E8F0", display: "flex", flexDirection: "column", padding: "20px 12px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 8px", marginBottom: 28 }}>
           <div style={{ width: 38, height: 38, borderRadius: 10, background: "#111827", color: "#FFFFFF", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, flexShrink: 0, overflow: "hidden" }}>
             {institution.logoUrl ? <img src={institution.logoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : instIni}
@@ -2120,7 +2126,7 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {nav.map((n) => (
             <button key={n.label} onClick={() => n.label === "Caja" ? goToCaja() : setActive(n.label)} className={(active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "" : "hover:bg-slate-50"}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 9, border: 0, cursor: "pointer", fontSize: 13, fontWeight: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? 600 : 500, color: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "#111827" : "#374151", background: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "#F1F5F9" : "transparent", textAlign: "left" }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 9, border: 0, cursor: "pointer", fontSize: 13, fontWeight: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? 600 : 500, color: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "#FFFFFF" : "#374151", background: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "#011726" : "transparent", boxShadow: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "0 6px 16px rgba(1,23,38,.18)" : "none", textAlign: "left" }}>
               <n.icon size={16} />
               <span style={{ flex: 1 }}>{n.label}</span>
             </button>

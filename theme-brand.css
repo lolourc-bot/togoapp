@@ -158,3 +158,38 @@ html body.togo-aire main .rounded-full.bg-border,html body.togo-aire main div.ro
 /* Inputs and tabs */
 html body.togo-aire main input[type="search"],html body.togo-aire main input[placeholder^="Buscar"]{border-radius:999px !important;background:rgba(255,255,255,.75) !important;border-color:rgba(255,255,255,.95) !important;box-shadow:0 4px 14px rgba(1,23,38,.04)}
 
+
+/* Aire for the club / gym web (its own fixed menu, aside.togo-inst-aside) */
+html body.togo-aire aside.togo-inst-aside{top:12px !important;left:12px !important;height:calc(100vh - 24px) !important;width:228px !important;border-radius:22px;border:1px solid rgba(255,255,255,.9) !important;background:rgba(255,255,255,.66) !important;backdrop-filter:blur(18px);box-shadow:0 12px 32px rgba(1,23,38,.07)}
+html body.togo-aire aside.togo-inst-aside nav button{border-radius:999px !important}
+html body.togo-aire aside.togo-inst-aside nav button[style*="rgb(1, 23, 38)"] svg{color:#5FC4F5 !important}
+html body.togo-aire div:has(> aside.togo-inst-aside),html body.togo-aire div:has(> aside.togo-inst-aside) > main{background:transparent !important}
+html body.togo-aire main div[style*="background: rgb(255, 255, 255)"][style*="border: 1px solid rgb(226, 232, 240)"][style*="border-radius: 1"],
+html body.togo-aire main div[style*="background: rgb(255, 255, 255)"][style*="border-radius: 1"][style*="border: 1px solid rgb(241, 245, 249)"]{
+  background:rgba(255,255,255,.78) !important;border-color:rgba(255,255,255,.95) !important;
+  box-shadow:0 10px 30px rgba(2,114,183,.07),0 1px 2px rgba(1,23,38,.04) !important}
+
+/* ── Aire for the phone app (.togo-phone-frame): colored light behind the screen, glass cards, tinted avatars and a
+   translucent bottom bar. Fonts, buttons and layout stay as they are. ── */
+html .togo-phone-frame{background:
+  radial-gradient(420px 320px at 100% -4%, rgba(2,114,183,.16), transparent 62%),
+  radial-gradient(380px 300px at -10% 104%, rgba(16,185,129,.12), transparent 62%),
+  #F6F9FC !important}
+html .togo-phone-frame [style*="background-color: rgb(248, 250, 252)"]:not(button):not(input),
+html .togo-phone-frame [style*="background: rgb(248, 250, 252)"]:not(button):not(input){background:transparent !important}
+html .togo-phone-frame div[style*="background: rgb(255, 255, 255)"][style*="border: 1px solid rgb(226, 232, 240)"],
+html .togo-phone-frame div[style*="background-color: rgb(255, 255, 255)"][style*="border: 1px solid rgb(226, 232, 240)"],
+html .togo-phone-frame button[style*="background: rgb(255, 255, 255)"][style*="border: 1px solid rgb(226, 232, 240)"][style*="border-radius: 1"],
+html .togo-phone-frame button[style*="background-color: rgb(255, 255, 255)"][style*="border: 1px solid rgb(226, 232, 240)"][style*="border-radius: 1"]{
+  background:rgba(255,255,255,.8) !important;border-color:rgba(255,255,255,.95) !important;
+  box-shadow:0 8px 24px rgba(2,114,183,.07),0 1px 2px rgba(1,23,38,.04) !important}
+html .togo-phone-frame span[style*="border-radius: 50%"][style*="background: rgb(241, 245, 249)"],
+html .togo-phone-frame div[style*="border-radius: 50%"][style*="background: rgb(241, 245, 249)"],
+html .togo-phone-frame span[style*="border-radius: 50%"][style*="background-color: rgb(241, 245, 249)"],
+html .togo-phone-frame div[style*="border-radius: 50%"][style*="background-color: rgb(241, 245, 249)"],
+html .togo-phone-frame .rounded-full.bg-border{background:linear-gradient(135deg,#D9EEFB,#DBF4EA) !important;color:#0272B7 !important}
+html .togo-phone-frame nav[style*="background"],html .togo-phone-frame .togo-bottom-nav{background:rgba(255,255,255,.82) !important;backdrop-filter:blur(16px)}
+/* Full-screen white backdrops inside the phone frame let the colored light through (cards keep their white). */
+html .togo-phone-frame > div[style*="background-color: rgb(255, 255, 255)"],html .togo-phone-frame > div[style*="background: rgb(255, 255, 255)"],
+html .togo-phone-frame .h-full[style*="background-color: rgb(255, 255, 255)"],html .togo-phone-frame .h-full[style*="background: rgb(255, 255, 255)"],
+html .togo-phone-frame > div > div.flex-1[style*="background-color: rgb(255, 255, 255)"],html .togo-phone-frame > div > div.flex-1[style*="background: rgb(255, 255, 255)"]{background:transparent !important}
