@@ -69,7 +69,7 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
   });
   useEffect(() => { load(); }, [institutionId, memberId]);
 
-  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => iso(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + i))), []);
+  const days = useMemo(() => Array.from({ length: 8 }, (_, i) => iso(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + i))), []);
   const todayIso = iso(new Date());
   const byDay = useMemo(() => classes.filter((c) => c.date === day).sort((a, b) => toMin(a.start) - toMin(b.start)), [classes, day]);
   const bookingFor = (classId: string) => myBookings.find((b) => b.classId === classId) ?? null;
@@ -78,17 +78,22 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
   const nowMin = (() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); })();
   const hasStarted = (c: InstitutionClass) => c.date < todayIso || (c.date === todayIso && toMin(c.start) <= nowMin);
+  // Classes open for booking one week before they start (migration 0083).
+  const opensAt = (c: InstitutionClass) => { const [h = 0, m = 0] = c.start.split(":").map(Number); const d = new Date(c.date + "T00:00:00"); d.setHours(h, m, 0, 0); d.setDate(d.getDate() - 7); return d; };
+  const notOpenYet = (c: InstitutionClass) => opensAt(c).getTime() > Date.now();
+  const opensText = (c: InstitutionClass) => { const d = opensAt(c); return `Abre ${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()]} ${c.start}`; };
   const hasEnded = (c: InstitutionClass) => c.date < todayIso || (c.date === todayIso && toMin(c.start) + c.durationMinutes <= nowMin);
 
   const confirmBook = async (c: InstitutionClass) => {
     if (hasStarted(c)) { setSheet(null); toast.error("Esta clase ya empezó, no se puede reservar."); return; }
+    if (notOpenYet(c)) { setSheet(null); toast.error("Las clases se reservan desde una semana antes."); return; }
     const occ = occupancy[c.id]?.confirmed ?? 0;
     const status = occ < c.capacity ? "confirmed" : "waitlisted";
     try {
       await createClassBooking(c.id, memberId, status);
     } catch {
       setSheet(null);
-      toast.error("No se pudo reservar. Puede que la clase ya haya empezado.");
+      toast.error("No se pudo reservar. Las clases se reservan desde una semana antes y hasta que empiezan.");
       load();
       return;
     }
@@ -182,7 +187,7 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
                   return (
                     <div key={c.id}>
                       {label && <div style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", textTransform: "uppercase", padding: "8px 0 4px" }}>{label}</div>}
-                      <ClassCard c={c} occ={occupancy[c.id] ?? { confirmed: 0, waitlisted: 0 }} booking={booking} started={hasStarted(c)} ended={hasEnded(c)}
+                      <ClassCard c={c} occ={occupancy[c.id] ?? { confirmed: 0, waitlisted: 0 }} booking={booking} started={hasStarted(c)} ended={hasEnded(c)} opens={notOpenYet(c) ? opensText(c) : null}
                         onBook={() => setSheet({ kind: "book", c })}
                         onCancel={() => booking && setSheet({ kind: "cancel", c, bookingId: booking.id })}
                         onWait={() => setSheet({ kind: "book", c })} />
@@ -200,7 +205,7 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
   );
 }
 
-function ClassCard({ c, occ, booking, started, ended, onBook, onCancel, onWait }: { c: InstitutionClass; occ: { confirmed: number; waitlisted: number }; booking: MyBooking | null; started: boolean; ended: boolean; onBook: () => void; onCancel: () => void; onWait: () => void }) {
+function ClassCard({ c, occ, booking, started, ended, opens, onBook, onCancel, onWait }: { c: InstitutionClass; occ: { confirmed: number; waitlisted: number }; booking: MyBooking | null; started: boolean; ended: boolean; opens: string | null; onBook: () => void; onCancel: () => void; onWait: () => void }) {
   const left = c.capacity - occ.confirmed;
   const full = left <= 0;
   const color = classTypeColor(c.classType);
@@ -231,6 +236,7 @@ function ClassCard({ c, occ, booking, started, ended, onBook, onCancel, onWait }
           <div style={{ flex: 1, height: 4, borderRadius: 2, background: "#F1F5F9" }}><div style={{ width: `${Math.min(100, (occ.confirmed / c.capacity) * 100)}%`, height: 4, borderRadius: 2, background: color }} /></div>
           <span style={{ fontSize: 10, color: "#94A3B8" }}>{occ.confirmed}/{c.capacity}</span>
           {started ? <button disabled style={{ ...btn, border: "1px solid #E2E8F0", color: "#94A3B8", padding: "0 12px" }}>{isBooked ? "Reservado ✓" : ended ? "Finalizada" : "En curso"}</button>
+            : opens && !booking ? <button disabled style={{ ...btn, border: "1px solid #E2E8F0", color: "#94A3B8", padding: "0 12px" }}>{opens}</button>
             : isBooked ? <button onClick={onCancel} style={{ ...btn, border: "1px solid #E2E8F0", color: "#374151", padding: "0 12px" }}>Reservado ✓</button>
             : isWaiting ? <button onClick={onCancel} style={{ ...btn, border: "1px solid #E2E8F0", color: "#94A3B8", padding: "0 10px", fontSize: 11 }}>En espera</button>
             : full && c.waitlistEnabled ? <button onClick={onWait} style={{ ...btn, border: "1px solid #3B82F6", color: "#3B82F6", padding: "0 10px", fontWeight: 600 }}>Anotarme en espera</button>
