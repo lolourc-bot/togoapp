@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { libraryCoachIds } from "@/lib/library-share";
 import type { CircuitConfig } from "@/components/togo/CircuitModal";
 
 export type CircuitTemplate = { id: string; config: CircuitConfig };
@@ -7,7 +8,7 @@ export async function fetchCircuitTemplates(coachId: string): Promise<CircuitTem
   const { data, error } = await supabase
     .from("circuit_templates")
     .select("id, config")
-    .eq("coach_id", coachId)
+    .in("coach_id", await libraryCoachIds(coachId))
     .order("created_at", { ascending: true });
   if (error || !data) return [];
   return data.map((r) => ({ id: r.id, config: r.config as CircuitConfig }));

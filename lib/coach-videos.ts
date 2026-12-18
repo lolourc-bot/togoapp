@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { libraryCoachIds } from "@/lib/library-share";
 
 export type CoachVideo = {
   id: string;
@@ -42,14 +43,18 @@ function rowToVideo(row: CoachVideoRow, coachName: string): CoachVideo {
 
 const COLUMNS = "id, coach_id, name, pattern, equipment, laterality, description, video_url, image_url";
 
+/** The coach's own videos, plus those of coaches sharing a library with them (tagged with their name). */
 export async function fetchOwnVideos(coachId: string): Promise<CoachVideo[]> {
+  const ids = await libraryCoachIds(coachId);
   const { data, error } = await supabase
     .from("coach_videos")
-    .select(COLUMNS)
-    .eq("coach_id", coachId)
+    .select(`${COLUMNS}, profiles(full_name)`)
+    .in("coach_id", ids)
     .order("name", { ascending: true });
   if (error || !data) return [];
-  return data.map((row) => rowToVideo(row, "Mío"));
+  return data.map((row) =>
+    rowToVideo(row, row.coach_id === coachId ? "Mío" : ((row.profiles as unknown as { full_name: string | null } | null)?.full_name ?? "Compartido")),
+  );
 }
 
 export type FollowedCoach = { id: string; fullName: string };
@@ -68,10 +73,11 @@ export async function fetchFollowedCoaches(coachId: string): Promise<FollowedCoa
 
 /** All other coaches' videos (visible community-wide), each tagged with its author's name. */
 export async function fetchCommunityVideos(excludeId: string): Promise<CoachVideo[]> {
+  const ids = await libraryCoachIds(excludeId); // shared-library partners are already in "own"
   const { data, error } = await supabase
     .from("coach_videos")
     .select(`${COLUMNS}, profiles(full_name)`)
-    .neq("coach_id", excludeId)
+    .not("coach_id", "in", `(${ids.join(",")})`)
     .order("name", { ascending: true });
   if (error || !data) return [];
   return data.map((row) =>

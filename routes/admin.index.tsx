@@ -4,11 +4,12 @@ import { toast } from "sonner";
 import { Pencil, Plus, Search, Trash2, X } from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { supabase } from "@/lib/supabase";
-import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS } from "@/lib/exercise-data";
+import { LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices, youtubeThumbnail } from "@/lib/exercise-data";
 import {
   adminDeleteExercise,
   adminListCoaches,
   adminListExercises,
+  adminReviewTogo,
   adminSaveExercise,
   adminSetGrant,
   grantDiscount,
@@ -62,7 +63,7 @@ function planOf(c: AdminCoach): { text: string; color: string; bg: string } {
 
 function AdminScreen() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<"coaches" | "exercises">("coaches");
+  const [tab, setTab] = useState<"coaches" | "review" | "exercises">("coaches");
   const [coaches, setCoaches] = useState<AdminCoach[] | null>(null);
 
   const loadCoaches = async () => {
@@ -104,7 +105,7 @@ function AdminScreen() {
             </div>
 
             <div className="flex" style={{ gap: 4, background: "#EEF2F6", borderRadius: 12, padding: 4, width: "fit-content", marginBottom: 20 }}>
-              {([["coaches", "Coaches"], ["exercises", "Ejercicios"]] as const).map(([k, l]) => (
+              {([["coaches", "Coaches"], ["review", "Revisar TOGO"], ["exercises", "Agregar ejercicios"]] as const).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setTab(k)}
                   style={{ height: 34, padding: "0 16px", borderRadius: 9, border: 0, cursor: "pointer", fontSize: 13, fontWeight: 600,
                     background: tab === k ? "#FFFFFF" : "transparent", color: tab === k ? "#111827" : "#64748B",
@@ -114,7 +115,7 @@ function AdminScreen() {
               ))}
             </div>
 
-            {tab === "coaches" ? <CoachesTab coaches={coaches} reload={loadCoaches} /> : <ExercisesTab coaches={coaches ?? []} />}
+            {tab === "coaches" ? <CoachesTab coaches={coaches} reload={loadCoaches} /> : tab === "review" ? <ReviewTab /> : <ExercisesTab coaches={coaches ?? []} />}
           </>
         )}
       </main>
@@ -400,9 +401,8 @@ function ExerciseModal({ initial, where, onClose, onSave }: {
           </div>
           <div className="flex flex-col" style={{ gap: 6 }}>
             <label style={label} htmlFor="ax-eq">Equipamiento</label>
-            <select id="ax-eq" value={ex.equipment} onChange={set("equipment")} style={{ ...input, cursor: "pointer" }}>
-              {EQUIPMENT_OPTIONS.filter((e) => e !== "Todo").map((e) => <option key={e} value={e}>{e}</option>)}
-            </select>
+            <input id="ax-eq" list="ax-eq-options" value={ex.equipment} onChange={set("equipment")} placeholder="Elegí o escribí uno" style={input} />
+            <datalist id="ax-eq-options">{equipmentChoices().map((e) => <option key={e} value={e} />)}</datalist>
           </div>
         </div>
         <div className="flex flex-col" style={{ gap: 6 }}>
@@ -425,5 +425,220 @@ function ExerciseModal({ initial, where, onClose, onSave }: {
         </div>
       </div>
     </>
+  );
+}
+
+/* ── Review of TOGO's library: fix pattern / equipment / laterality fast, mark as reviewed ── */
+
+const PATTERNS = MOVEMENT_PATTERNS.filter((p) => p !== "Todos");
+const SIDES = LATERALITY_OPTIONS.filter((l) => l !== "Todos");
+const PAGE = 40;
+type ReviewFilter = "pending" | "incomplete" | "reviewed" | "all";
+
+function ReviewTab() {
+  const [list, setList] = useState<AdminExercise[] | null>(null);
+  const [filter, setFilter] = useState<ReviewFilter>("pending");
+  const [pattern, setPattern] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState({ pattern: "", equipment: "", laterality: "" });
+
+  useEffect(() => {
+    (async () => {
+      try { setList(await adminListExercises({ data: { accessToken: await token(), coachId: null } })); }
+      catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo cargar la biblioteca"); setList([]); }
+    })();
+  }, []);
+
+  const all = list ?? [];
+  const incomplete = (e: AdminExercise) => !e.pattern || !e.equipment || !e.laterality;
+  const reviewed = all.filter((e) => e.reviewedAt).length;
+  const noPattern = all.filter((e) => !e.pattern).length;
+  const shown = all.filter((e) => {
+    if (filter === "pending" && e.reviewedAt) return false;
+    if (filter === "incomplete" && !incomplete(e)) return false;
+    if (filter === "reviewed" && !e.reviewedAt) return false;
+    if (pattern === "__none" ? !!e.pattern : pattern && e.pattern !== pattern) return false;
+    return !q.trim() || e.name.toLowerCase().includes(q.trim().toLowerCase());
+  });
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+  const pageItems = shown.slice(page * PAGE, page * PAGE + PAGE);
+  useEffect(() => { setPage(0); setSel(new Set()); }, [filter, pattern, q]);
+
+  /** Saves on the server and updates the list in place (no reload, so the coach keeps their spot). */
+  const apply = async (ids: string[], patch: Partial<Pick<AdminExercise, "name" | "pattern" | "equipment" | "laterality">>, markReviewed?: boolean) => {
+    if (ids.length === 0) return;
+    const before = list;
+    const stamp = markReviewed === true ? new Date().toISOString() : markReviewed === false ? null : undefined;
+    setList((cur) => (cur ?? []).map((e) => (ids.includes(e.id) ? { ...e, ...patch, ...(stamp !== undefined ? { reviewedAt: stamp } : {}) } : e)));
+    try {
+      await adminReviewTogo({ data: { accessToken: await token(), ids, patch, ...(markReviewed !== undefined ? { reviewed: markReviewed } : {}) } });
+    } catch (e) {
+      setList(before);
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar");
+    }
+  };
+
+  const toggleSel = (id: string) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allOnPage = pageItems.length > 0 && pageItems.every((e) => sel.has(e.id));
+
+  const chip = (k: ReviewFilter, text: string, n: number) => (
+    <button key={k} type="button" onClick={() => setFilter(k)}
+      style={{ height: 32, padding: "0 12px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 600,
+        border: filter === k ? "1px solid #011726" : "1px solid #E2E8F0", background: filter === k ? "#011726" : "#FFFFFF", color: filter === k ? "#FFFFFF" : "#374151" }}>
+      {text} · {n}
+    </button>
+  );
+
+  if (list === null) return <div className="togo-spinner" style={{ marginTop: 24 }} />;
+
+  return (
+    <div className="flex flex-col" style={{ gap: 14 }}>
+      <div style={{ ...card, padding: 16 }}>
+        <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 14, fontWeight: 600, color: "#111827" }}>Revisados {reviewed} de {all.length}</span>
+          {noPattern ? <span style={{ fontSize: 12.5, color: "#B45309" }}>{noPattern} sin patrón: hoy no aparecen en el buscador de ejercicios de los coaches.</span> : null}
+        </div>
+        <div style={{ height: 8, borderRadius: 4, background: "#EEF2F6", overflow: "hidden", marginTop: 10 }}>
+          <div style={{ width: `${all.length ? Math.round((reviewed / all.length) * 100) : 0}%`, height: "100%", background: "#16A34A" }} />
+        </div>
+        <p style={{ fontSize: 12, color: "#64748B", marginTop: 8, lineHeight: 1.5 }}>
+          Cada cambio se guarda solo. Revisá la fila y tocá <b>✓</b> para darla por buena (pasa a "Revisados"). Para corregir muchos de una, tildalos y usá la barra de abajo.
+        </p>
+      </div>
+
+      <div className="flex items-center" style={{ gap: 8, flexWrap: "wrap" }}>
+        {chip("pending", "Sin revisar", all.length - reviewed)}
+        {chip("incomplete", "Con datos faltantes", all.filter(incomplete).length)}
+        {chip("reviewed", "Revisados", reviewed)}
+        {chip("all", "Todos", all.length)}
+        <select aria-label="Filtrar por patrón" value={pattern} onChange={(e) => setPattern(e.target.value)} style={{ ...input, width: 200, height: 34, cursor: "pointer" }}>
+          <option value="">Todos los patrones</option>
+          <option value="__none">Sin patrón</option>
+          {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <div className="flex items-center" style={{ ...card, height: 34, padding: "0 10px", gap: 6, minWidth: 200, flex: 1, maxWidth: 320 }}>
+          <Search size={14} color="#94A3B8" />
+          <input type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={q} onChange={(e) => setQ(e.target.value)}
+            style={{ flex: 1, border: 0, outline: "none", fontSize: 13, background: "transparent", color: "#111827" }} />
+        </div>
+      </div>
+
+      <datalist id="rv-eq-options">{equipmentChoices().map((e) => <option key={e} value={e} />)}</datalist>
+
+      <div style={{ ...card, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 920 }}>
+          <thead>
+            <tr style={{ textAlign: "left", background: "#F8FAFC" }}>
+              <th style={{ padding: "8px 10px", width: 32 }}>
+                <input type="checkbox" aria-label="Elegir todos los de esta página" checked={allOnPage}
+                  onChange={() => setSel((cur) => { const n = new Set(cur); pageItems.forEach((e) => (allOnPage ? n.delete(e.id) : n.add(e.id))); return n; })} />
+              </th>
+              <th style={{ padding: "8px 6px", width: 64 }}>Video</th>
+              <th style={{ padding: "8px 6px" }}>Ejercicio</th>
+              <th style={{ padding: "8px 6px", width: 190 }}>Patrón</th>
+              <th style={{ padding: "8px 6px", width: 170 }}>Equipamiento</th>
+              <th style={{ padding: "8px 6px", width: 170 }}>Lateralidad</th>
+              <th style={{ padding: "8px 10px", width: 60 }}>OK</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pageItems.map((e) => {
+              const thumb = e.videoUrl ? youtubeThumbnail(e.videoUrl) : null;
+              return (
+                <tr key={e.id} style={{ borderTop: "1px solid #EEF2F6", background: sel.has(e.id) ? "#F0F7FC" : e.reviewedAt ? "#FBFEFC" : "#FFFFFF" }}>
+                  <td style={{ padding: "6px 10px" }}><input type="checkbox" aria-label={`Elegir ${e.name}`} checked={sel.has(e.id)} onChange={() => toggleSel(e.id)} /></td>
+                  <td style={{ padding: "6px" }}>
+                    {e.videoUrl ? (
+                      <a href={e.videoUrl} target="_blank" rel="noreferrer" title="Ver video" style={{ display: "block", width: 56, height: 36, borderRadius: 6, overflow: "hidden", background: "#0F172A" }}>
+                        {thumb ? <img src={thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ color: "#FFFFFF", fontSize: 10, display: "flex", height: "100%", alignItems: "center", justifyContent: "center" }}>▶</span>}
+                      </a>
+                    ) : <span style={{ fontSize: 11, color: "#94A3B8" }}>—</span>}
+                  </td>
+                  <td style={{ padding: "6px" }}>
+                    <input aria-label="Nombre" defaultValue={e.name} key={e.id + e.name}
+                      onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== e.name) void apply([e.id], { name: v }); }}
+                      style={{ ...input, height: 34, border: "1px solid transparent", background: "transparent", fontWeight: 500 }} />
+                  </td>
+                  <td style={{ padding: "6px" }}>
+                    <select aria-label="Patrón" value={e.pattern} onChange={(ev) => void apply([e.id], { pattern: ev.target.value })}
+                      style={{ ...input, height: 34, cursor: "pointer", borderColor: e.pattern ? "#E2E8F0" : "#FDBA74", background: e.pattern ? "#FFFFFF" : "#FFF7ED" }}>
+                      <option value="">Sin patrón</option>
+                      {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </td>
+                  <td style={{ padding: "6px" }}>
+                    <input aria-label="Equipamiento" list="rv-eq-options" defaultValue={e.equipment} key={e.id + e.equipment}
+                      onFocus={(ev) => ev.currentTarget.select()}
+                      onBlur={(ev) => { const v = ev.target.value.trim(); if (v !== e.equipment) void apply([e.id], { equipment: v }); }}
+                      placeholder="Sin equipamiento"
+                      style={{ ...input, height: 34, borderColor: e.equipment ? "#E2E8F0" : "#FDBA74", background: e.equipment ? "#FFFFFF" : "#FFF7ED" }} />
+                  </td>
+                  <td style={{ padding: "6px" }}>
+                    <div className="flex" style={{ gap: 4 }}>
+                      {SIDES.map((l) => (
+                        <button key={l} type="button" onClick={() => void apply([e.id], { laterality: l })}
+                          style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer",
+                            border: e.laterality === l ? "1px solid #0272B7" : "1px solid #E2E8F0", background: e.laterality === l ? "#E8F3FA" : "#FFFFFF", color: e.laterality === l ? "#0272B7" : "#64748B" }}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                  <td style={{ padding: "6px 10px" }}>
+                    <button type="button" aria-label={e.reviewedAt ? "Marcar como no revisado" : "Dar por revisado"} title={e.reviewedAt ? "Revisado (tocá para desmarcar)" : "Dar por revisado"}
+                      onClick={() => void apply([e.id], {}, !e.reviewedAt)}
+                      style={{ width: 34, height: 34, borderRadius: 999, cursor: "pointer", fontSize: 15, fontWeight: 600,
+                        border: e.reviewedAt ? "1px solid #16A34A" : "1px solid #CBD5E1", background: e.reviewedAt ? "#16A34A" : "#FFFFFF", color: e.reviewedAt ? "#FFFFFF" : "#94A3B8" }}>
+                      ✓
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            {pageItems.length === 0 ? (
+              <tr><td colSpan={7} style={{ padding: 20, textAlign: "center", color: "#64748B" }}>{filter === "pending" ? "¡No queda nada por revisar con este filtro!" : "No hay ejercicios con este filtro."}</td></tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 12.5, color: "#64748B" }}>{shown.length} ejercicios · página {page + 1} de {pages}</span>
+        <div className="flex" style={{ gap: 6 }}>
+          <button type="button" style={ghostBtn} disabled={page === 0} onClick={() => { setPage((p) => p - 1); setSel(new Set()); }}>Anterior</button>
+          <button type="button" style={ghostBtn} disabled={page >= pages - 1} onClick={() => { setPage((p) => p + 1); setSel(new Set()); }}>Siguiente</button>
+        </div>
+      </div>
+
+      {sel.size > 0 ? (
+        <div className="flex items-center" style={{ position: "sticky", bottom: 16, gap: 10, flexWrap: "wrap", padding: "12px 14px", borderRadius: 14, background: "#011726", color: "#FFFFFF", boxShadow: "0 10px 30px rgba(1,23,38,.25)" }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{sel.size} elegidos</span>
+          <select aria-label="Patrón para los elegidos" value={bulk.pattern} onChange={(e) => setBulk((b) => ({ ...b, pattern: e.target.value }))} style={{ ...input, width: 170, height: 34 }}>
+            <option value="">Patrón…</option>
+            {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <input aria-label="Equipamiento para los elegidos" list="rv-eq-options" placeholder="Equipamiento…" value={bulk.equipment} onChange={(e) => setBulk((b) => ({ ...b, equipment: e.target.value }))} style={{ ...input, width: 170, height: 34 }} />
+          <select aria-label="Lateralidad para los elegidos" value={bulk.laterality} onChange={(e) => setBulk((b) => ({ ...b, laterality: e.target.value }))} style={{ ...input, width: 140, height: 34 }}>
+            <option value="">Lateralidad…</option>
+            {SIDES.map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
+          <button type="button" style={{ ...primaryBtn, height: 34 }} disabled={!bulk.pattern && !bulk.equipment.trim() && !bulk.laterality}
+            onClick={() => {
+              const patch: Partial<AdminExercise> = {};
+              if (bulk.pattern) patch.pattern = bulk.pattern;
+              if (bulk.equipment.trim()) patch.equipment = bulk.equipment.trim();
+              if (bulk.laterality) patch.laterality = bulk.laterality;
+              void apply([...sel], patch).then(() => toast.success(`Listo, ${sel.size} actualizados`));
+            }}>
+            Aplicar
+          </button>
+          <button type="button" style={{ ...primaryBtn, height: 34, background: "#16A34A" }} onClick={() => { void apply([...sel], {}, true); setSel(new Set()); }}>✓ Dar por revisados</button>
+          <span style={{ flex: 1 }} />
+          <button type="button" onClick={() => setSel(new Set())} style={{ background: "none", border: 0, color: "#CBD5E1", cursor: "pointer", fontSize: 12.5 }}>Cancelar</button>
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -3,7 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 /**
  * TOGO admin panel (/admin), for people with profiles.is_admin:
  *  - coaches: give free access (forever or until a date) or a discount on the subscription (table coach_grants);
- *  - exercises: add them to TOGO's public library (exercises with coach_id null) or to one coach's library.
+ *  - exercises: add them to TOGO's public library (togo_videos) or to one coach's library (coach_videos), and review
+ *    the classification of TOGO's library (pattern, equipment, laterality) with a "reviewed" mark.
  * Every call checks on the server that the caller is an admin, then works with the service role.
  */
 
@@ -28,6 +29,7 @@ export type AdminCoach = {
 
 export type AdminExercise = {
   id: string;
+  reviewedAt?: string | null;
   name: string;
   pattern: string;
   equipment: string;
@@ -36,7 +38,7 @@ export type AdminExercise = {
   videoUrl: string;
 };
 
-export type AdminExerciseInput = Omit<AdminExercise, "id">;
+export type AdminExerciseInput = Omit<AdminExercise, "id" | "reviewedAt">;
 
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -79,6 +81,8 @@ const rowToGrant = (r: GrantRow): CoachGrant => ({
   note: r.note ?? "",
 });
 
+const countByEarly = (rows: { coach_id?: unknown }[] | null, id: string) => (rows ?? []).filter((r) => r["coach_id"] === id).length;
+
 export const adminListCoaches = createServerFn({ method: "POST" })
   .validator(tokenOnly)
   .handler(async ({ data }): Promise<AdminCoach[]> => {
@@ -98,17 +102,33 @@ export const adminListCoaches = createServerFn({ method: "POST" })
       for (const u of list?.users ?? []) if (u.email) emails.set(u.id, u.email);
       if ((list?.users.length ?? 0) < 1000) break;
     }
-    const [{ data: subs }, { data: grants }, { data: athletes }] = await Promise.all([
+    const [{ data: subs }, { data: grants }, { data: athletes }, { data: invitedRows }, { data: institutions }] = await Promise.all([
       admin.from("coach_subscriptions").select("coach_id, status").in("coach_id", ids),
       admin.from("coach_grants").select("*").in("coach_id", ids),
       admin.from("athletes").select("coach_id").in("coach_id", ids).eq("status", "active").is("institution_id", null),
+      // Accounts that are someone's athlete or club/gym member (even before they finish joining) aren't coaches.
+      admin.from("athletes").select("email, auth_user_id"),
+      admin.from("institutions").select("owner_id"),
     ]);
+    const { data: members } = await admin.from("institution_members").select("email, auth_user_id");
+    const athleteUsers = new Set<string>();
+    const athleteEmails = new Set<string>();
+    for (const r of [...(invitedRows ?? []), ...(members ?? [])]) {
+      if (r["auth_user_id"]) athleteUsers.add(r["auth_user_id"] as string);
+      if (r["email"]) athleteEmails.add(String(r["email"]).toLowerCase());
+    }
+    const owners = new Set((institutions ?? []).map((i) => i["owner_id"] as string));
     const subBy = new Map((subs ?? []).map((s) => [s["coach_id"] as string, s["status"] as string]));
     const grantBy = new Map(((grants ?? []) as GrantRow[]).map((g) => [g.coach_id, rowToGrant(g)]));
     const countBy = new Map<string, number>();
     for (const a of athletes ?? []) countBy.set(a["coach_id"] as string, (countBy.get(a["coach_id"] as string) ?? 0) + 1);
 
-    return (profiles ?? []).map((p) => {
+    return (profiles ?? []).filter((p) => {
+      const id = p["id"] as string;
+      if (p["is_admin"] || (countByEarly(athletes, id) > 0)) return true;
+      if (owners.has(id)) return false;
+      return !athleteUsers.has(id) && !athleteEmails.has((emails.get(id) ?? "").toLowerCase());
+    }).map((p) => {
       const id = p["id"] as string;
       const email = emails.get(id) ?? "";
       return {
@@ -163,7 +183,7 @@ export const adminSetGrant = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-type ExerciseRow = { id: string; name: string; pattern: string | null; equipment: string | null; laterality: string | null; description: string | null; video_url: string | null };
+type ExerciseRow = { id: string; name: string; pattern: string | null; equipment: string | null; laterality: string | null; description: string | null; video_url: string | null; reviewed_at?: string | null };
 const rowToExercise = (r: ExerciseRow): AdminExercise => ({
   id: r.id,
   name: r.name,
@@ -172,7 +192,11 @@ const rowToExercise = (r: ExerciseRow): AdminExercise => ({
   laterality: r.laterality ?? "",
   description: r.description ?? "",
   videoUrl: r.video_url ?? "",
+  reviewedAt: r.reviewed_at ?? null,
 });
+
+/** TOGO's public library is togo_videos; a coach's own library is coach_videos (what /biblioteca and the pickers show). */
+const tableFor = (coachId: string | null) => (coachId ? "coach_videos" : "togo_videos");
 
 /** Exercises of TOGO's public library (coachId null) or of one coach. */
 export const adminListExercises = createServerFn({ method: "POST" })
@@ -183,10 +207,17 @@ export const adminListExercises = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<AdminExercise[]> => {
     const { admin } = await adminFor(data.accessToken);
-    let q = admin.from("exercises").select("id, name, pattern, equipment, laterality, description, video_url");
-    q = data.coachId ? q.eq("coach_id", data.coachId) : q.is("coach_id", null);
-    const { data: rows } = await q.order("created_at", { ascending: false }).limit(2000);
-    return ((rows ?? []) as ExerciseRow[]).map(rowToExercise);
+    const cols = "id, name, pattern, equipment, laterality, description, video_url" + (data.coachId ? "" : ", reviewed_at");
+    let q = admin.from(tableFor(data.coachId)).select(cols);
+    if (data.coachId) q = q.eq("coach_id", data.coachId);
+    const first = await q.order("name", { ascending: true }).limit(5000);
+    let rows: unknown[] | null = first.data as unknown[] | null;
+    if (first.error && !data.coachId) {
+      // reviewed_at arrives with migration 0079
+      const again = await admin.from("togo_videos").select("id, name, pattern, equipment, laterality, description, video_url").order("name").limit(5000);
+      rows = again.data as unknown[] | null;
+    }
+    return ((rows ?? []) as unknown as ExerciseRow[]).map(rowToExercise);
   });
 
 const cleanExercise = (e: AdminExerciseInput) => {
@@ -207,7 +238,7 @@ export const adminSaveExercise = createServerFn({ method: "POST" })
     return { accessToken: data.accessToken, coachId: data.coachId, id: data.id ?? null, exercise: cleanExercise(data.exercise) };
   })
   .handler(async ({ data }): Promise<{ id: string }> => {
-    const { admin } = await adminFor(data.accessToken);
+    const { admin, userId } = await adminFor(data.accessToken);
     const e = data.exercise;
     const row = {
       name: e.name,
@@ -217,16 +248,17 @@ export const adminSaveExercise = createServerFn({ method: "POST" })
       description: e.description || null,
       video_url: e.videoUrl || null,
     };
+    const table = tableFor(data.coachId);
     if (data.id) {
-      let q = admin.from("exercises").update(row).eq("id", data.id);
-      q = data.coachId ? q.eq("coach_id", data.coachId) : q.is("coach_id", null);
+      let q = admin.from(table).update(row).eq("id", data.id);
+      if (data.coachId) q = q.eq("coach_id", data.coachId);
       const { error } = await q;
       if (error) throw new Error("No se pudo guardar: " + error.message);
       return { id: data.id };
     }
     const { data: ins, error } = await admin
-      .from("exercises")
-      .insert({ ...row, coach_id: data.coachId, source: data.coachId ? "coach" : "togo" })
+      .from(table)
+      .insert(data.coachId ? { ...row, coach_id: data.coachId } : { ...row, created_by: userId })
       .select("id")
       .single();
     if (error || !ins) throw new Error("No se pudo guardar: " + (error?.message ?? ""));
@@ -242,9 +274,38 @@ export const adminDeleteExercise = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const { admin } = await adminFor(data.accessToken);
-    let q = admin.from("exercises").delete().eq("id", data.id);
-    q = data.coachId ? q.eq("coach_id", data.coachId) : q.is("coach_id", null);
+    let q = admin.from(tableFor(data.coachId)).delete().eq("id", data.id);
+    if (data.coachId) q = q.eq("coach_id", data.coachId);
     const { error } = await q;
-    if (error) throw new Error("No se pudo borrar. Si ya está usado en sesiones, editalo en lugar de borrarlo.");
+    if (error) throw new Error("No se pudo borrar: " + error.message);
     return { ok: true };
+  });
+
+/**
+ * Review of TOGO's library: sets pattern / equipment / laterality (only the fields given) on one or many exercises,
+ * and marks them reviewed (or not).
+ */
+export const adminReviewTogo = createServerFn({ method: "POST" })
+  .validator((data: { accessToken: string; ids: string[]; patch: { name?: string; pattern?: string; equipment?: string; laterality?: string }; reviewed?: boolean }) => {
+    tokenOnly(data);
+    const ids = Array.isArray(data.ids) ? data.ids.filter(isUuid).slice(0, 500) : [];
+    if (ids.length === 0) throw new Error("Elegí al menos un ejercicio");
+    const patch: Record<string, string | null> = {};
+    for (const k of ["name", "pattern", "equipment", "laterality"] as const) {
+      const v = data.patch?.[k];
+      if (typeof v === "string") patch[k] = v.trim().slice(0, 120) || (k === "name" ? null : null);
+    }
+    if ("name" in patch && !patch["name"]) delete patch["name"];
+    return { accessToken: data.accessToken, ids, patch, reviewed: typeof data.reviewed === "boolean" ? data.reviewed : undefined };
+  })
+  .handler(async ({ data }): Promise<{ ok: true; reviewedAt: string | null }> => {
+    const { admin, userId } = await adminFor(data.accessToken);
+    const now = new Date().toISOString();
+    const update: Record<string, unknown> = { ...data.patch };
+    if (data.reviewed === true) { update["reviewed_at"] = now; update["reviewed_by"] = userId; }
+    if (data.reviewed === false) { update["reviewed_at"] = null; update["reviewed_by"] = null; }
+    if (Object.keys(update).length === 0) return { ok: true, reviewedAt: null };
+    const { error } = await admin.from("togo_videos").update(update).in("id", data.ids);
+    if (error) throw new Error(error.message.includes("reviewed") ? "Falta correr la actualización de la base (0079) en Supabase." : "No se pudo guardar: " + error.message);
+    return { ok: true, reviewedAt: data.reviewed === true ? now : null };
   });

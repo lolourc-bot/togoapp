@@ -1,11 +1,12 @@
 import { supabase } from "@/lib/supabase";
+import { libraryCoachIds } from "@/lib/library-share";
 import type { LabSession, SessionCategory } from "@/components/togo/LabSessions";
 
 export async function fetchSessionTemplates(coachId: string): Promise<LabSession[]> {
   const { data, error } = await supabase
     .from("session_templates")
     .select("id, name, category, minutes, exercises, circuits")
-    .eq("coach_id", coachId)
+    .in("coach_id", await libraryCoachIds(coachId))
     .order("created_at", { ascending: true });
   if (error || !data) return [];
   return data.map((r) => ({

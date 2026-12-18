@@ -131,7 +131,7 @@ export function NewExerciseModal({
     onSave({
       name: name.trim(),
       pattern,
-      equipment,
+      equipment: equipment.trim() || "Peso corporal",
       laterality,
       description: description.trim(),
       // On the free plan an edit keeps whatever video the exercise already had.
@@ -221,18 +221,21 @@ export function NewExerciseModal({
               <label style={labelStyle} htmlFor="ex-equipment">
                 Equipamiento
               </label>
-              <select
+              {/* Pick from the list or type your own (e.g. "Rueda abdominal"). */}
+              <input
                 id="ex-equipment"
+                list="ex-equipment-options"
                 value={equipment}
                 onChange={(e) => setEquipment(e.target.value)}
-                style={{ ...inputStyle, cursor: "pointer" }}
-              >
+                onFocus={(e) => e.currentTarget.select()}
+                placeholder="Elegí o escribí uno"
+                style={inputStyle}
+              />
+              <datalist id="ex-equipment-options">
                 {EQUIPMENT.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
+                  <option key={p} value={p} />
                 ))}
-              </select>
+              </datalist>
             </div>
           </div>
 

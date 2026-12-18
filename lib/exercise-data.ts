@@ -90,7 +90,23 @@ export const EQUIPMENT_OPTIONS = [
   "Peso corporal",
   "Bandas",
   "Poleas",
+  "TRX / suspensión",
+  "Balón medicinal",
+  "Fitball",
+  "Bosu",
+  "Cajón",
+  "Disco",
+  "Landmine",
+  "Sandbag",
+  "Trineo",
+  "Escalera / conos",
 ];
+
+/** Equipment for a form: the list above plus any custom value already in use (coaches can type their own). */
+export const equipmentChoices = (current?: string) => {
+  const base = EQUIPMENT_OPTIONS.filter((e) => e !== "Todo");
+  return current && !base.includes(current) ? [...base, current] : base;
+};
 
 export const LATERALITY_OPTIONS = ["Todos", "Bilateral", "Unilateral"];
 
