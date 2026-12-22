@@ -1234,7 +1234,7 @@ export function ProgramCalendar({
                               onClick={() => {
                                 setGrid((g) => ({
                                   ...g,
-                                  [k]: { id: uid(), name: "Nueva sesión", minutes: 0, exercises: [] },
+                                  [k]: { id: uid(), name: "", minutes: 0, exercises: [] },
                                 }));
                                 setPicker(null);
                               }}

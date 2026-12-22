@@ -130,6 +130,9 @@ export function ToguitoAssistant() {
   const inInstitution = pathname.startsWith("/institucion");
   const institution = useInstitutionInfo(user?.id, inInstitution);
   const [open, setOpen] = useState(false);
+  // Hidden at the screen edge (remembered on this device) so it doesn't cover buttons.
+  const [minimized, setMinimizedState] = useState(() => { try { return localStorage.getItem("toguito_min") === "1"; } catch { return false; } });
+  const setMinimized = (v: boolean) => { setMinimizedState(v); try { localStorage.setItem("toguito_min", v ? "1" : "0"); } catch { /* private mode */ } };
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -221,7 +224,7 @@ export function ToguitoAssistant() {
           className="flex flex-col"
           style={{
             position: "fixed",
-            ...(frame ? { bottom: `calc(${frame.bottom + 144}px + max(env(safe-area-inset-bottom), 14px))`, left: frame.left + 12, right: frame.right + 12 } : { bottom: 108, right: 24, width: 360, maxWidth: "calc(100vw - 32px)" }),
+            ...(frame ? { bottom: `calc(${frame.bottom + 144}px + max(env(safe-area-inset-bottom), 14px))`, left: frame.left + 12, right: frame.right + 12 } : { bottom: 92, right: 20, width: 360, maxWidth: "calc(100vw - 32px)" }),
             height: inFrame ? 440 : 480,
             maxHeight: "calc(100vh - 140px)",
             borderRadius: 16,
@@ -377,31 +380,78 @@ export function ToguitoAssistant() {
         </div>
       ) : null}
 
-      <button
-        type="button"
-        aria-label="Abrir a Toguito"
-        onClick={() => setOpen((v) => !v)}
-        style={{
-          position: "fixed",
-          // Above the tab bar, which grows by the home-indicator inset on real iPhones (0 in the desktop mock-up).
-          bottom: frame ? `calc(${frame.bottom + 76}px + max(env(safe-area-inset-bottom), 14px))` : 24,
-          right: frame ? frame.right + 14 : 24,
-          width: inFrame ? 58 : 88,
-          height: inFrame ? 58 : 88,
-          borderRadius: "50%",
-          border: "none",
-          backgroundColor: "#FFFFFF",
-          boxShadow: "0 6px 20px rgba(0,0,0,0.2)",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 90,
-          padding: 0,
-        }}
-      >
-        <img src="/toguito.png" alt="Toguito" width={50} height={64} style={{ height: inFrame ? 42 : 64, width: "auto", objectFit: "contain" }} />
-      </button>
+      {minimized && !open ? (
+        // Tucked away at the right edge so it doesn't cover "Siguiente" or other buttons; a tap brings it back.
+        <button
+          type="button"
+          aria-label="Mostrar a Toguito"
+          onClick={() => setMinimized(false)}
+          style={{
+            position: "fixed",
+            bottom: frame ? `calc(${frame.bottom + 90}px + max(env(safe-area-inset-bottom), 14px))` : 96,
+            right: frame ? frame.right : 0,
+            width: 26,
+            height: 52,
+            borderRadius: "12px 0 0 12px",
+            border: "1px solid #E2E8F0",
+            borderRight: "none",
+            backgroundColor: "#FFFFFF",
+            boxShadow: "0 4px 14px rgba(0,0,0,0.12)",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 90,
+            padding: 0,
+          }}
+        >
+          <img src="/toguito.png" alt="" style={{ height: 26, width: "auto", objectFit: "contain" }} />
+        </button>
+      ) : (
+        <div
+          className="group/toguito"
+          style={{
+            position: "fixed",
+            // Above the tab bar, which grows by the home-indicator inset on real iPhones (0 in the desktop mock-up).
+            bottom: frame ? `calc(${frame.bottom + 76}px + max(env(safe-area-inset-bottom), 14px))` : 20,
+            right: frame ? frame.right + 14 : 20,
+            zIndex: 90,
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Abrir a Toguito"
+            onClick={() => setOpen((v) => !v)}
+            style={{
+              width: inFrame ? 54 : 60,
+              height: inFrame ? 54 : 60,
+              borderRadius: "50%",
+              border: "none",
+              backgroundColor: "#FFFFFF",
+              boxShadow: "0 6px 20px rgba(0,0,0,0.2)",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 0,
+            }}
+          >
+            <img src="/toguito.png" alt="Toguito" style={{ height: inFrame ? 38 : 42, width: "auto", objectFit: "contain" }} />
+          </button>
+          {!open ? (
+            <button
+              type="button"
+              aria-label="Esconder a Toguito"
+              title="Esconder"
+              onClick={() => setMinimized(true)}
+              className="opacity-100 md:opacity-0 md:group-hover/toguito:opacity-100"
+              style={{ position: "absolute", top: -6, left: -6, width: 22, height: 22, borderRadius: "50%", border: "1px solid #E2E8F0", background: "#FFFFFF", color: "#64748B", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, boxShadow: "0 2px 6px rgba(0,0,0,0.12)" }}
+            >
+              <X size={12} />
+            </button>
+          ) : null}
+        </div>
+      )}
     </>
   );
 }

@@ -304,7 +304,7 @@ function AthleteCalendar() {
     circuits: s.circuits.map((c) => ({ ...c, exercises: c.exercises.map((e) => ({ ...e })) })),
   });
   const addBlank = (key: string) =>
-    pushSession(key, { id: crypto.randomUUID(), name: "Nueva sesión de fuerza", status: "draft", minutes: 45, items: [], circuits: [] });
+    pushSession(key, { id: crypto.randomUUID(), name: "", status: "draft", minutes: 45, items: [], circuits: [] });
   const addFromLab = (key: string, labId: string) => {
     const l = labSessions.find((x) => x.id === labId);
     if (!l) return;

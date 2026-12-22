@@ -699,7 +699,6 @@ function AccountsTab({ coaches, reload }: { coaches: AdminCoach[] | null; reload
         {seg("coaches", "Coaches", coaches?.length ?? null)}
         {seg("club", "Clubes", insts ? insts.filter((i) => i.mode === "club").length : null)}
         {seg("gym", "Gimnasios", insts ? insts.filter((i) => i.mode === "gym").length : null)}
-        {seg("athletes", "Atletas y socios", athletes?.length ?? null)}
       </div>
       {kind === "coaches" ? <CoachesTab coaches={coaches} reload={reload} /> : null}
       {kind === "club" || kind === "gym" ? <InstitutionsList list={insts?.filter((i) => i.mode === kind) ?? null} mode={kind} reload={loadInsts} /> : null}

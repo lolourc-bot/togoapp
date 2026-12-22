@@ -37,7 +37,7 @@ export type SetRow = {
   manual?: boolean;
 };
 export type Exercise = { id: string; label: string; name: string; note?: string; suggestion: string; videoUrl?: string; sets: SetRow[] };
-type CircuitType = "AMRAP" | "EMOM" | "TABATA" | "ASAP" | "Custom";
+type CircuitType = "AMRAP" | "EMOM" | "TABATA" | "ASAP" | "FOR TIME" | "Custom";
 type CircuitItem = { name: string; reps: string };
 type Circuit = {
   /** Item id its athlete comment is saved under (circuitItemId). */
@@ -55,6 +55,7 @@ const CIRCUIT_HELP: Record<CircuitType, string> = {
   EMOM: "Al inicio de cada minuto, completá los ejercicios. Descansá el tiempo que sobre.",
   TABATA: "20 seg de trabajo, 10 seg de descanso. 8 rondas en total.",
   ASAP: "Completá todas las rondas lo más rápido que puedas. El tiempo corre.",
+  "FOR TIME": "Hacé todas las series contra reloj y anotá tu tiempo.",
   Custom: "Seguí las indicaciones de tu coach para este bloque.",
 };
 
@@ -434,7 +435,7 @@ function CircuitTimer({ type, minutes }: { type: CircuitType; minutes: number })
           ? 20
           : 0;
   const mode: "up" | "down" | "none" =
-    type === "Custom" ? "none" : type === "ASAP" ? "up" : "down";
+    type === "Custom" ? "none" : type === "ASAP" || type === "FOR TIME" ? "up" : "down";
 
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(preset);

@@ -51,7 +51,7 @@ type SpeechRecognitionLike = {
   interimResults: boolean;
   onresult: ((e: any) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e: any) => void) | null;
   start: () => void;
   stop: () => void;
 };
@@ -193,6 +193,7 @@ function ToguitoPlanner() {
     };
     rec.onend = () => {
       recognitionRef.current = null;
+      unlockTts();
       const finalText = transcriptRef.current.trim();
       if (finalText) {
         setState("thinking");
@@ -202,7 +203,18 @@ function ToguitoPlanner() {
         setCaption("Tocá el orbe y decile a Toguito qué sesión armar.");
       }
     };
-    rec.onerror = () => { recognitionRef.current = null; setState("idle"); };
+    rec.onerror = (e: any) => {
+      recognitionRef.current = null;
+      setState("idle");
+      const code = String(e?.error ?? "");
+      setCaption(
+        code === "not-allowed" || code === "service-not-allowed"
+          ? "No tengo permiso para el micrófono. Activalo en Ajustes → TOGO y volvé a tocar el orbe."
+          : code === "no-speech"
+            ? "No te escuché. Tocá el orbe y probá de nuevo."
+            : "No pude escuchar. Tocá el orbe y probá de nuevo, o escribí tu pedido abajo.",
+      );
+    };
     recognitionRef.current = rec;
     setState("listening");
     setCaption("Escuchando…");
@@ -218,7 +230,9 @@ function ToguitoPlanner() {
   // arrive later (without it the reply is never spoken and the screen would wait forever).
   const ttsUnlockedRef = useRef(false);
   const unlockTts = () => {
-    if (!ttsSupported || ttsUnlockedRef.current) return;
+    // The iPhone app speaks with its own native voice: no unlock needed, and the silent utterance would take the
+    // audio session right when the microphone opens (the dictation then ended without hearing anything).
+    if (nativeVoice() || !ttsSupported || ttsUnlockedRef.current) return;
     ttsUnlockedRef.current = true;
     try { window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch { /* nothing to unlock */ }
   };
@@ -293,11 +307,11 @@ function ToguitoPlanner() {
   };
 
   const tapOrb = () => {
-    unlockTts();
-    if (!voiceOnRef.current) { setShowTextInput(true); return; }
+    if (!voiceOnRef.current) { unlockTts(); setShowTextInput(true); return; }
     if (state === "speaking") { interrupt(); return; }
     if (state === "listening") { stopListening(); return; }
     if (state === "thinking") return;
+    // Open the microphone first (it needs this tap); the browser voice is unlocked once the dictation ends.
     startListening();
   };
 

@@ -182,14 +182,16 @@ function denseRows(s: DaySession): DenseRow[] {
       }));
       return;
     }
+    // In the calendar a circuit is one line: its name and type (the exercises are inside the session).
     const c = step.circuit;
-    c.exercises.forEach((e, ei) => out.push({
-      label: `${letter}${ei + 1}`,
+    const timer = circuitTimerLabel(c);
+    out.push({
+      label: letter,
       kind: "circuit",
       group: `C${step.ci}`,
-      name: e.name,
-      detail: `${e.reps || "—"}${e.weight ? ` @ ${e.weight} ${e.unit}` : ""}${ei === 0 ? ` · ${c.type}` : ""}`,
-    }));
+      name: c.name || c.type,
+      detail: `${c.type}${timer ? ` · ${timer}` : ""} · ${c.exercises.length} ej.`,
+    });
   });
   return out;
 }

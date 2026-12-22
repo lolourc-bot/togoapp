@@ -5,7 +5,7 @@ import { Dropdown } from "@/components/togo/Dropdown";
 import { fetchLibraryExercises, type LibraryExercise } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 
-export type CircuitType = "AMRAP" | "EMOM" | "TABATA" | "ASAP" | "Custom";
+export type CircuitType = "AMRAP" | "EMOM" | "TABATA" | "ASAP" | "FOR TIME" | "Custom";
 
 export type CircuitExercise = {
   name: string;
@@ -16,7 +16,7 @@ export type CircuitExercise = {
   video?: string;
 };
 
-export const CIRCUIT_UNIT_OPTIONS = ["kg", "lb", "% 1RM", "RPE", "Altura (cm)", "Tiempo (min:ss)", "Ninguna"];
+export const CIRCUIT_UNIT_OPTIONS = ["kg", "lb", "% 1RM", "RPE", "RIR", "Altura (cm)", "Tiempo (min:ss)", "Ninguna"];
 
 export type CircuitConfig = {
   name: string;
@@ -34,13 +34,15 @@ export type CircuitConfig = {
   work: number;
   rest: number;
   tabataRounds: number;
-  /** ASAP / Custom: how many series (rounds) of the list. */
+  /** ASAP / FOR TIME / Custom: how many series (rounds) of the list. */
   rounds?: number;
+  /** FOR TIME: time cap in seconds (0 = no cap). */
+  timeCapSeconds?: number;
   /** Exercise blocks before this circuit in the session (lib/circuit-order.ts); missing = at the end. */
   at?: number;
 };
 
-const TYPES: CircuitType[] = ["AMRAP", "EMOM", "TABATA", "ASAP", "Custom"];
+const TYPES: CircuitType[] = ["AMRAP", "EMOM", "TABATA", "ASAP", "FOR TIME", "Custom"];
 
 const fmt = (secs: number) => {
   const m = Math.floor(secs / 60);
@@ -60,6 +62,7 @@ const DEFAULTS: Record<CircuitType, CircuitExercise[]> = {
   ASAP: [ex("Thruster", "21"), ex("Pull-up", "21"), ex("Thruster", "15")],
   EMOM: [ex("Pull-up", "5"), ex("Kettlebell swing", "15"), ex("Box jump", "10")],
   TABATA: [ex("Burpee", "5"), ex("Sentadilla", "10")],
+  "FOR TIME": [ex("Thruster", "21"), ex("Pull-up", "21")],
   Custom: [],
 };
 
@@ -72,6 +75,8 @@ const TYPE_INSTRUCTIONS: Record<CircuitType, string> = {
     "Trabajá a máxima intensidad durante el tiempo de trabajo y descansá lo indicado. Repetí hasta completar todas las rondas.",
   ASAP:
     "Completá todos los ejercicios en el menor tiempo posible, en el orden indicado. Registrá el tiempo final.",
+  "FOR TIME":
+    "Completá todas las series lo más rápido posible. El reloj corre hasta que terminás (o hasta el tiempo límite). Anotá tu tiempo.",
   Custom: "",
 };
 
@@ -100,6 +105,7 @@ export const circuitTimerLabel = (c: CircuitConfig) => {
   if (c.type === "AMRAP") return fmt(c.amrapSeconds);
   if (c.type === "EMOM") return `${fmt(c.emomInterval)} × ${c.emomRounds}`;
   if (c.type === "TABATA") return `${c.work}s / ${c.rest}s × ${c.tabataRounds}`;
+  if (c.type === "FOR TIME") return `${(c.rounds ?? 1) > 1 ? `${c.rounds} series` : "1 serie"}${c.timeCapSeconds ? ` · límite ${fmt(c.timeCapSeconds)}` : ""}`;
   if ((c.rounds ?? 1) > 1) return `${c.rounds} series`;
   return "";
 };
@@ -262,6 +268,8 @@ export function CircuitModal({
 }) {
   const [cfg, setCfg] = useState<CircuitConfig>(initial ?? emptyCircuitConfig());
   const nameTaken = isNameTaken(cfg.name.trim() || "Circuito", takenNames, mode === "edit" ? initial?.name : null);
+  // A circuit always has its own name: it's what the calendar shows.
+  const nameMissing = !cfg.name.trim();
   const [videoOpen, setVideoOpen] = useState<number | null>(null);
   const [videoDraft, setVideoDraft] = useState("");
   const [searchOpen, setSearchOpen] = useState<number | null>(null);
@@ -322,6 +330,7 @@ export function CircuitModal({
       return `TABATA · ${fmt(cfg.work)}/${fmt(cfg.rest)} × ${cfg.tabataRounds}`;
     const series = (cfg.rounds ?? 1) > 1 ? ` · ${cfg.rounds} series` : "";
     if (cfg.type === "ASAP") return `ASAP · tiempo hacia arriba${series}`;
+    if (cfg.type === "FOR TIME") return `FOR TIME${series}${cfg.timeCapSeconds ? ` · límite ${fmt(cfg.timeCapSeconds)}` : ""}`;
     return `Custom · sin temporizador${series}`;
   };
 
@@ -447,6 +456,8 @@ export function CircuitModal({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       updateEx(i, "name", m.name);
+                      // The library's video comes along (the coach can still change it).
+                      if (m.videoUrl) updateEx(i, "video", m.videoUrl);
                       setSearchOpen(null);
                     }}
                     className="flex w-full cursor-pointer items-center justify-between rounded-[8px] transition-colors hover:bg-[#F8FAFC]"
@@ -628,7 +639,7 @@ export function CircuitModal({
               ...(nameTaken ? { borderColor: "#EF4444" } : {}),
             }}
           />
-          {nameTaken ? <p style={{ fontSize: 12, color: "#DC2626", marginTop: 6 }}>{NAME_TAKEN_MSG}</p> : null}
+          {nameTaken ? <p style={{ fontSize: 12, color: "#DC2626", marginTop: 6 }}>{NAME_TAKEN_MSG}</p> : nameMissing ? <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 6 }}>Obligatorio: es lo que se ve en el calendario.</p> : null}
         </div>
 
         <div style={{ marginBottom: 20 }}>
@@ -662,6 +673,23 @@ export function CircuitModal({
 
         {/* TIMER CONFIG */}
         <div style={{ marginBottom: 16 }}>
+          {cfg.type === "FOR TIME" && (
+            <>
+              <Stepper
+                label="Series"
+                display={String(cfg.rounds ?? 1)}
+                onDec={() => set("rounds", Math.max(1, (cfg.rounds ?? 1) - 1))}
+                onInc={() => set("rounds", (cfg.rounds ?? 1) + 1)}
+              />
+              <Stepper
+                label="Tiempo límite"
+                display={cfg.timeCapSeconds ? fmt(cfg.timeCapSeconds) : "Sin límite"}
+                onDec={() => set("timeCapSeconds", Math.max(0, (cfg.timeCapSeconds ?? 0) - 60))}
+                onInc={() => set("timeCapSeconds", (cfg.timeCapSeconds ?? 0) + 60)}
+              />
+              <p style={desc}>El atleta hace todas las series contra reloj y anota su tiempo.</p>
+            </>
+          )}
           {(cfg.type === "ASAP" || cfg.type === "Custom") && (
             <>
               <Stepper
@@ -731,7 +759,7 @@ export function CircuitModal({
             {cfg.type === "TABATA" ? null : (
               <div style={{ fontSize: 11, color: "#94A3B8", width: 72, textAlign: "center" }}>Reps</div>
             )}
-            <div style={{ fontSize: 11, color: "#94A3B8", width: 96, textAlign: "center" }}>Carga</div>
+            <div style={{ width: 96 }} />
             <div style={{ width: 58 }} />
           </div>
 
@@ -814,10 +842,10 @@ export function CircuitModal({
           </button>
           <button
             type="button"
-            disabled={nameTaken}
-            title={nameTaken ? NAME_TAKEN_MSG : undefined}
+            disabled={nameTaken || nameMissing}
+            title={nameTaken ? NAME_TAKEN_MSG : nameMissing ? "Ponele un nombre al circuito" : undefined}
             onClick={() =>
-              !nameTaken &&
+              !nameTaken && !nameMissing &&
               onSubmit({
                 ...cfg,
                 name: cfg.name.trim() || "Circuito",
@@ -832,7 +860,8 @@ export function CircuitModal({
               padding: "8px 20px",
               fontSize: 13,
               fontWeight: 500,
-              cursor: nameTaken ? "not-allowed" : "pointer",
+              cursor: nameTaken || nameMissing ? "not-allowed" : "pointer",
+              opacity: nameTaken || nameMissing ? 0.5 : 1,
             }}
           >
             {mode === "edit" ? "Guardar cambios" : "Crear circuito"}
