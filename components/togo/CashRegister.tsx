@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { AlertCircle, ChevronLeft, ChevronRight, Pencil, Plus, Search, X } from "@/components/togo/icons";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, X } from "@/components/togo/icons";
 import { Header, Modal, ModalFooter, Field, card, outlineBtn } from "@/components/togo/InstScreens";
 import { Dropdown } from "@/components/togo/Dropdown";
 import { fetchInstitutionMembers, type InstitutionMember } from "@/lib/institution-members";
@@ -18,7 +18,9 @@ const BLUE = "#0272B7";
 const inputStyle: React.CSSProperties = { width: "100%", height: 40, borderRadius: 10, border: "1px solid #E2E8F0", background: "#FFF", padding: "0 12px", fontSize: 14, color: "#111827", outline: "none", boxSizing: "border-box" };
 const METHODS: CashMethod[] = ["cash", "transfer", "card"];
 const KIND_COLOR: Record<CashKind, string> = { sale: "#16A34A", in: BLUE, expense: "#DC2626", out: "#D97706" };
-const bigBtn: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, height: 48, padding: "0 18px", borderRadius: 10, border: 0, background: BLUE, color: "#FFF", fontSize: 14, fontWeight: 600, letterSpacing: 0.3, cursor: "pointer", whiteSpace: "nowrap" };
+// TOGO's buttons: dark primary, white outline secondary.
+const bigBtn: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, height: 40, padding: "0 16px", borderRadius: 10, border: 0, background: "#111827", color: "#FFF", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" };
+const lightBtn: React.CSSProperties = { ...bigBtn, background: "#FFF", color: "#111827", border: "1px solid #E2E8F0" };
 const th: React.CSSProperties = { padding: "12px 14px", fontWeight: 500, fontSize: 12, color: "#64748B", textAlign: "left", borderBottom: "1px solid #E2E8F0", whiteSpace: "nowrap" };
 const td: React.CSSProperties = { padding: "12px 14px", fontSize: 13, color: "#111827", borderBottom: "1px solid #F1F5F9" };
 
@@ -94,44 +96,44 @@ export function CashRegisterPanel({ institutionId, notify, goToOnline }: { insti
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
           <div style={{ ...card, padding: "18px 22px", display: "flex", alignItems: "center", gap: 16 }}>
             <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
-              <span style={{ fontSize: 19, fontWeight: 600, color: "#111827" }}>{fmtHeaderDay(shown ? new Date(shown.openedAt) : new Date())}</span>
-              <span style={{ fontSize: 13, fontWeight: 600, borderRadius: 6, padding: "4px 12px", color: "#FFF", background: shown && !shown.closedAt ? "#10B981" : "#94A3B8" }}>{shown && !shown.closedAt ? "Abierta" : "Cerrada"}</span>
+              <span style={{ fontSize: 16, fontWeight: 600, color: "#111827" }}>{fmtHeaderDay(shown ? new Date(shown.openedAt) : new Date())}</span>
+              <span style={{ fontSize: 11, fontWeight: 600, borderRadius: 20, padding: "3px 10px", color: shown && !shown.closedAt ? "#16A34A" : "#64748B", background: shown && !shown.closedAt ? "#DCFCE7" : "#F1F5F9" }}>{shown && !shown.closedAt ? `Abierta · desde las ${fmtTime(shown.openedAt)}` : "Cerrada"}</span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-              <span style={{ fontSize: 13, color: "#64748B" }}>Caja Nº</span>
-              <span style={{ fontSize: 30, fontWeight: 600, color: "#111827", lineHeight: 1.1 }}>{shown?.number ?? "—"}</span>
+              <span style={{ fontSize: 11, color: "#94A3B8" }}>Caja Nº</span>
+              <span style={{ fontSize: 26, fontWeight: 600, color: "#011726", lineHeight: 1.1 }}>{shown?.number ?? "—"}</span>
             </div>
           </div>
           <div style={{ ...card, padding: "18px 12px", display: "grid", gridTemplateColumns: "repeat(3, 1fr)" }}>
             {[["Efectivo", cash, true], ["Otros", others, false], ["Total", cash + others, true]].map(([l, v, big], i) => (
               <div key={String(l)} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, borderLeft: i ? "1px solid #E2E8F0" : "none", minWidth: 0, padding: "0 6px" }}>
-                <span style={{ fontSize: big ? 20 : 16, fontWeight: 600, color: "#111827", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{money(v as number)}</span>
-                <span style={{ fontSize: 12, color: "#374151" }}>{String(l)}</span>
+                <span style={{ fontSize: 11, color: "#94A3B8" }}>{String(l)}</span>
+                <span style={{ fontSize: big ? 19 : 16, fontWeight: 600, color: l === "Total" ? "#011726" : "#111827", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{money(v as number)}</span>
               </div>
             ))}
           </div>
           <div style={{ ...card, padding: 16, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             {open && !viewingClosed ? (
               <>
-                <button type="button" style={bigBtn} onClick={() => setDraft("sale")}><Plus size={15} /> VENTA</button>
-                <button type="button" style={bigBtn} onClick={() => setDraft("expense")}><Plus size={15} /> GASTO</button>
-                <button type="button" style={bigBtn} onClick={() => setDraft("in")}><Plus size={15} /> MOVIMIENTO</button>
+                <button type="button" style={bigBtn} onClick={() => setDraft("sale")}><Plus size={14} /> Venta</button>
+                <button type="button" style={lightBtn} onClick={() => setDraft("expense")}><Plus size={14} /> Gasto</button>
+                <button type="button" style={lightBtn} onClick={() => setDraft("in")}><Plus size={14} /> Movimiento</button>
               </>
             ) : viewingClosed ? (
-              <button type="button" style={{ ...bigBtn, background: "#FFF", color: "#111827", border: "1px solid #E2E8F0" }} onClick={() => setViewing(null)}>{open ? "Volver a la caja abierta" : "Volver"}</button>
+              <button type="button" style={lightBtn} onClick={() => setViewing(null)}>{open ? "Volver a la caja abierta" : "Volver"}</button>
             ) : (
-              <button type="button" style={bigBtn} onClick={() => setOpening(true)} disabled={loading}>ABRIR CAJA</button>
+              <button type="button" style={bigBtn} onClick={() => setOpening(true)} disabled={loading}>Abrir caja</button>
             )}
           </div>
         </div>
 
         {/* Tabs */}
+        <div style={{ display: "inline-flex", alignSelf: "flex-start", border: "1px solid #E2E8F0", borderRadius: 10, overflow: "hidden", background: "#FFF", maxWidth: "100%", overflowX: "auto" }}>
+          {TABS.map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setTab(k)} style={{ padding: "8px 16px", fontSize: 12.5, fontWeight: tab === k ? 600 : 500, color: tab === k ? "#FFF" : "#374151", background: tab === k ? "#111827" : "#FFF", border: 0, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
+          ))}
+        </div>
         <div style={{ ...card, overflow: "hidden" }}>
-          <div style={{ display: "flex", borderBottom: "1px solid #E2E8F0", overflowX: "auto" }}>
-            {TABS.map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} style={{ padding: "16px 22px", fontSize: 14, fontWeight: tab === k ? 600 : 500, color: tab === k ? "#111827" : "#64748B", background: tab === k ? "#FFF" : "transparent", border: 0, borderTop: tab === k ? `3px solid ${BLUE}` : "3px solid transparent", cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
-            ))}
-          </div>
           <div style={{ padding: 20 }}>
             {loading ? (
               <div style={{ padding: 24, textAlign: "center", fontSize: 13, color: "#94A3B8" }}>Cargando…</div>
@@ -212,7 +214,7 @@ function QuickSale({ members, plans, noOpen, onSave, goToPlans }: {
         {plans.length ? (
           <Dropdown value={planId} onChange={pickPlan} placeholder="Otro concepto" options={[{ value: "", label: "Otro concepto" }, ...plans.map((p) => ({ value: p.id, label: `${p.name} · ${money(p.price)}` }))]} />
         ) : (
-          <button type="button" onClick={goToPlans} style={{ ...inputStyle, textAlign: "left", color: BLUE, fontWeight: 600, cursor: "pointer" }}>+ Crear abonos</button>
+          <button type="button" onClick={goToPlans} style={{ ...inputStyle, textAlign: "left", color: "#0272B7", fontWeight: 600, cursor: "pointer" }}>+ Crear abonos</button>
         )}
       </Field>
       <Field label="Detalle"><input style={inputStyle} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={plan ? plan.name : "Ej. pase diario, agua, remera"} /></Field>
@@ -268,8 +270,8 @@ function Receipts({ movements, members, plans, canVoid, onVoid, title }: { movem
   };
   const copy = () => void navigator.clipboard?.writeText(table().map((r) => r.join("\t")).join("\n"));
 
-  const tool: React.CSSProperties = { height: 34, padding: "0 14px", borderRadius: 8, border: 0, background: BLUE, color: "#FFF", fontSize: 13, fontWeight: 500, cursor: "pointer" };
-  const pageBtn = (active: boolean): React.CSSProperties => ({ minWidth: 34, height: 34, padding: "0 10px", borderRadius: 8, border: active ? "none" : "1px solid #E2E8F0", background: active ? "#14B8A6" : "#FFF", color: active ? "#FFF" : "#64748B", fontSize: 13, cursor: "pointer" });
+  const tool: React.CSSProperties = { height: 32, padding: "0 12px", borderRadius: 8, border: "1px solid #E2E8F0", background: "#FFF", color: "#374151", fontSize: 12, fontWeight: 500, cursor: "pointer" };
+  const pageBtn = (active: boolean): React.CSSProperties => ({ minWidth: 34, height: 34, padding: "0 10px", borderRadius: 8, border: active ? "none" : "1px solid #E2E8F0", background: active ? "#111827" : "#FFF", color: active ? "#FFF" : "#64748B", fontSize: 13, cursor: "pointer" });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -309,20 +311,15 @@ function Receipts({ movements, members, plans, canVoid, onVoid, title }: { movem
               <tr><td colSpan={8} style={{ ...td, textAlign: "center", color: "#94A3B8", padding: 28 }}>{movements.length ? "No hay comprobantes con esa búsqueda." : "Todavía no hay comprobantes en esta caja."}</td></tr>
             ) : pageRows.map(({ m, no }, i) => (
               <Fragment key={m.id}>
-                <tr style={{ background: i % 2 ? "#FFF" : "#F8FAFC" }}>
-                  <td style={td}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      <button type="button" aria-label="Ver detalle" onClick={() => setDetail(detail === m.id ? null : m.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: 0, background: BLUE, color: "#FFF", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 14, lineHeight: 1 }}>{detail === m.id ? "−" : "+"}</button>
-                      {no}
-                    </span>
-                  </td>
+                <tr className="hover:bg-[#FAFAFA]" style={{ background: detail === m.id ? "#F8FAFC" : "#FFF", cursor: "pointer" }} onClick={() => setDetail(detail === m.id ? null : m.id)}>
+                  <td style={{ ...td, color: "#64748B", fontVariantNumeric: "tabular-nums" }}>#{no}</td>
                   <td style={{ ...td, whiteSpace: "nowrap" }}>{fmtShort(m.createdAt)}</td>
                   <td style={td}>{memberName(m.memberId)}</td>
                   <td style={td}>{m.description || "—"}</td>
-                  <td style={td}><span style={{ color: m.planId ? BLUE : KIND_COLOR[m.kind], fontWeight: 600, fontSize: 12 }}>{tipo(m)}</span></td>
+                  <td style={td}><span style={{ fontSize: 11, fontWeight: 600, borderRadius: 20, padding: "3px 9px", color: m.planId ? "#011726" : KIND_COLOR[m.kind], background: m.planId ? "#E0F2FE" : m.kind === "sale" ? "#DCFCE7" : m.kind === "expense" ? "#FEE2E2" : m.kind === "out" ? "#FEF3C7" : "#E0F2FE" }}>{tipo(m)}</span></td>
                   <td style={td}>{METHOD_LABEL[m.method]}</td>
                   <td style={{ ...td, fontWeight: 600, whiteSpace: "nowrap", color: signed(m) < 0 ? "#DC2626" : "#111827" }}>{signed(m) < 0 ? "− " : ""}{money(m.amount)}</td>
-                  <td style={td}>
+                  <td style={td} onClick={(e) => e.stopPropagation()}>
                     <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
                       {canVoid ? (
                         confirmVoid === m.id ? (
@@ -331,10 +328,9 @@ function Receipts({ movements, members, plans, canVoid, onVoid, title }: { movem
                             <button type="button" onClick={() => setConfirmVoid(null)} style={{ fontSize: 12, color: "#94A3B8", background: "none", border: 0, cursor: "pointer" }}>No</button>
                           </>
                         ) : (
-                          <button type="button" aria-label="Anular comprobante" title="Anular" onClick={() => setConfirmVoid(m.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: 0, background: "#EF4444", color: "#FFF", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><X size={12} /></button>
+                          <button type="button" aria-label="Anular comprobante" title="Anular" onClick={() => setConfirmVoid(m.id)} className="text-[#CBD5E1] hover:text-[#EF4444]" style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0, padding: 2 }}><X size={15} /></button>
                         )
                       ) : null}
-                      <button type="button" aria-label="Detalle" title="Detalle" onClick={() => setDetail(detail === m.id ? null : m.id)} style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0 }}><AlertCircle size={20} color="#14B8A6" /></button>
                     </span>
                   </td>
                 </tr>
@@ -394,7 +390,7 @@ function Detail({ register, movements, onClose }: { register: CashRegister; move
         ) : null}
       </div>
       {register.notes ? <div style={{ fontSize: 13, color: "#374151" }}>Nota: {register.notes}</div> : null}
-      {onClose ? <button type="button" onClick={onClose} style={{ ...bigBtn, background: "#DC2626", alignSelf: "flex-start", height: 42 }}>Cerrar caja</button> : null}
+      {onClose ? <button type="button" onClick={onClose} style={{ ...lightBtn, color: "#B91C1C", borderColor: "#FECACA", alignSelf: "flex-start" }}>Cerrar caja</button> : null}
     </div>
   );
 }
@@ -409,7 +405,7 @@ function Plans({ institutionId, plans, members, reload, notify }: { institutionI
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: 13, color: "#64748B", flex: 1 }}>Los abonos que vende el gimnasio. Al cobrarle uno a un socio, queda anotado con ese abono.</span>
-        <button type="button" style={{ ...bigBtn, height: 38 }} onClick={() => setEditing("new")}><Plus size={14} /> Nuevo abono</button>
+        <button type="button" style={bigBtn} onClick={() => setEditing("new")}><Plus size={14} /> Nuevo abono</button>
       </div>
       {list.length === 0 ? <Empty text='Todavía no cargaste abonos. Creá el primero, por ejemplo "Plan 3 días" o "Pase libre".' /> : (
         <div style={{ overflowX: "auto", border: "1px solid #E2E8F0", borderRadius: 10 }}>

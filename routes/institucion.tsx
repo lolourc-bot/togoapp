@@ -31,6 +31,7 @@ import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
 import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
 import { sendInvite } from "@/lib/invite-email";
 import { AccountSwitcher } from "@/components/togo/AccountSwitcher";
+import { EMPTY_RESERVATION, ReserveSpotPicker, applyReservation, type Reservation } from "@/components/togo/ReserveSpot";
 import { Dropdown, Select } from "@/components/togo/Dropdown";
 import { CashRegisterPanel, MovementModal } from "@/components/togo/CashRegister";
 import { addMovement, fetchPlans, fetchRegisters, openRegister, type GymPlan } from "@/lib/cash-register";
@@ -329,13 +330,14 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
   );
 }
 
-function MemberModal({ mode, plans = [], onClose, onSave }: { mode: InstitutionMode; plans?: string[]; onClose: () => void; onSave: (input: { fullName: string; email: string | null; plan: string | null }) => Promise<void> }) {
+function MemberModal({ institutionId, mode, plans = [], onClose, onSave }: { institutionId: string; mode: InstitutionMode; plans?: string[]; onClose: () => void; onSave: (input: { fullName: string; email: string | null; plan: string | null }, reservation: Reservation) => Promise<void> }) {
   const club = mode === "club";
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   // The gym's own plans ("Abonos" in Caja) when it has them.
   const planOptions = plans.length ? plans : ["Mensual", "Trimestral", "Anual"];
   const [plan, setPlan] = useState(planOptions[0]!);
+  const [reservation, setReservation] = useState<Reservation>(EMPTY_RESERVATION);
   const [saving, setSaving] = useState(false);
   // En el club el mail es obligatorio: con él el jugador entra a la app y queda conectado con sus entrenadores.
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -346,7 +348,7 @@ function MemberModal({ mode, plans = [], onClose, onSave }: { mode: InstitutionM
       onClose={onClose}
       footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!ok || saving} onOk={async () => {
         setSaving(true);
-        await onSave({ fullName: club ? "" : fullName.trim(), email: email.trim().toLowerCase() || null, plan: club ? null : plan });
+        await onSave({ fullName: club ? "" : fullName.trim(), email: email.trim().toLowerCase() || null, plan: club ? null : plan }, reservation);
       }} />}
     >
       <Field label={club ? "Email" : "Email (opcional)"}>
@@ -368,6 +370,7 @@ function MemberModal({ mode, plans = [], onClose, onSave }: { mode: InstitutionM
           <Dropdown value={plan} options={planOptions} onChange={setPlan} />
         </Field>
       )}
+      {club ? null : <ReserveSpotPicker institutionId={institutionId} value={reservation} onChange={setReservation} />}
     </Modal>
   );
 }
@@ -515,8 +518,10 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
       </div>
 
       {adding ? (
-        <MemberModal mode={mode} plans={gymPlans.filter((p) => p.active).map((p) => p.name)} onClose={() => setAdding(false)} onSave={async (input) => {
+        <MemberModal institutionId={institutionId} mode={mode} plans={gymPlans.filter((p) => p.active).map((p) => p.name)} onClose={() => setAdding(false)} onSave={async (input, reservation) => {
           const created = await createInstitutionMember(institutionId, input);
+          // "Reservarle lugar": fixed shift and/or the upcoming repeating classes.
+          if (!club) void applyReservation(institutionId, created.id, reservation).then((done) => { if (done) notify(`Reservado: ${done}`); }, () => notify("El socio se agregó, pero no se pudo reservarle lugar"));
           resyncInstitutionBilling(institutionId, mode);
           // Gyms: offer to record the fee in the cash register right away.
           if (!club) setChargeFor(created);
