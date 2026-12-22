@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Play, Plus, Search, X } from "@/components/togo/icons";
 import { toast } from "sonner";
 import {
-  PICKER_PATTERN_CHIPS, EQUIPMENT_OPTIONS, LATERALITY_OPTIONS,
+  PICKER_PATTERN_CHIPS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices,
   fetchLibraryExercises, createLibraryExercise, type LibraryExercise,
 } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 import { NewExerciseModal, type NewExerciseInput } from "@/components/togo/NewExerciseModal";
+import { Dropdown } from "@/components/togo/Dropdown";
 
 export function ExercisePickerPanel({
   open,
@@ -132,7 +133,7 @@ export function ExercisePickerPanel({
           className="flex"
           style={{ padding: "0 16px 12px", gap: 8, overflowX: "auto", scrollbarWidth: "none" }}
         >
-          {PICKER_PATTERN_CHIPS.map((c) => {
+          {[...PICKER_PATTERN_CHIPS, ...new Set(library.map((e) => e.pattern).filter((p) => p && !PICKER_PATTERN_CHIPS.includes(p) && !MOVEMENT_PATTERNS.includes(p)))].map((c) => {
             const selected = c === pattern;
             return (
               <button
@@ -161,22 +162,28 @@ export function ExercisePickerPanel({
 
         {/* EQUIPMENT + LATERALITY (same options as Biblioteca) */}
         <div className="flex items-center" style={{ padding: "0 16px 12px", gap: 8 }}>
-          <select
-            value={equipment}
-            onChange={(e) => setEquipment(e.target.value)}
-            aria-label="Equipamiento"
-            style={{ flex: 1, height: 32, border: "1px solid #E2E8F0", borderRadius: 8, padding: "0 8px", fontSize: 12, color: "#374151", background: "#FFFFFF" }}
-          >
-            {EQUIPMENT_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
-          <select
-            value={laterality}
-            onChange={(e) => setLaterality(e.target.value)}
-            aria-label="Lateralidad"
-            style={{ flex: 1, height: 32, border: "1px solid #E2E8F0", borderRadius: 8, padding: "0 8px", fontSize: 12, color: "#374151", background: "#FFFFFF" }}
-          >
-            {LATERALITY_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Dropdown
+              ariaLabel="Equipamiento"
+              value={equipment}
+              options={["Todo", ...equipmentChoices(...library.map((e) => e.equipment))]}
+              onChange={setEquipment}
+              height={32}
+              fontSize={12}
+              style={{ borderRadius: 8, color: "#374151" }}
+            />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Dropdown
+              ariaLabel="Lateralidad"
+              value={laterality}
+              options={LATERALITY_OPTIONS}
+              onChange={setLaterality}
+              height={32}
+              fontSize={12}
+              style={{ borderRadius: 8, color: "#374151" }}
+            />
+          </div>
         </div>
 
         {/* LIST */}

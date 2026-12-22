@@ -18,7 +18,8 @@ import { Sidebar } from "@/components/togo/Sidebar";
 import { NewExerciseModal, type NewExerciseInitial } from "@/components/togo/NewExerciseModal";
 import { VideoStill } from "@/components/togo/VideoStill";
 import { isUploadedVideo } from "@/lib/exercise-video-upload";
-import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, youtubeThumbnail, youtubeEmbedUrl } from "@/lib/exercise-data";
+import { LATERALITY_OPTIONS, equipmentChoices, patternChoices, youtubeThumbnail, youtubeEmbedUrl } from "@/lib/exercise-data";
+import { Dropdown } from "@/components/togo/Dropdown";
 import { getCoachId } from "@/lib/programs";
 import { fetchTogoVideos, type TogoVideo } from "@/lib/togo-videos";
 import {
@@ -92,25 +93,10 @@ function FilterSelect({
   value: string;
   onChange: (v: string) => void;
 }) {
+  // The app's own dropdown (a browser <select> doesn't show when sharing the screen).
   return (
-    <div
-      className="relative flex items-center"
-      style={{ height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", backgroundColor: "#FFFFFF", gap: 8 }}
-    >
-      <span style={{ fontSize: 13, color: "#374151", whiteSpace: "nowrap" }}>{value === options[0] ? label : value}</span>
-      <ChevronDown size={13} color="#CBD5E1" />
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }}
-      >
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
+    <div style={{ width: 200, flexShrink: 0 }}>
+      <Dropdown ariaLabel={label} value={value} options={options} onChange={onChange} display={value === options[0] ? label : value} height={40} fontSize={13} style={{ color: "#374151" }} />
     </div>
   );
 }
@@ -652,8 +638,8 @@ function LibraryScreen() {
             />
           </div>
 
-          <FilterSelect label="Patrón de movimiento" options={[...MOVEMENT_PATTERNS, "Sin clasificar"]} value={pattern} onChange={setPattern} />
-          <FilterSelect label="Equipamiento" options={[...EQUIPMENT_OPTIONS, "Sin clasificar"]} value={equipment} onChange={setEquipment} />
+          <FilterSelect label="Patrón de movimiento" options={["Todos", ...patternChoices(...items.map((e) => e.pattern)), "Sin clasificar"]} value={pattern} onChange={setPattern} />
+          <FilterSelect label="Equipamiento" options={["Todo", ...equipmentChoices(...items.map((e) => e.equipment)), "Sin clasificar"]} value={equipment} onChange={setEquipment} />
           <FilterSelect label="Lateralidad" options={LATERALITY_OPTIONS} value={laterality} onChange={setLaterality} />
 
           <div className="flex items-center" style={{ gap: 8 }}>

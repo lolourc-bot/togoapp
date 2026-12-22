@@ -50,6 +50,7 @@ export async function fetchSessionForExecution(sessionId: string): Promise<Sessi
     amrapSeconds: number;
     emomRounds: number;
     tabataRounds: number;
+    rounds?: number;
     at?: number;
   }[];
 
@@ -83,7 +84,7 @@ export async function fetchSessionForExecution(sessionId: string): Promise<Sessi
           key: circuitItemId(step.ci),
           type: c.type,
           name: c.name,
-          rounds: c.type === "TABATA" ? c.tabataRounds : c.type === "EMOM" ? c.emomRounds : 1,
+          rounds: c.type === "TABATA" ? c.tabataRounds : c.type === "EMOM" ? c.emomRounds : Math.max(1, c.rounds ?? 1),
           minutes: c.type === "AMRAP" ? Math.round((c.amrapSeconds ?? 0) / 60) : 0,
           items: c.exercises.map((e) => ({ name: e.name, reps: e.reps })),
         },

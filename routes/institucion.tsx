@@ -30,6 +30,7 @@ import {
 import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
 import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
 import { sendInvite } from "@/lib/invite-email";
+import { AccountSwitcher } from "@/components/togo/AccountSwitcher";
 import { CashRegisterPanel, MovementModal } from "@/components/togo/CashRegister";
 import { addMovement, fetchRegisters, openRegister } from "@/lib/cash-register";
 import { ShiftsPanel } from "@/components/togo/GymShifts";
@@ -2196,11 +2197,14 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
           ))}
         </nav>
 
-        <div style={{ marginTop: "auto", paddingTop: 16, borderTop: "1px solid #E2E8F0" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px" }}>
-            <span style={{ fontSize: 12, fontWeight: 500, flex: 1 }}>Cerrar sesión</span>
-            <LogOut size={14} color="#CBD5E1" style={{ cursor: "pointer" }} onClick={() => { supabase.auth.signOut().then(() => { onSignOut(); navigate({ to: "/ingresar" }); }); }} />
-          </div>
+        <div style={{ marginTop: "auto", paddingTop: 8, borderTop: "1px solid #E2E8F0" }}>
+          <AccountSwitcher
+            userId={null}
+            name={institution.name}
+            subtitle={institution.mode === "gym" ? "Gimnasio" : "Club"}
+            kind={institution.mode === "gym" ? "Gimnasio" : "Club"}
+            {...(canWrite ? { onSettings: () => setActive("Configuración") } : {})}
+          />
         </div>
       </aside>
 

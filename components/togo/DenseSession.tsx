@@ -142,10 +142,14 @@ export const denseCell = {
     today
       ? { width: 24, height: 24, borderRadius: "50%", backgroundColor: "#111827", color: "#FFFFFF", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700 }
       : { fontSize: 13, fontWeight: 700, color: outside ? "#CBD5E1" : "#374151" },
-  area: { flex: 1, padding: "6px 6px 0", display: "flex", flexDirection: "column", gap: 4 } as React.CSSProperties,
+  // Sessions take what they need and "+ sesión" goes right after them (not at the bottom of a tall week).
+  area: { flex: "0 0 auto", padding: "6px 6px 0", display: "flex", flexDirection: "column", gap: 4 } as React.CSSProperties,
+  /** Put before and after "+ sesión": an empty day shows it in the middle of the cell. */
+  spacer: (empty: boolean): React.CSSProperties => ({ flex: empty ? 1 : 0 }),
   addBtn: "flex shrink-0 cursor-pointer items-center justify-center transition-colors text-[#CBD5E1] hover:border-[#94A3B8] hover:text-[#374151]",
   addStyle: { margin: "4px 6px 6px", border: "1px dashed #E2E8F0", borderRadius: 5, padding: "4px 0", width: "calc(100% - 12px)", gap: 3, fontSize: 10, background: "none" } as React.CSSProperties,
-  weekRow: { display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", borderBottom: "1px solid #E2E8F0" } as React.CSSProperties,
+  // Tall days: about a week and a half fits on screen, and the month scrolls up and down.
+  weekRow: { display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", borderBottom: "1px solid #E2E8F0", minHeight: "max(240px, 42vh)" } as React.CSSProperties,
 };
 
 /** Dark top bar shared by the monthly calendars. */

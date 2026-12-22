@@ -784,10 +784,12 @@ function TeamsPage() {
                                     </Selectable>
                                   ))}
                                 </div>
+                                <div style={denseCell.spacer(day.length === 0)} />
                                 <button type="button" onClick={() => { setPicker({ key }); setPickerQuery(""); }} className={denseCell.addBtn} style={denseCell.addStyle}>
                                   <Plus size={10} />
                                   sesión
                                 </button>
+                                <div style={{ flex: 1 }} />
 
                                 {picker?.key === key ? (
                                   <>

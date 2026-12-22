@@ -1,3 +1,4 @@
+import { startAccountSync } from "@/lib/accounts";
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
@@ -11,6 +12,9 @@ import { isNativeApp, nativePlatform } from "@/lib/native";
  */
 export function NativeBridge() {
   const navigate = useNavigate();
+
+  // Keeps the sessions of every account opened on this device, to switch between them (lib/accounts.ts).
+  useEffect(() => startAccountSync(), []);
 
   useEffect(() => {
     if (!isNativeApp()) return;

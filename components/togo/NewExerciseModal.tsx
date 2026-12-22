@@ -4,7 +4,8 @@ import { Link as LinkIcon, X } from "@/components/togo/icons";
 import { VideoField } from "./VideoField";
 import { useCoachPlan } from "@/lib/coach-plan";
 import { canBuyDigitalInApp } from "@/lib/native";
-import { MOVEMENT_PATTERNS, EQUIPMENT_OPTIONS, LATERALITY_OPTIONS } from "@/lib/exercise-data";
+import { LATERALITY_OPTIONS, equipmentChoices, patternChoices } from "@/lib/exercise-data";
+import { Dropdown } from "@/components/togo/Dropdown";
 
 export type NewExerciseInput = {
   name: string;
@@ -30,8 +31,6 @@ export type NewExerciseInitial = {
 
 // Same canonical lists the Biblioteca filters use — keep in sync so exercises created
 // here always match what the library's own pattern/equipment/laterality filters expect.
-const PATTERNS = MOVEMENT_PATTERNS.filter((p) => p !== "Todos");
-const EQUIPMENT = EQUIPMENT_OPTIONS.filter((e) => e !== "Todo");
 const LATERALITIES = LATERALITY_OPTIONS.filter((l) => l !== "Todos");
 
 const inputStyle = {
@@ -210,39 +209,28 @@ export function NewExerciseModal({
               <label style={labelStyle} htmlFor="ex-pattern">
                 Patrón de movimiento
               </label>
-              <select
+<Dropdown
                 id="ex-pattern"
                 value={pattern}
-                onChange={(e) => setPattern(e.target.value)}
-                style={{ ...inputStyle, color: pattern ? "#111827" : "#94A3B8", cursor: "pointer" }}
-              >
-                <option value="">Seleccionar…</option>
-                {PATTERNS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+                options={patternChoices(pattern)}
+                onChange={setPattern}
+                placeholder="Seleccionar…"
+                addLabel="Agregar patrón nuevo"
+              />
             </div>
             <div className="flex flex-col" style={{ gap: 6 }}>
               <label style={labelStyle} htmlFor="ex-equipment">
                 Equipamiento
               </label>
-              {/* Pick from the list or type your own (e.g. "Rueda abdominal"). */}
-              <input
+{/* Pick from the list or add your own (e.g. "Rueda abdominal"). */}
+              <Dropdown
                 id="ex-equipment"
-                list="ex-equipment-options"
                 value={equipment}
-                onChange={(e) => setEquipment(e.target.value)}
-                onFocus={(e) => e.currentTarget.select()}
-                placeholder="Elegí o escribí uno"
-                style={inputStyle}
+                options={equipmentChoices(equipment)}
+                onChange={setEquipment}
+                placeholder="Elegí uno"
+                addLabel="Agregar elemento nuevo"
               />
-              <datalist id="ex-equipment-options">
-                {EQUIPMENT.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
             </div>
           </div>
 

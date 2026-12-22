@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AccountSwitcher } from "@/components/togo/AccountSwitcher";
 import { useCoachKind } from "@/hooks/useCoachKind";
 import { useNavigate } from "@tanstack/react-router";
 import { BrandLogo } from "./BrandLogo";
@@ -111,14 +112,14 @@ export function Sidebar({ active = "Inicio" }: { active?: string }) {
   };
 
   return (
-    <aside className="flex w-[240px] shrink-0 flex-col border-r border-border bg-surface"
+    <aside className="flex w-[200px] shrink-0 flex-col border-r border-border bg-surface"
       style={{ height: "100vh", position: "sticky", top: 0, overflowY: "auto" }}>
       <div className="flex items-center gap-3 p-5">
         <BrandLogo className="h-8 w-8" />
         <span className="text-[1rem] font-bold text-foreground">TOGO</span>
       </div>
 
-      <nav className="mt-8 flex flex-col gap-1 px-3">
+      <nav className="mt-4 flex flex-col gap-1 px-2.5">
         {items.map(({ icon: Icon, label, to }) => {
           const isActive = active === label;
           const badge = label === "Mensajes" && unreadMessages > 0 ? (unreadMessages > 99 ? "99+" : String(unreadMessages)) : null;
@@ -137,28 +138,14 @@ export function Sidebar({ active = "Inicio" }: { active?: string }) {
         })}
       </nav>
 
-      <div className="mt-auto flex items-center gap-3 border-t border-border p-4">
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/configuracion" })}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
-          aria-label="Ir a Configuración"
-        >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-border text-[0.75rem] font-semibold text-foreground">
-            {initials}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[0.8125rem] font-medium text-foreground">
-              {profile?.full_name ?? "Coach"}
-            </p>
-            <p className="truncate text-[0.6875rem] text-subtle">
-              {planLabel ?? "Coach"}
-            </p>
-          </div>
-        </button>
-        <button type="button" onClick={handleSignOut} aria-label="Cerrar sesión">
-          <LogOut size={16} className="text-subtle" />
-        </button>
+      <div className="mt-auto border-t border-border p-2">
+        <AccountSwitcher
+          userId={profile?.id ?? null}
+          name={profile?.full_name ?? "Coach"}
+          subtitle={planLabel ?? "Coach"}
+          kind="Coach"
+          onSettings={() => navigate({ to: "/configuracion" })}
+        />
       </div>
     </aside>
   );

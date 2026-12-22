@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NAME_TAKEN_MSG, isNameTaken } from "@/lib/unique-name";
 import { Check, GripVertical, Link, Play, Trash2 } from "@/components/togo/icons";
+import { Dropdown } from "@/components/togo/Dropdown";
 import { fetchLibraryExercises, type LibraryExercise } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 
@@ -10,9 +11,12 @@ export type CircuitExercise = {
   name: string;
   reps: string;
   weight: string;
-  unit: "kg" | "lb";
+  /** Same units as a normal exercise ("kg", "lb", "% 1RM", "RPE"…). The load is optional. */
+  unit: string;
   video?: string;
 };
+
+export const CIRCUIT_UNIT_OPTIONS = ["kg", "lb", "% 1RM", "RPE", "Altura (cm)", "Tiempo (min:ss)", "Ninguna"];
 
 export type CircuitConfig = {
   name: string;
@@ -30,6 +34,8 @@ export type CircuitConfig = {
   work: number;
   rest: number;
   tabataRounds: number;
+  /** ASAP / Custom: how many series (rounds) of the list. */
+  rounds?: number;
   /** Exercise blocks before this circuit in the session (lib/circuit-order.ts); missing = at the end. */
   at?: number;
 };
@@ -94,6 +100,7 @@ export const circuitTimerLabel = (c: CircuitConfig) => {
   if (c.type === "AMRAP") return fmt(c.amrapSeconds);
   if (c.type === "EMOM") return `${fmt(c.emomInterval)} × ${c.emomRounds}`;
   if (c.type === "TABATA") return `${c.work}s / ${c.rest}s × ${c.tabataRounds}`;
+  if ((c.rounds ?? 1) > 1) return `${c.rounds} series`;
   return "";
 };
 
@@ -298,13 +305,6 @@ export function CircuitModal({
       exercises: p.exercises.map((e, x) => (x === i ? { ...e, [key]: value } : e)),
     }));
 
-  const toggleUnit = (i: number) =>
-    setCfg((p) => ({
-      ...p,
-      exercises: p.exercises.map((e, x) =>
-        x === i ? { ...e, unit: e.unit === "kg" ? "lb" : "kg" } : e,
-      ),
-    }));
 
   const removeEx = (i: number) =>
     setCfg((p) => ({ ...p, exercises: p.exercises.filter((_, x) => x !== i) }));
@@ -320,8 +320,9 @@ export function CircuitModal({
     if (cfg.type === "EMOM") return `EMOM · ${fmt(cfg.emomInterval)} × ${cfg.emomRounds} rondas`;
     if (cfg.type === "TABATA")
       return `TABATA · ${fmt(cfg.work)}/${fmt(cfg.rest)} × ${cfg.tabataRounds}`;
-    if (cfg.type === "ASAP") return "ASAP · tiempo hacia arriba";
-    return "Custom · sin temporizador";
+    const series = (cfg.rounds ?? 1) > 1 ? ` · ${cfg.rounds} series` : "";
+    if (cfg.type === "ASAP") return `ASAP · tiempo hacia arriba${series}`;
+    return `Custom · sin temporizador${series}`;
   };
 
   const trashBtn = (onClick: () => void, label: string, disabled = false) => (
@@ -351,32 +352,33 @@ export function CircuitModal({
     />
   );
 
-  const weightField = (i: number, ariaSuffix: string) => (
-    <div className="flex flex-col items-center" style={{ gap: 2 }}>
-      <input
-        value={cfg.exercises[i]?.weight ?? ""}
-        onChange={(e) => updateEx(i, "weight", e.target.value)}
-        placeholder="Peso"
-        aria-label={`Peso ${ariaSuffix}`}
-        style={{
-          ...textInput,
-          width: 80,
-          height: 36,
-          padding: "0 10px",
-          textAlign: "center",
-        }}
-      />
-      <button
-        type="button"
-        onClick={() => toggleUnit(i)}
-        aria-label={`Cambiar unidad ${ariaSuffix}`}
-        className="cursor-pointer transition-colors hover:text-[#111827]"
-        style={{ background: "none", border: "none", padding: 0, fontSize: 10, color: "#94A3B8" }}
-      >
-        {cfg.exercises[i]?.unit === "lb" ? "lb / kg" : "kg / lb"}
-      </button>
-    </div>
-  );
+  const weightField = (i: number, ariaSuffix: string) => {
+    const unit = cfg.exercises[i]?.unit || "kg";
+    return (
+      <div className="flex flex-col items-center" style={{ gap: 2, width: 96 }}>
+        {unit === "Ninguna" ? (
+          <div style={{ height: 36, display: "flex", alignItems: "center", fontSize: 12, color: "#CBD5E1" }}>—</div>
+        ) : (
+          <input
+            value={cfg.exercises[i]?.weight ?? ""}
+            onChange={(e) => updateEx(i, "weight", e.target.value)}
+            placeholder="Opcional"
+            aria-label={`Carga ${ariaSuffix}`}
+            style={{ ...textInput, width: 96, height: 36, padding: "0 8px", textAlign: "center" }}
+          />
+        )}
+        <Dropdown
+          ariaLabel={`Unidad ${ariaSuffix}`}
+          value={unit}
+          options={CIRCUIT_UNIT_OPTIONS}
+          onChange={(v) => updateEx(i, "unit", v)}
+          height={22}
+          fontSize={10}
+          style={{ border: "none", padding: "0 4px", color: "#94A3B8", justifyContent: "center", background: "transparent" }}
+        />
+      </div>
+    );
+  };
 
   const exerciseRow = (i: number, ariaSuffix: string, _disabledTrash = false) => {
     const video = cfg.exercises[i]?.video ?? "";
@@ -481,7 +483,7 @@ export function CircuitModal({
               </a>
             ) : null}
           </div>
-          {repsInput(i, ariaSuffix)}
+          {cfg.type === "TABATA" ? null : repsInput(i, ariaSuffix)}
           {weightField(i, ariaSuffix)}
           <div style={{ paddingTop: 10 }}>
             <button
@@ -659,7 +661,18 @@ export function CircuitModal({
         </div>
 
         {/* TIMER CONFIG */}
-        <div style={{ marginBottom: cfg.type === "ASAP" || cfg.type === "Custom" ? 0 : 16 }}>
+        <div style={{ marginBottom: 16 }}>
+          {(cfg.type === "ASAP" || cfg.type === "Custom") && (
+            <>
+              <Stepper
+                label="Series"
+                display={String(cfg.rounds ?? 1)}
+                onDec={() => set("rounds", Math.max(1, (cfg.rounds ?? 1) - 1))}
+                onInc={() => set("rounds", (cfg.rounds ?? 1) + 1)}
+              />
+              <p style={desc}>{cfg.type === "ASAP" ? "Cuántas veces hace la lista completa, lo más rápido posible." : "Cuántas veces hace la lista completa."}</p>
+            </>
+          )}
           {cfg.type === "AMRAP" && (
             <>
               <Stepper
@@ -715,16 +728,10 @@ export function CircuitModal({
         <div>
           <div className="flex items-center" style={{ marginBottom: 10 }}>
             <div style={{ ...labelStyle, flex: 1 }}>Ejercicios</div>
-            <div
-              style={{ fontSize: 11, color: "#94A3B8", width: 72, textAlign: "center" }}
-            >
-              Reps
-            </div>
-            <div
-              style={{ fontSize: 11, color: "#94A3B8", width: 80, textAlign: "center" }}
-            >
-              Kg
-            </div>
+            {cfg.type === "TABATA" ? null : (
+              <div style={{ fontSize: 11, color: "#94A3B8", width: 72, textAlign: "center" }}>Reps</div>
+            )}
+            <div style={{ fontSize: 11, color: "#94A3B8", width: 96, textAlign: "center" }}>Carga</div>
             <div style={{ width: 58 }} />
           </div>
 

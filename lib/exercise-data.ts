@@ -14,9 +14,13 @@ export type MovementPattern =
   | "Pliométricos"
   | "DLO"
   | "Movilidad"
-  | "Mixto";
+  | "Mixto"
+  | "Auxiliar MMSS"
+  | "Auxiliar MMII"
+  // Coaches can add their own patterns.
+  | (string & {});
 
-export type Laterality = "Bilateral" | "Unilateral";
+export type Laterality = "Bilateral" | "Unilateral" | "No especificar";
 
 export type LibraryExercise = {
   name: string;
@@ -83,36 +87,52 @@ export const MOVEMENT_PATTERNS = [
   "DLO",
   "Movilidad",
   "Mixto",
+  "Auxiliar MMSS",
+  "Auxiliar MMII",
 ];
 
+const byName = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
+
+/** Equipment, in alphabetical order ("Todo" first, for the filters). */
 export const EQUIPMENT_OPTIONS = [
   "Todo",
-  "Barra",
-  "Mancuernas",
-  "Kettlebell",
-  "Máquinas",
-  "Peso corporal",
-  "Bandas",
-  "Poleas",
-  "TRX / suspensión",
-  "Balón medicinal",
-  "Fitball",
-  "Bosu",
-  "Cajón",
-  "Disco",
-  "Landmine",
-  "Sandbag",
-  "Trineo",
-  "Escalera / conos",
+  ...[
+    "Balón medicinal",
+    "Bandas",
+    "Bandas de resistencia",
+    "Barra",
+    "Bosu",
+    "Cajón",
+    "Disco",
+    "Escalera / conos",
+    "Fitball",
+    "Kettlebell",
+    "Landmine",
+    "Mancuernas",
+    "Máquinas",
+    "Peso corporal",
+    "Poleas",
+    "Sandbag",
+    "Trineo",
+    "TRX / suspensión",
+  ].sort(byName),
 ];
 
-/** Equipment for a form: the list above plus any custom value already in use (coaches can type their own). */
-export const equipmentChoices = (current?: string) => {
+/** Equipment for a form: the list above plus custom values already in use (coaches can add their own), A→Z. */
+export const equipmentChoices = (...extra: (string | null | undefined)[]) => {
   const base = EQUIPMENT_OPTIONS.filter((e) => e !== "Todo");
-  return current && !base.includes(current) ? [...base, current] : base;
+  const more = extra.filter((e): e is string => !!e && !base.includes(e));
+  return [...base, ...new Set(more)].sort(byName);
 };
 
-export const LATERALITY_OPTIONS = ["Todos", "Bilateral", "Unilateral"];
+/** Patterns for a form: the list above plus the coach's own ones in use. */
+export const patternChoices = (...extra: (string | null | undefined)[]) => {
+  const base = MOVEMENT_PATTERNS.filter((p) => p !== "Todos");
+  const more = [...new Set(extra.filter((p): p is string => !!p && !base.includes(p)))].sort(byName);
+  return [...base, ...more];
+};
+
+export const LATERALITY_OPTIONS = ["Todos", "Bilateral", "Unilateral", "No especificar"];
 
 /** Real exercise picker list: TOGO's catalog + the coach's own library (same content as /biblioteca). */
 /** TOGO's shared library only (readable without signing in): used by the landing's try-it editor. */
@@ -167,6 +187,8 @@ export const PICKER_PATTERN_CHIPS = [
   "Estocada",
   "Movilidad",
   "Mixto",
+  "Auxiliar MMSS",
+  "Auxiliar MMII",
 ];
 
 export async function createLibraryExercise(

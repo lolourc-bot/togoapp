@@ -21,7 +21,7 @@ import {
   X,
   Zap,
 } from "@/components/togo/icons";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Sidebar } from "@/components/togo/Sidebar";
 import { CalendarTopBar, denseCell } from "@/components/togo/DenseSession";
@@ -232,6 +232,18 @@ function AthleteCalendar() {
       return d;
     });
   }, [viewMonth]);
+
+  // Open on the current week (this month) or the first week (other months); the rest of the month scrolls.
+  useEffect(() => {
+    if (loadingAthlete || tab !== "Calendario") return;
+    const box = sel.containerRef.current;
+    if (!box) return;
+    const t = new Date();
+    t.setHours(0, 0, 0, 0);
+    const idx = monthCells.findIndex((d) => d.getTime() === t.getTime());
+    const row = idx >= 0 ? box.querySelectorAll<HTMLElement>("[data-week-start]")[Math.floor(idx / 7)] : null;
+    box.scrollTop = row ? Math.max(0, row.offsetTop - 36) : 0;
+  }, [monthCells, loadingAthlete, tab]);
 
   if (loadingAthlete) return <div style={{ padding: 40 }}>Cargando...</div>;
   if (!athlete) return <div style={{ padding: 40 }}>Atleta no encontrado.</div>;
@@ -622,7 +634,7 @@ function AthleteCalendar() {
                 </div>
                 <div>
                   {Array.from({ length: monthCells.length / 7 }, (_, wi) => (
-                  <div key={wi} style={denseCell.weekRow}>
+                  <div key={wi} style={denseCell.weekRow} data-week-start={cellKey(monthCells[wi * 7]!)}>
                   {monthCells.slice(wi * 7, wi * 7 + 7).map((d, j) => {
                     const idx = wi * 7 + j;
                     const key = cellKey(d);
@@ -664,6 +676,7 @@ function AthleteCalendar() {
                           ))}
                         </div>
 
+                        <div style={denseCell.spacer(day.length === 0)} />
                         <button
                           type="button"
                           onClick={() => setTypePicker(key)}
@@ -673,6 +686,7 @@ function AthleteCalendar() {
                           <Plus size={10} />
                           sesión
                         </button>
+                        <div style={{ flex: 1 }} />
                         {typePicker === key ? (
                           <SessionTypePicker
                             alignRight={idx % 7 >= 4}
