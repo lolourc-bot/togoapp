@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Select } from "@/components/togo/Dropdown";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Link as LinkIcon, Pencil, Play, Plus, Search, Trash2, X } from "@/components/togo/icons";
@@ -139,7 +140,7 @@ function AdminVideoModal({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
             <div className="flex flex-col" style={{ gap: 6 }}>
               <label style={labelStyle} htmlFor="av-pattern">Patrón de movimiento</label>
-              <select
+              <Select
                 id="av-pattern"
                 value={pattern}
                 onChange={(e) => setPattern(e.target.value)}
@@ -149,11 +150,11 @@ function AdminVideoModal({
                 {MOVEMENT_PATTERNS.filter((p) => p !== "Todos").map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="flex flex-col" style={{ gap: 6 }}>
               <label style={labelStyle} htmlFor="av-equipment">Equipamiento</label>
-              <select
+              <Select
                 id="av-equipment"
                 value={equipment}
                 onChange={(e) => setEquipment(e.target.value)}
@@ -162,7 +163,7 @@ function AdminVideoModal({
                 {EQUIPMENT_OPTIONS.filter((e) => e !== "Todo").map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -407,7 +408,7 @@ function AdminVideosScreen() {
               style={{ flex: 1, border: "none", outline: "none", fontSize: 13, color: "#111827", backgroundColor: "transparent" }}
             />
           </div>
-          <select
+          <Select
             aria-label="Filtrar por patrón"
             value={pattern}
             onChange={(e) => {
@@ -419,8 +420,8 @@ function AdminVideosScreen() {
             {MOVEMENT_PATTERNS.map((p) => (
               <option key={p} value={p}>{p}</option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="Filtrar por equipamiento"
             value={equipment}
             onChange={(e) => {
@@ -432,8 +433,8 @@ function AdminVideosScreen() {
             {EQUIPMENT_OPTIONS.map((p) => (
               <option key={p} value={p}>{p}</option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="Filtrar por lateralidad"
             value={laterality}
             onChange={(e) => {
@@ -445,7 +446,7 @@ function AdminVideosScreen() {
             {LATERALITY_OPTIONS.map((p) => (
               <option key={p} value={p}>{p}</option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div style={{ borderRadius: 12, border: "1px solid #E2E8F0", backgroundColor: "#FFFFFF", overflow: "hidden" }}>

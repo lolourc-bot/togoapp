@@ -1,4 +1,5 @@
 import { Globe } from "@/components/togo/icons";
+import { Select } from "@/components/togo/Dropdown";
 import { LANGS, useT, type Lang } from "@/lib/i18n";
 
 /**
@@ -48,7 +49,7 @@ export function LanguagePicker({ variant = "compact", className = "" }: { varian
     <label className={`relative inline-flex items-center gap-1.5 text-[13px] text-[#6B7280] ${className}`}>
       <Globe size={15} aria-hidden="true" />
       <span className="sr-only">{t("Idioma")}</span>
-      <select
+      <Select
         value={lang}
         onChange={(e) => setLang(e.target.value as Lang)}
         className="cursor-pointer appearance-none bg-transparent pr-1 font-medium text-[#011726] outline-none"
@@ -58,7 +59,7 @@ export function LanguagePicker({ variant = "compact", className = "" }: { varian
             {l.label}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

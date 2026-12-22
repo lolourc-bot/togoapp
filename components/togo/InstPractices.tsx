@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { supabase } from "@/lib/supabase";
 import { divisionLabel, fetchDivisions, type Division } from "@/lib/divisions";
 import { ChevronLeft, ChevronRight, Clock, Edit2, MapPin, Plus, Trash2, X } from "@/components/togo/icons";
@@ -102,16 +103,16 @@ function PracticeModal({ teams, divisions, initial, defaultDate, onClose, onSave
       footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar práctica"} disabled={!ok || saving} onOk={save} />}
     >
       <Field label="Equipo">
-        <select style={inputStyle} value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+        <Select style={inputStyle} value={teamId} onChange={(e) => setTeamId(e.target.value)}>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+        </Select>
       </Field>
       {divisions.some((d) => d.teamId === teamId) ? (
         <Field label="Para">
-          <select style={inputStyle} value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
+          <Select style={inputStyle} value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
             <option value="">Toda la categoría</option>
             {divisions.filter((d) => d.teamId === teamId).map((d) => <option key={d.id} value={d.id}>División {d.name}</option>)}
-          </select>
+          </Select>
         </Field>
       ) : null}
       <Field label="Nombre (opcional)"><input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Partido amistoso" /></Field>

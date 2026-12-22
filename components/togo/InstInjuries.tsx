@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { toast } from "sonner";
 import { Activity, Plus, X } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
@@ -302,7 +303,7 @@ function NewInjuryModal({ players, onClose, onSave, presetAthleteId }: { players
           </div>
         ) : null}
         <input style={{ ...inputStyle, marginBottom: 6 }} value={playerQuery} onChange={(e) => setPlayerQuery(e.target.value)} placeholder="Buscar jugador por nombre" />
-        <select style={inputStyle} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>
+        <Select style={inputStyle} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>
           <option value="">{shownPlayers.length ? `Elegí un jugador (${shownPlayers.length})…` : "No hay jugadores con ese filtro"}</option>
           {shownPlayers.map((p) => (
             <option key={p.athleteId} value={p.athleteId}>
@@ -310,7 +311,7 @@ function NewInjuryModal({ players, onClose, onSave, presetAthleteId }: { players
               {p.team && !teamFilter ? ` · ${p.team}` : ""}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -318,19 +319,19 @@ function NewInjuryModal({ players, onClose, onSave, presetAthleteId }: { players
           <input type="date" style={inputStyle} value={injuryDate} onChange={(e) => setInjuryDate(e.target.value)} />
         </Field>
         <Field label="Zona">
-          <select style={inputStyle} value={bodyZone} onChange={(e) => setBodyZone(e.target.value)}>
+          <Select style={inputStyle} value={bodyZone} onChange={(e) => setBodyZone(e.target.value)}>
             <option value="">Elegí…</option>
             {BODY_ZONES.map((z) => <option key={z}>{z}</option>)}
-          </select>
+          </Select>
         </Field>
       </div>
       <Field label="Lado">{chips(side, setSide, [["izquierda", "Izquierdo"], ["derecha", "Derecho"], ["ambas", "Ambos"]])}</Field>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Field label="Tipo">
-          <select style={inputStyle} value={injuryType} onChange={(e) => setInjuryType(e.target.value)}>
+          <Select style={inputStyle} value={injuryType} onChange={(e) => setInjuryType(e.target.value)}>
             <option value="">Sin especificar</option>
             {INJURY_TYPES.map((t) => <option key={t}>{t}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Vuelta estimada (opcional)">
           <input type="date" style={inputStyle} value={estimatedReturn} onChange={(e) => setEstimatedReturn(e.target.value)} min={injuryDate} />
@@ -344,9 +345,9 @@ function NewInjuryModal({ players, onClose, onSave, presetAthleteId }: { players
       </Field>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Field label="Fase inicial">
-          <select style={inputStyle} value={phase} onChange={(e) => setPhase(e.target.value as InjuryPhase)}>
+          <Select style={inputStyle} value={phase} onChange={(e) => setPhase(e.target.value as InjuryPhase)}>
             {PHASES.filter((p) => p.key !== "alta").map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Puede trabajar (opcional)">
           <input style={inputStyle} value={allowedWork} onChange={(e) => setAllowedWork(e.target.value)} placeholder="Ej. Tren superior" />
@@ -455,9 +456,9 @@ function InjuryDetail({ injury, team, canManage, onClose, onChanged, onDeleted }
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
                 <label style={{ fontSize: 11, color: "#64748B" }}>
                   Fase
-                  <select style={{ ...inputStyle, marginTop: 4 }} value={phase} onChange={(e) => setPhase(e.target.value as InjuryPhase)}>
+                  <Select style={{ ...inputStyle, marginTop: 4 }} value={phase} onChange={(e) => setPhase(e.target.value as InjuryPhase)}>
                     {PHASES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label style={{ fontSize: 11, color: "#64748B" }}>
                   Vuelta estimada (opcional)

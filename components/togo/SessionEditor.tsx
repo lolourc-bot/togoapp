@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { Select } from "@/components/togo/Dropdown";
 import { NAME_TAKEN_MSG, isNameTaken, uniqueName } from "@/lib/unique-name";
 import { useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -1290,7 +1291,7 @@ export function SessionEditor({
               <RecipientButton players={teamPlayers} selected={recipientIds} onClick={() => setRecipientOpen(true)} />
             ) : null}
             {mode === "lab" ? (
-              <select
+              <Select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as LabSession["category"])}
                 aria-label="Categoría"
@@ -1298,7 +1299,7 @@ export function SessionEditor({
                 style={{ backgroundColor: "#F1F5F9", color: "#374151", padding: "3px 8px", borderRadius: 6, border: "none" }}
               >
                 {["Fuerza", "Cardio", "Movilidad", "Circuito"].map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              </Select>
             ) : null}
             <input
               value={sessionName}
@@ -1320,7 +1321,7 @@ export function SessionEditor({
           <div className="flex items-center" style={{ gap: 10 }}>
             {mode !== "lab" && !demo ? (
               <div className="relative">
-                <select
+                <Select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as DaySession["status"])}
                   aria-label="Estado"
@@ -1330,7 +1331,7 @@ export function SessionEditor({
                   <option value="draft">Borrador</option>
                   <option value="published">Publicada</option>
                   <option value="done">Completada</option>
-                </select>
+                </Select>
                 {/* Own chevron with breathing room (the native arrow sits flush against the border) */}
                 <ChevronDown size={14} color="#64748B" className="pointer-events-none absolute right-[10px] top-1/2 -translate-y-1/2" />
               </div>

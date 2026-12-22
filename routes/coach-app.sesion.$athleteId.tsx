@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Select } from "@/components/togo/Dropdown";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronUp, Copy, Footprints, Link2, PlayCircle, Plus, Search, Send, Trash2, Unlink, X } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
@@ -460,23 +461,23 @@ function SesionEditor() {
                         <input value={it.sets} onChange={(e) => updateItem(it.id, { sets: e.target.value })} placeholder="Sets" style={{ width: 44, flexShrink: 0, minWidth: 0, height: 32, border: "1px solid #E2E8F0", borderRadius: 8, padding: "0 4px", fontSize: 12, textAlign: "center", boxSizing: "border-box" }} />
                         <div className="flex flex-col" style={{ flex: 1, minWidth: 0, gap: 3 }}>
                           <input value={it.reps} onChange={(e) => updateItem(it.id, { reps: e.target.value })} placeholder="Cantidad" style={{ width: "100%", minWidth: 0, height: 32, border: "1px solid #E2E8F0", borderRadius: 8, padding: "0 6px", fontSize: 12, textAlign: "center", boxSizing: "border-box" }} />
-                          <select
+                          <Select
                             value={it.repsUnit ?? "Reps"}
                             onChange={(e) => updateItem(it.id, { repsUnit: e.target.value })}
                             style={{ width: "100%", height: 22, border: "none", background: "none", fontSize: 10, color: "#94A3B8", textAlign: "center" }}
                           >
                             {REPS_UNIT_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                          </select>
+                          </Select>
                         </div>
                         <div className="flex flex-col" style={{ flex: 1, minWidth: 0, gap: 3 }}>
                           <input value={it.weight} onChange={(e) => updateItem(it.id, { weight: e.target.value })} placeholder="Valor" style={{ width: "100%", minWidth: 0, height: 32, border: "1px solid #E2E8F0", borderRadius: 8, padding: "0 6px", fontSize: 12, textAlign: "center", boxSizing: "border-box" }} />
-                          <select
+                          <Select
                             value={it.weightUnit ?? "kg"}
                             onChange={(e) => updateItem(it.id, { weightUnit: e.target.value })}
                             style={{ width: "100%", height: 22, border: "none", background: "none", fontSize: 10, color: "#94A3B8", textAlign: "center" }}
                           >
                             {WEIGHT_UNIT_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                          </select>
+                          </Select>
                         </div>
                       </div>
                       {isOpen ? (
@@ -494,7 +495,7 @@ function SesionEditor() {
                             style={{ height: 32, border: "1px solid #E2E8F0", borderRadius: 8, padding: "0 10px", fontSize: 12, minWidth: 0, boxSizing: "border-box" }}
                           />
                           <div className="flex items-center" style={{ gap: 6 }}>
-                            <select
+                            <Select
                               value={it.extras?.[0]?.name ?? "Ninguna"}
                               onChange={(e) => {
                                 const metricName = e.target.value;
@@ -503,7 +504,7 @@ function SesionEditor() {
                               style={{ flex: 1, height: 32, border: "1px solid #E2E8F0", borderRadius: 8, padding: "0 8px", fontSize: 12 }}
                             >
                               {EXTRA_METRIC_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                            </select>
+                            </Select>
                             {it.extras?.[0] ? (
                               <input
                                 value={it.extras[0].values[0] ?? ""}

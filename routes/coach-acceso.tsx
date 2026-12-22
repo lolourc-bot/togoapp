@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Select } from "@/components/togo/Dropdown";
 import { BILLING_CURRENCIES } from "@/lib/payments-config";
 import { useRef, useState } from "react";
 import {
@@ -1095,7 +1096,7 @@ function CoachAccessFlow() {
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <div>
               <label style={labelLg}>Especialidad principal</label>
-              <select
+              <Select
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
                 style={selectLg}
@@ -1111,12 +1112,12 @@ function CoachAccessFlow() {
                 ].map((o) => (
                   <option key={o}>{o}</option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div>
               <label style={labelLg}>Años de experiencia</label>
-              <select
+              <Select
                 value={experience}
                 onChange={(e) => setExperience(e.target.value)}
                 style={selectLg}
@@ -1124,7 +1125,7 @@ function CoachAccessFlow() {
                 {["Menos de 1", "1–3", "3–5", "5–10", "+10"].map((o) => (
                   <option key={o}>{o}</option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div>
@@ -1259,7 +1260,7 @@ function CoachAccessFlow() {
 
             <div>
               <label style={labelLg}>Zona horaria</label>
-              <select
+              <Select
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
                 style={selectLg}
@@ -1273,12 +1274,12 @@ function CoachAccessFlow() {
                 ].map((o) => (
                   <option key={o}>{o}</option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div>
               <label style={labelLg}>¿Cómo llegaste a TOGO?</label>
-              <select
+              <Select
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 style={selectLg}
@@ -1293,7 +1294,7 @@ function CoachAccessFlow() {
                 ].map((o) => (
                   <option key={o}>{o}</option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div>

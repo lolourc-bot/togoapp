@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { maskMinSec } from "@/lib/time-mask";
 import {
   Activity,
@@ -359,11 +360,11 @@ export function AerobicEditor({
             <div className="flex flex-wrap items-center" style={{ gap: 8, paddingLeft: 8 }}>
               <span style={{ fontSize: 11, color: "#94A3B8", width: 52 }}>Trabajo:</span>
               <input value={s.workVal} onChange={(e) => setSet(i, { workVal: e.target.value })} inputMode="decimal" style={{ ...small, width: s.workUnit === "min" ? 56 : 64 }} />
-              <select value={s.workUnit} onChange={(e) => setSet(i, { workUnit: e.target.value as IntSet["workUnit"] })} aria-label="Unidad" style={{ height: 28, border: "1px solid #E2E8F0", borderRadius: 6, fontSize: 11 }}>
+              <Select value={s.workUnit} onChange={(e) => setSet(i, { workUnit: e.target.value as IntSet["workUnit"] })} aria-label="Unidad" style={{ height: 28, border: "1px solid #E2E8F0", borderRadius: 6, fontSize: 11 }}>
                 <option value="min">min</option>
                 <option value="km">km</option>
                 <option value="m">m</option>
-              </select>
+              </Select>
               <input value={s.pace} onChange={(e) => setSet(i, { pace: e.target.value })} placeholder={isSeries ? "Obj." : "—"} aria-label={isSeries ? "Objetivo de ritmo" : u.paceLabel} style={{ ...small, width: 72 }} />
               <span style={unitTxt}>{u.pace}</span>
               <div className="flex" style={{ gap: 3 }}>
@@ -930,11 +931,11 @@ export function AerobicEditor({
             <span style={{ marginLeft: "auto", fontSize: 10, color: "#94A3B8" }}>Los datos se importarán al completar.</span>
           </div>
           <div className="flex items-center" style={{ gap: 10 }}>
-            <select value={status} onChange={(e) => setStatus(e.target.value as DaySession["status"])} aria-label="Estado" style={{ height: 36, border: "1px solid #E2E8F0", borderRadius: 8, fontSize: 12, color: "#374151", padding: "0 32px 0 12px", appearance: "none", WebkitAppearance: "none", backgroundColor: "#FFFFFF", backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23CBD5E1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center", cursor: "pointer" }}>
+            <Select value={status} onChange={(e) => setStatus(e.target.value as DaySession["status"])} aria-label="Estado" style={{ height: 36, border: "1px solid #E2E8F0", borderRadius: 8, fontSize: 12, color: "#374151", padding: "0 32px 0 12px", appearance: "none", WebkitAppearance: "none", backgroundColor: "#FFFFFF", backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23CBD5E1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center", cursor: "pointer" }}>
               <option value="draft">Borrador</option>
               <option value="published">Publicada</option>
               {status === "done" && <option value="done">Completada</option>}
-            </select>
+            </Select>
             <span style={{ flex: 1 }} />
             <button type="button" onClick={onClose} style={{ height: 42, padding: "0 18px", borderRadius: 10, border: "1px solid #E2E8F0", backgroundColor: "#FFFFFF", fontSize: 13, color: "#374151", cursor: "pointer" }}>Cancelar</button>
             <button type="button" onClick={save} style={{ height: 42, padding: "0 22px", borderRadius: 10, border: "none", backgroundColor: "#111827", color: "#FFFFFF", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Guardar</button>

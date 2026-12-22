@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, LogOut, Plus, Settings } from "@/components/togo/icons";
 import { supabase } from "@/lib/supabase";
 import { addAnotherAccount, labelCurrentAccount, savedAccounts, signOutCurrent, switchAccount, type SavedAccount } from "@/lib/accounts";
@@ -28,6 +29,8 @@ export function AccountSwitcher({
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null);
   const [sessionUser, setSessionUser] = useState<string | null>(null);
   useEffect(() => { if (!givenUserId) void supabase.auth.getSession().then(({ data }) => setSessionUser(data.session?.user.id ?? null)); }, [givenUserId]);
   const userId = givenUserId ?? sessionUser;
@@ -41,7 +44,7 @@ export function AccountSwitcher({
   useEffect(() => { if (userId) labelCurrentAccount(userId, kind); }, [userId, kind]);
   useEffect(() => {
     if (!open) return;
-    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
@@ -60,8 +63,9 @@ export function AccountSwitcher({
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      {open ? (
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: "calc(100% + 8px)", minWidth: 220, background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, boxShadow: "0 12px 32px rgba(15,23,42,.14)", padding: 6, zIndex: 50 }}>
+      {open && pos ? createPortal(
+        // Drawn over the page (not inside the side menu, which would cut it).
+        <div ref={menuRef} style={{ position: "fixed", left: pos.left, bottom: pos.bottom, width: 280, maxWidth: "calc(100vw - 16px)", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, boxShadow: "0 12px 32px rgba(15,23,42,.14)", padding: 6, zIndex: 1000 }}>
           <div style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", padding: "6px 10px 4px" }}>Cuentas</div>
           <div style={{ ...row, cursor: "default" }}>
             {avatar(name, 30, true)}
@@ -94,9 +98,14 @@ export function AccountSwitcher({
           <button type="button" className="hover:bg-slate-50" style={{ ...row, color: "#B91C1C" }} onClick={() => void signOutCurrent()}>
             <LogOut size={15} color="#B91C1C" /> {others.length ? `Cerrar sesión de ${name.split(" ")[0]}` : "Cerrar sesión"}
           </button>
-        </div>
+        </div>,
+        document.body,
       ) : null}
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Cuenta y cambiar de cuenta" className="hover:bg-slate-50" style={{ ...row, padding: "8px 8px", borderRadius: 10 }}>
+      <button type="button" onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setPos({ left: Math.max(8, r.left), bottom: window.innerHeight - r.top + 8 });
+        setOpen((v) => !v);
+      }} aria-label="Cuenta y cambiar de cuenta" className="hover:bg-slate-50" style={{ ...row, padding: "8px 8px", borderRadius: 10 }}>
         {avatar(name, 34)}
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>

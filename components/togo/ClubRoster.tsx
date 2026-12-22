@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Search, UserMinus, UserPlus, X } from "@/components/togo/icons";
@@ -156,7 +157,7 @@ export function ClubRoster({ institutionTeamId, canManage, onChanged }: { instit
               {divisions.length ? (
                 <span>
                   {canManage ? (
-                    <select
+                    <Select
                       aria-label={`División de ${p.name}`}
                       value={p.divisionId ?? ""}
                       onChange={(e) => setDivision(p, e.target.value || null)}
@@ -164,7 +165,7 @@ export function ClubRoster({ institutionTeamId, canManage, onChanged }: { instit
                     >
                       <option value="">—</option>
                       {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
+                    </Select>
                   ) : (
                     <span style={{ color: p.divisionId ? "#374151" : "#CBD5E1" }}>{p.divisionId ? divName.get(p.divisionId) : "—"}</span>
                   )}
@@ -313,10 +314,10 @@ function NewPlayerModal({ positions, divisions, onClose, onSave }: { positions: 
       {divisions.length ? (
         <label style={{ display: "block", fontSize: 12, color: "#374151", marginTop: 12 }}>
           División (opcional)
-          <select style={{ ...input, marginTop: 4 }} value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
+          <Select style={{ ...input, marginTop: 4 }} value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
             <option value="">Sin división</option>
             {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
+          </Select>
         </label>
       ) : null}
     </Modal>

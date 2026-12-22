@@ -1,4 +1,5 @@
 import { deleteCurrentAccount } from "@/lib/account-deletion";
+import { Select } from "@/components/togo/Dropdown";
 import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { useEffect, useState } from "react";
 import { useNative } from "@/lib/native";
@@ -442,7 +443,7 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
           </div>
           <div>
             <label style={FIELD_LABEL}>Zona horaria</label>
-            <select
+            <Select
               style={INPUT_STYLE}
               value={zona}
               onChange={(e) => {
@@ -455,7 +456,7 @@ function CuentaTab({ coachId }: { coachId: string | null }) {
               <option>América/Montevideo (UTC-3)</option>
               <option>América/Bogotá (UTC-5)</option>
               <option>Europa/Madrid (UTC+2)</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>

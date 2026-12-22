@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { NAME_TAKEN_MSG, isNameTaken } from "@/lib/unique-name";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -175,24 +176,24 @@ export function PublishProgramModal({
               {nameTaken ? <p className="text-[12px]" style={{ color: "#DC2626", marginBottom: 16 }}>{NAME_TAKEN_MSG}</p> : null}
 
               <label className={label} style={{ color: "#374151", marginBottom: 6 }} htmlFor="pub-sport">¿Es para algún deporte o disciplina?</label>
-              <select id="pub-sport" value={sport} onChange={(e) => setSport(e.target.value)} className={field} style={{ ...fieldStyle, marginBottom: 4 }}>
+              <Select id="pub-sport" value={sport} onChange={(e) => setSport(e.target.value)} className={field} style={{ ...fieldStyle, marginBottom: 4 }}>
                 <option value="">General (sirve para cualquiera)</option>
                 {PROGRAM_SPORTS.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </select>
+              </Select>
               <p className="text-[11px]" style={{ color: "#94A3B8", marginBottom: 16 }}>Los atletas van a poder filtrar por esto al buscar.</p>
 
               <label className={label} style={{ color: "#374151", marginBottom: 6 }} htmlFor="pub-level">Nivel</label>
-              <select id="pub-level" value={level} onChange={(e) => setLevel(e.target.value as ProgramLevel)} className={field} style={{ ...fieldStyle, marginBottom: 16 }}>
+              <Select id="pub-level" value={level} onChange={(e) => setLevel(e.target.value as ProgramLevel)} className={field} style={{ ...fieldStyle, marginBottom: 16 }}>
                 {(["Principiante", "Intermedio", "Avanzado"] as ProgramLevel[]).map((l) => (
                   <option key={l} value={l}>{l}</option>
                 ))}
-              </select>
+              </Select>
 
               <label className={label} style={{ color: "#374151", marginBottom: 6 }} htmlFor="pub-price">Precio (pago único)</label>
               <div className="flex gap-2" style={{ marginBottom: 4 }}>
-                <select
+                <Select
                   aria-label="Moneda"
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value as ProgramCurrency)}
@@ -202,7 +203,7 @@ export function PublishProgramModal({
                   {PROGRAM_CURRENCY_OPTIONS.map((c) => (
                     <option key={c.code} value={c.code}>{c.label}</option>
                   ))}
-                </select>
+                </Select>
                 <input
                   id="pub-price"
                   value={price}

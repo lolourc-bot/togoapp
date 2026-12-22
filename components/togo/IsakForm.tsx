@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { toast } from "sonner";
 import { AlertTriangle, X } from "@/components/togo/icons";
 import {
@@ -132,9 +133,9 @@ export function IsakForm({ athleteId, athleteName, defaultAge, previous, onClose
             <label style={{ fontSize: 11, color: "#64748B" }}>Edad<input inputMode="numeric" style={{ ...input, marginTop: 4 }} value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, ""))} /></label>
             <label style={{ fontSize: 11, color: "#64748B" }}>
               % grasa con
-              <select style={{ ...input, textAlign: "left", marginTop: 4 }} value={equation} onChange={(e) => setEquation(e.target.value as FatEquation)}>
+              <Select style={{ ...input, textAlign: "left", marginTop: 4 }} value={equation} onChange={(e) => setEquation(e.target.value as FatEquation)}>
                 {FAT_EQUATIONS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           <p style={{ fontSize: 11, color: "#94A3B8", marginBottom: 8 }}>{eqHint}</p>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Children, Fragment, isValidElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Plus, Search } from "@/components/togo/icons";
 
@@ -162,5 +162,79 @@ export function Dropdown({
         document.body,
       ) : null}
     </>
+  );
+}
+
+/**
+ * Drop-in replacement for a <select> with <option> children (same value / onChange(e.target.value) / style), drawn
+ * by the app instead of the browser, so it shows when sharing the screen and looks like TOGO everywhere.
+ */
+type OptionEl = React.ReactElement<{ value?: string | number; children?: React.ReactNode; disabled?: boolean }>;
+
+const textOf = (n: React.ReactNode): string =>
+  typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(textOf).join("") : isValidElement<{ children?: React.ReactNode }>(n) ? textOf(n.props.children) : "";
+
+export function Select({
+  value,
+  onChange,
+  children,
+  style,
+  disabled,
+  id,
+  className,
+  "aria-label": ariaLabel,
+  title: _title,
+}: {
+  value?: string | number | null;
+  onChange?: (e: { target: { value: string }; currentTarget: { value: string } }) => void;
+  children?: React.ReactNode;
+  style?: React.CSSProperties;
+  disabled?: boolean;
+  id?: string;
+  className?: string;
+  "aria-label"?: string;
+  title?: string;
+}) {
+  const opts: { value: string; label: string; disabled: boolean }[] = [];
+  const walk = (nodes: React.ReactNode) => Children.forEach(nodes, (c) => {
+    if (!isValidElement(c)) return;
+    if (c.type === Fragment) { walk((c.props as { children?: React.ReactNode }).children); return; }
+    const o = c as OptionEl;
+    const label = textOf(o.props.children);
+    opts.push({ value: o.props.value !== undefined ? String(o.props.value) : label, label, disabled: !!o.props.disabled });
+  });
+  walk(children);
+  const v = value === null || value === undefined ? "" : String(value);
+  const current = opts.find((o) => o.value === v);
+  const placeholder = opts.find((o) => o.disabled && o.value === "")?.label ?? "Seleccionar…";
+  // A bare select (no box, e.g. the language picker in the header) stays bare.
+  const bare = !style && /bg-transparent/.test(className ?? "");
+  const s: React.CSSProperties = style ?? (bare ? { border: "none", background: "transparent", height: 30, fontSize: 14, padding: "0 4px", fontWeight: 500, color: "#011726" } : {});
+  const height = typeof s.height === "number" ? s.height : 40;
+  const fontSize = typeof s.fontSize === "number" ? s.fontSize : 14;
+  // Keep the select's own look (width, border, background…) on the button.
+  const { appearance: _a, WebkitAppearance: _w, cursor: _c, ...btnStyle } = s as React.CSSProperties & { WebkitAppearance?: string };
+  if (disabled) {
+    return (
+      <div id={id} aria-label={ariaLabel} style={{ display: "flex", alignItems: "center", height, padding: "0 12px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#F8FAFC", color: "#94A3B8", fontSize, boxSizing: "border-box", ...btnStyle, opacity: 0.8, cursor: "not-allowed" }}>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current?.label ?? placeholder}</span>
+      </div>
+    );
+  }
+  return (
+    <span style={{ display: s.width === "100%" || s.flex !== undefined ? "block" : "inline-block", width: s.width ?? (s.flex !== undefined ? undefined : "auto"), flex: s.flex, maxWidth: s.maxWidth, minWidth: s.minWidth ?? 0 }}>
+      <Dropdown
+        {...(id ? { id } : {})}
+        {...(ariaLabel ? { ariaLabel } : {})}
+        value={current ? v : ""}
+        display={current?.label ?? ""}
+        placeholder={placeholder}
+        options={opts.filter((o) => !(o.disabled && o.value === "")).map((o) => ({ value: o.value, label: o.label }))}
+        onChange={(nv) => onChange?.({ target: { value: nv }, currentTarget: { value: nv } })}
+        height={height}
+        fontSize={fontSize}
+        style={{ ...btnStyle, width: "100%", height, flex: undefined, maxWidth: undefined }}
+      />
+    </span>
   );
 }

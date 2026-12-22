@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Select } from "@/components/togo/Dropdown";
 import { useNative } from "@/lib/native";
 import { formatProgramPrice, parsePriceInput } from "@/lib/program-price";
 import { useEffect, useState } from "react";
@@ -203,9 +204,9 @@ function EditProgramRow({ program, onSaved }: { program: MarketplaceProgram; onS
       <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{program.weeks ? `${program.weeks} semanas` : "Sin duración"}</div>
       {editing ? (
         <div className="flex flex-col" style={{ gap: 8, marginTop: 10 }}>
-          <select value={level} onChange={(e) => setLevel(e.target.value as ProgramLevel)} style={{ ...inputStyle, height: 32 }}>
+          <Select value={level} onChange={(e) => setLevel(e.target.value as ProgramLevel)} style={{ ...inputStyle, height: 32 }}>
             {(["Principiante", "Intermedio", "Avanzado"] as ProgramLevel[]).map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
+          </Select>
           <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="$8.500" style={{ ...inputStyle, height: 32 }} />
           <label className="flex items-center" style={{ gap: 6, fontSize: 11, color: "#374151" }}>
             <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />

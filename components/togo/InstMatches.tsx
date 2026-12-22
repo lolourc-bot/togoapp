@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { supabase } from "@/lib/supabase";
 import { Header } from "./InstScreens";
 import { TeamMatches } from "./TeamMatches";
@@ -41,7 +42,7 @@ export function InstMatchesPanel({ institutionId }: { institutionId: string }) {
     <div>
       <Header title="Partidos">
         {teams && teams.length > 0 ? (
-          <select
+          <Select
             value={teamId}
             onChange={(e) => setTeamId(e.target.value)}
             aria-label="Equipo"
@@ -50,7 +51,7 @@ export function InstMatchesPanel({ institutionId }: { institutionId: string }) {
             {teams.map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>
             ))}
-          </select>
+          </Select>
         ) : null}
       </Header>
       <div style={{ padding: "0 32px 32px" }}>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { toast } from "sonner";
 import { CheckCircle, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Users, X } from "@/components/togo/icons";
 import { fetchInstitutionCoaches, type InstitutionCoach } from "@/lib/institution-coaches";
@@ -244,10 +245,10 @@ function ShiftForm({ initial, coaches, onClose, onSave }: { initial: Shift | nul
       </div>
       <div className="flex flex-col" style={{ gap: 6 }}>
         <label style={label} htmlFor="sh-coach">Entrenador/a (opcional)</label>
-        <select id="sh-coach" value={coachId} onChange={(e) => setCoachId(e.target.value)} style={{ ...input, cursor: "pointer" }}>
+        <Select id="sh-coach" value={coachId} onChange={(e) => setCoachId(e.target.value)} style={{ ...input, cursor: "pointer" }}>
           <option value="">Sin asignar</option>
           {coaches.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
-        </select>
+        </Select>
       </div>
       <div className="flex justify-end" style={{ gap: 8 }}>
         <button type="button" style={ghostBtn} onClick={onClose}>Cancelar</button>
@@ -313,10 +314,10 @@ function ShiftPeople({ shift, canWrite, assignments, members, onClose, onChanged
       {canWrite ? (
         <div className="flex flex-col" style={{ gap: 10, borderTop: "1px solid #EEF2F6", paddingTop: 14 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>Sumar un socio</span>
-          <select aria-label="Socio" value={memberId} onChange={(e) => setMemberId(e.target.value)} style={{ ...input, cursor: "pointer" }}>
+          <Select aria-label="Socio" value={memberId} onChange={(e) => setMemberId(e.target.value)} style={{ ...input, cursor: "pointer" }}>
             <option value="">{free.length ? "Elegí un socio…" : "Todos los socios ya están en este turno"}</option>
             {free.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}
-          </select>
+          </Select>
           <div className="flex" style={{ gap: 14, flexWrap: "wrap" }}>
             <label className="flex items-center" style={{ gap: 6, fontSize: 13, cursor: "pointer" }}><input type="radio" name="sh-mode" checked={mode === "fixed"} onChange={() => setMode("fixed")} /> Días fijos</label>
             <label className="flex items-center" style={{ gap: 6, fontSize: 13, cursor: "pointer" }}><input type="radio" name="sh-mode" checked={mode === "weekly"} onChange={() => setMode("weekly")} /> Veces por semana (elige los días)</label>
@@ -325,9 +326,9 @@ function ShiftPeople({ shift, canWrite, assignments, members, onClose, onChanged
             <DayToggles value={days} onChange={setDays} allowed={shift.weekdays} />
           ) : (
             <div className="flex items-center" style={{ gap: 8 }}>
-              <select aria-label="Veces por semana" value={times} onChange={(e) => setTimes(Number(e.target.value))} style={{ ...input, width: 90, cursor: "pointer" }}>
+              <Select aria-label="Veces por semana" value={times} onChange={(e) => setTimes(Number(e.target.value))} style={{ ...input, width: 90, cursor: "pointer" }}>
                 {Array.from({ length: shift.weekdays.length }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
+              </Select>
               <span style={{ fontSize: 13, color: "#64748B" }}>{times === 1 ? "vez" : "veces"} por semana. Elige los días desde su app.</span>
             </div>
           )}

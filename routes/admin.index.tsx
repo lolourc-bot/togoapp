@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Select } from "@/components/togo/Dropdown";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus, Search, Trash2, X } from "@/components/togo/icons";
@@ -325,10 +326,10 @@ function ExercisesTab({ coaches }: { coaches: AdminCoach[] }) {
       <div className="flex items-end" style={{ gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
         <div className="flex flex-col" style={{ gap: 6, minWidth: 260 }}>
           <label style={label} htmlFor="ex-target">Biblioteca</label>
-          <select id="ex-target" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...input, cursor: "pointer" }}>
+          <Select id="ex-target" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...input, cursor: "pointer" }}>
             <option value="togo">Biblioteca pública de TOGO (todos los coaches)</option>
             {coaches.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.email}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="flex items-center" style={{ ...card, height: 40, padding: "0 12px", gap: 8, flex: 1, minWidth: 200, maxWidth: 360 }}>
           <Search size={15} color="#94A3B8" />
@@ -413,10 +414,10 @@ function ExerciseModal({ initial, where, onClose, onSave }: {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div className="flex flex-col" style={{ gap: 6 }}>
             <label style={label} htmlFor="ax-pattern">Patrón de movimiento</label>
-            <select id="ax-pattern" value={ex.pattern} onChange={set("pattern")} style={{ ...input, cursor: "pointer" }}>
+            <Select id="ax-pattern" value={ex.pattern} onChange={set("pattern")} style={{ ...input, cursor: "pointer" }}>
               <option value="">Seleccionar…</option>
               {MOVEMENT_PATTERNS.filter((p) => p !== "Todos").map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col" style={{ gap: 6 }}>
             <label style={label} htmlFor="ax-eq">Equipamiento</label>
@@ -426,9 +427,9 @@ function ExerciseModal({ initial, where, onClose, onSave }: {
         </div>
         <div className="flex flex-col" style={{ gap: 6 }}>
           <label style={label} htmlFor="ax-lat">Lateralidad</label>
-          <select id="ax-lat" value={ex.laterality} onChange={set("laterality")} style={{ ...input, cursor: "pointer", maxWidth: 220 }}>
+          <Select id="ax-lat" value={ex.laterality} onChange={set("laterality")} style={{ ...input, cursor: "pointer", maxWidth: 220 }}>
             {LATERALITY_OPTIONS.filter((l) => l !== "Todos").map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="flex flex-col" style={{ gap: 6 }}>
           <label style={label} htmlFor="ax-video">Link del video (YouTube, Vimeo o directo)</label>
@@ -532,11 +533,11 @@ function ReviewTab() {
         {chip("incomplete", "Con datos faltantes", all.filter(incomplete).length)}
         {chip("reviewed", "Revisados", reviewed)}
         {chip("all", "Todos", all.length)}
-        <select aria-label="Filtrar por patrón" value={pattern} onChange={(e) => setPattern(e.target.value)} style={{ ...input, width: 200, height: 34, cursor: "pointer" }}>
+        <Select aria-label="Filtrar por patrón" value={pattern} onChange={(e) => setPattern(e.target.value)} style={{ ...input, width: 200, height: 34, cursor: "pointer" }}>
           <option value="">Todos los patrones</option>
           <option value="__none">Sin patrón</option>
           {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
+        </Select>
         <div className="flex items-center" style={{ ...card, height: 34, padding: "0 10px", gap: 6, minWidth: 200, flex: 1, maxWidth: 320 }}>
           <Search size={14} color="#94A3B8" />
           <input type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={q} onChange={(e) => setQ(e.target.value)}
@@ -581,11 +582,11 @@ function ReviewTab() {
                       style={{ ...input, height: 34, border: "1px solid transparent", background: "transparent", fontWeight: 500 }} />
                   </td>
                   <td style={{ padding: "6px" }}>
-                    <select aria-label="Patrón" value={e.pattern} onChange={(ev) => void apply([e.id], { pattern: ev.target.value })}
+                    <Select aria-label="Patrón" value={e.pattern} onChange={(ev) => void apply([e.id], { pattern: ev.target.value })}
                       style={{ ...input, height: 34, cursor: "pointer", borderColor: e.pattern ? "#E2E8F0" : "#FDBA74", background: e.pattern ? "#FFFFFF" : "#FFF7ED" }}>
                       <option value="">Sin patrón</option>
                       {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
-                    </select>
+                    </Select>
                   </td>
                   <td style={{ padding: "6px" }}>
                     <input aria-label="Equipamiento" list="rv-eq-options" defaultValue={e.equipment} key={e.id + e.equipment}
@@ -634,15 +635,15 @@ function ReviewTab() {
       {sel.size > 0 ? (
         <div className="flex items-center" style={{ position: "sticky", bottom: 16, gap: 10, flexWrap: "wrap", padding: "12px 14px", borderRadius: 14, background: "#011726", color: "#FFFFFF", boxShadow: "0 10px 30px rgba(1,23,38,.25)" }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>{sel.size} elegidos</span>
-          <select aria-label="Patrón para los elegidos" value={bulk.pattern} onChange={(e) => setBulk((b) => ({ ...b, pattern: e.target.value }))} style={{ ...input, width: 170, height: 34 }}>
+          <Select aria-label="Patrón para los elegidos" value={bulk.pattern} onChange={(e) => setBulk((b) => ({ ...b, pattern: e.target.value }))} style={{ ...input, width: 170, height: 34 }}>
             <option value="">Patrón…</option>
             {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
+          </Select>
           <input aria-label="Equipamiento para los elegidos" list="rv-eq-options" placeholder="Equipamiento…" value={bulk.equipment} onChange={(e) => setBulk((b) => ({ ...b, equipment: e.target.value }))} style={{ ...input, width: 170, height: 34 }} />
-          <select aria-label="Lateralidad para los elegidos" value={bulk.laterality} onChange={(e) => setBulk((b) => ({ ...b, laterality: e.target.value }))} style={{ ...input, width: 140, height: 34 }}>
+          <Select aria-label="Lateralidad para los elegidos" value={bulk.laterality} onChange={(e) => setBulk((b) => ({ ...b, laterality: e.target.value }))} style={{ ...input, width: 140, height: 34 }}>
             <option value="">Lateralidad…</option>
             {SIDES.map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
+          </Select>
           <button type="button" style={{ ...primaryBtn, height: 34 }} disabled={!bulk.pattern && !bulk.equipment.trim() && !bulk.laterality}
             onClick={() => {
               const patch: Partial<AdminExercise> = {};

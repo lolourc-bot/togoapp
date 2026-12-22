@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { ChevronLeft, ChevronRight, Pencil, Trash2, X, Calendar, MapPin, User, Download, DollarSign, CheckCircle, AlertCircle, Clock, Users, Search } from "@/components/togo/icons";
 import {
   Av, Header, FChip, Pill, DotMenu, Modal, ModalFooter, Field, ChipPicker, Toggle36,
@@ -323,9 +324,9 @@ function PracticeModal({ init, onClose, onSave }: { init: { p?: Practice; teamId
   return (
     <Modal title={p ? "Editar práctica" : "Agregar práctica"} width={440} onClose={onClose} footer={<ModalFooter onCancel={onClose} onOk={submit} ok="Guardar práctica" disabled={!ok} />}>
       <Field label="Equipo">
-        <select style={inputStyle} value={teamId} onChange={(e) => { setTeamId(e.target.value); setCoach(teamOf(e.target.value).coach ?? ""); }}>
+        <Select style={inputStyle} value={teamId} onChange={(e) => { setTeamId(e.target.value); setCoach(teamOf(e.target.value).coach ?? ""); }}>
           {INITIAL_TEAMS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+        </Select>
       </Field>
       <Field label="Día">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -350,10 +351,10 @@ function PracticeModal({ init, onClose, onSave }: { init: { p?: Practice; teamId
       </div>
       <Field label="Lugar (opcional)"><input style={inputStyle} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Ej. Campo principal, Gimnasio B" /></Field>
       <Field label="Entrenador (opcional)">
-        <select style={inputStyle} value={coach} onChange={(e) => setCoach(e.target.value)}>
+        <Select style={inputStyle} value={coach} onChange={(e) => setCoach(e.target.value)}>
           <option value="">Sin entrenador</option>
           {coachOpts.map((c) => <option key={c}>{c}</option>)}
-        </select>
+        </Select>
       </Field>
       <Field label="Notas (opcional)"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} style={{ ...inputStyle, height: 48, padding: 10, resize: "none" }} /></Field>
     </Modal>
@@ -418,9 +419,9 @@ export function BillingScreen({ mode, notify }: { mode: "club" | "gym"; notify: 
   return (
     <div>
       <Header title={club ? "Facturación" : "Caja"}>
-        <select value={period} onChange={(e) => setPeriod(e.target.value)} style={{ ...sel, height: 36, borderRadius: 9 }}>
+        <Select value={period} onChange={(e) => setPeriod(e.target.value)} style={{ ...sel, height: 36, borderRadius: 9 }}>
           {["Este mes", "Último trimestre", "Este año"].map((o) => <option key={o}>{o}</option>)}
-        </select>
+        </Select>
         <button style={outlineBtn} onClick={() => notify(`Exportando ${club ? "facturación" : "caja"} · ${period}`)}><Download size={12} color="#94A3B8" />Exportar</button>
       </Header>
 
@@ -438,10 +439,10 @@ export function BillingScreen({ mode, notify }: { mode: "club" | "gym"; notify: 
 
       <div style={{ padding: "0 32px", display: "flex", alignItems: "center", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
         {(club ? ["Todos", "Al día", "Impago", "Parcial"] : ["Todos", "Al día", "Vencido", "Próximo a vencer"]).map((c) => <FChip key={c} on={f === c} onClick={() => setF(c)}>{c}</FChip>)}
-        <select value={who} onChange={(e) => setWho(e.target.value)} style={sel}>
+        <Select value={who} onChange={(e) => setWho(e.target.value)} style={sel}>
           <option value="all">{club ? "Todos los equipos" : "Todos los coaches"}</option>
           {club ? INITIAL_TEAMS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>) : GYM_COACHES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </Select>
         <div style={{ marginLeft: "auto", position: "relative" }}>
           <Search size={13} color="#CBD5E1" style={{ position: "absolute", left: 12, top: 11.5 }} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={club ? "Buscar atleta…" : "Buscar socio…"} style={{ width: 220, height: 36, border: "1px solid #E2E8F0", borderRadius: 9, padding: "0 12px 0 34px", fontSize: 12, outline: "none" }} />

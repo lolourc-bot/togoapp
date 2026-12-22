@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { toast } from "sonner";
 import { Plus, Trophy, X } from "@/components/togo/icons";
 import {
@@ -310,10 +311,10 @@ function MatchModal({ match, members, divisions, divOf, defaultDivision, default
           {divisions.length ? (
             <label style={{ display: "block", marginBottom: 14 }}>
               <span style={label}>División que jugó</span>
-              <select value={divisionId ?? ""} onChange={(e) => setDivisionId(e.target.value || null)} style={{ ...input, maxWidth: 220 }}>
+              <Select value={divisionId ?? ""} onChange={(e) => setDivisionId(e.target.value || null)} style={{ ...input, maxWidth: 220 }}>
                 <option value="">Toda la categoría</option>
                 {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              </Select>
             </label>
           ) : null}
           <div className="flex items-center" style={{ marginBottom: 8 }}>

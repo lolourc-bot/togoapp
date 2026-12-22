@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Select } from "@/components/togo/Dropdown";
 import { interleaveCircuits } from "@/lib/circuit-order";
 import { sessionTitle } from "@/lib/session-title";
 import { createPortal } from "react-dom";
@@ -327,7 +328,7 @@ export function SessionCard({
                   <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Repetir sesión</span>
                   <div className="flex items-center" style={{ gap: 6, fontSize: 12, color: "#374151" }}>
                     Cada
-                    <select
+                    <Select
                       value={every}
                       onChange={(e) => setEvery(Number(e.target.value))}
                       aria-label="Frecuencia"
@@ -335,7 +336,7 @@ export function SessionCard({
                     >
                       <option value={1}>semana</option>
                       <option value={2}>2 semanas</option>
-                    </select>
+                    </Select>
                   </div>
                   <div className="flex items-center" style={{ gap: 6, fontSize: 12, color: "#374151" }}>
                     durante
@@ -482,7 +483,7 @@ export function SessionCard({
       >
         {header}
         <div className="flex items-center" style={{ gap: 8, marginTop: 8 }}>
-          <select
+          <Select
             value={draft.status}
             onChange={(e) => setDraft({ ...draft, status: e.target.value as DaySession["status"] })}
             aria-label="Estado de la sesión"
@@ -491,7 +492,7 @@ export function SessionCard({
             <option value="draft">Borrador</option>
             <option value="published">Publicada</option>
             <option value="done">Completada</option>
-          </select>
+          </Select>
           {saved ? <span style={{ fontSize: 10, color: "#94A3B8" }}>Guardado</span> : null}
         </div>
         <div className="flex flex-col" style={{ marginTop: 10 }}>

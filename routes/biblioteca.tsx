@@ -19,7 +19,7 @@ import { NewExerciseModal, type NewExerciseInitial } from "@/components/togo/New
 import { VideoStill } from "@/components/togo/VideoStill";
 import { isUploadedVideo } from "@/lib/exercise-video-upload";
 import { LATERALITY_OPTIONS, equipmentChoices, patternChoices, youtubeThumbnail, youtubeEmbedUrl } from "@/lib/exercise-data";
-import { Dropdown } from "@/components/togo/Dropdown";
+import { Dropdown, Select } from "@/components/togo/Dropdown";
 import { getCoachId } from "@/lib/programs";
 import { fetchTogoVideos, type TogoVideo } from "@/lib/togo-videos";
 import {
@@ -93,7 +93,7 @@ function FilterSelect({
   value: string;
   onChange: (v: string) => void;
 }) {
-  // The app's own dropdown (a browser <select> doesn't show when sharing the screen).
+  // The app's own dropdown (a browser <Select> doesn't show when sharing the screen).
   return (
     <div style={{ width: 200, flexShrink: 0 }}>
       <Dropdown ariaLabel={label} value={value} options={options} onChange={onChange} display={value === options[0] ? label : value} height={40} fontSize={13} style={{ color: "#374151" }} />

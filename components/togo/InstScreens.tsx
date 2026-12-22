@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Select as AppSelect } from "@/components/togo/Dropdown";
 import { STRIPE_ENABLED } from "@/lib/payments-config";
 import {
   Search, Download, Plus, Calendar, MessageCircle, MoreHorizontal, X, Check, UserCheck, Users,
@@ -121,9 +122,9 @@ export function FChip({ on, onClick, children }: { on: boolean; onClick: () => v
 
 function Select({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: string[] }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} style={{ height: 32, border: "1px solid #E2E8F0", borderRadius: 20, padding: "0 12px", fontSize: 12, color: "#374151", background: "#FFF", cursor: "pointer" }}>
+    <AppSelect value={value} onChange={(e) => onChange(e.target.value)} style={{ height: 32, border: "1px solid #E2E8F0", borderRadius: 20, padding: "0 12px", fontSize: 12, color: "#374151", background: "#FFF", cursor: "pointer" }}>
       {options.map((o) => <option key={o}>{o}</option>)}
-    </select>
+    </AppSelect>
   );
 }
 
@@ -503,7 +504,7 @@ function AddMemberModal({ onClose, onAdd }: { onClose: () => void; onAdd: (p: Pe
       <NameFields f={n.f} set={n.set} />
       <Field label="Membresía"><ChipPicker options={["Mensual", "Trimestral", "Anual"] as const} value={plan} onChange={setPlan} /></Field>
       <Field label="Coach asignado (opcional)">
-        <select value={coach} onChange={(e) => setCoach(e.target.value)} style={inputStyle}>{["Sin asignar", ...GYM_COACHES].map((c) => <option key={c}>{c}</option>)}</select>
+        <AppSelect value={coach} onChange={(e) => setCoach(e.target.value)} style={inputStyle}>{["Sin asignar", ...GYM_COACHES].map((c) => <option key={c}>{c}</option>)}</AppSelect>
       </Field>
       <Field label="Fecha de inicio"><input type="date" style={inputStyle} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
       <InviteRow on={invite} setOn={setInvite} />
@@ -527,13 +528,13 @@ function AddAthleteModal({ onClose, onAdd }: { onClose: () => void; onAdd: (p: P
       <NameFields f={n.f} set={n.set} />
       <Field label="Fecha de nacimiento"><input type="date" style={inputStyle} value={birth} onChange={(e) => setBirth(e.target.value)} /></Field>
       <Field label="Equipo">
-        <select value={teamId} onChange={(e) => setTeamId(e.target.value)} style={inputStyle}>
+        <AppSelect value={teamId} onChange={(e) => setTeamId(e.target.value)} style={inputStyle}>
           <option value="">Sin equipo</option>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+        </AppSelect>
       </Field>
       <Field label="Entrenador">
-        <select value={coach} onChange={(e) => setCoach(e.target.value)} style={inputStyle}>{coachOpts.map((c) => <option key={c}>{c}</option>)}</select>
+        <AppSelect value={coach} onChange={(e) => setCoach(e.target.value)} style={inputStyle}>{coachOpts.map((c) => <option key={c}>{c}</option>)}</AppSelect>
       </Field>
       <Field label="Posición / Especialidad"><input style={inputStyle} placeholder="Ej. Defensor central" value={pos} onChange={(e) => setPos(e.target.value)} /></Field>
       <InviteRow on={invite} setOn={setInvite} />
@@ -773,10 +774,10 @@ function CreateTeamModal({ onClose, onCreate }: { onClose: () => void; onCreate:
       </Field>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Field label="Entrenador principal">
-          <select style={inputStyle} value={main} onChange={(e) => setMain(e.target.value)}><option value="">Elegir…</option>{CLUB_COACHES.map((c) => <option key={c}>{c}</option>)}</select>
+          <AppSelect style={inputStyle} value={main} onChange={(e) => setMain(e.target.value)}><option value="">Elegir…</option>{CLUB_COACHES.map((c) => <option key={c}>{c}</option>)}</AppSelect>
         </Field>
         <Field label="Entrenador asistente (opcional)">
-          <select style={inputStyle} value={asst} onChange={(e) => setAsst(e.target.value)}><option value="">Ninguno</option>{CLUB_COACHES.filter((c) => c !== main).map((c) => <option key={c}>{c}</option>)}</select>
+          <AppSelect style={inputStyle} value={asst} onChange={(e) => setAsst(e.target.value)}><option value="">Ninguno</option>{CLUB_COACHES.filter((c) => c !== main).map((c) => <option key={c}>{c}</option>)}</AppSelect>
         </Field>
       </div>
       <Field label={`Atletas${picked.length ? ` · ${picked.length} seleccionados` : ""}`}>
@@ -1188,7 +1189,7 @@ function BillingSection({ billing, setBilling, notify }: { billing: boolean; set
       {billing && (
         <>
           <Field label="Moneda">
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ ...inputStyle, width: 160 }}>{(STRIPE_ENABLED ? ["ARS", "USD", "BRL", "CLP"] : ["ARS"]).map((c) => <option key={c}>{c}</option>)}</select>
+            <AppSelect value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ ...inputStyle, width: 160 }}>{(STRIPE_ENABLED ? ["ARS", "USD", "BRL", "CLP"] : ["ARS"]).map((c) => <option key={c}>{c}</option>)}</AppSelect>
           </Field>
           <div>
             <div style={{ fontSize: 12, fontWeight: 500, color: "#374151", marginBottom: 6 }}>Precios de membresía</div>

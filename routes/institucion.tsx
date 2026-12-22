@@ -31,7 +31,7 @@ import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
 import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
 import { sendInvite } from "@/lib/invite-email";
 import { AccountSwitcher } from "@/components/togo/AccountSwitcher";
-import { Dropdown } from "@/components/togo/Dropdown";
+import { Dropdown, Select } from "@/components/togo/Dropdown";
 import { CashRegisterPanel, MovementModal } from "@/components/togo/CashRegister";
 import { addMovement, fetchPlans, fetchRegisters, openRegister, type GymPlan } from "@/lib/cash-register";
 import { ShiftsPanel } from "@/components/togo/GymShifts";
@@ -189,7 +189,7 @@ function CoachModal({ initial, institutionMode, onClose, onSave }: {
       </Field>
       {/* Preparador/a físico/a es cosa de clubes; en un gimnasio todos son entrenadores/as. */}
       <Field label={institutionMode === "club" ? "Rol" : "Se muestra como"}>
-        <select
+        <Select
           style={inputStyle}
           value={gender ? roleChoice : ""}
           onChange={(e) => {
@@ -207,7 +207,7 @@ function CoachModal({ initial, institutionMode, onClose, onSave }: {
               <option value="pf:f">Preparadora física</option>
             </>
           ) : null}
-        </select>
+        </Select>
         {institutionMode === "club" ? (
           <p style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 6, lineHeight: 1.5 }}>
             {role === "pf"
@@ -466,7 +466,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
               </div>
               {club ? null : <span style={{ fontSize: 12, color: "#374151" }}>{p.plan ?? "—"}</span>}
               {club ? (
-                <select
+                <Select
                   value={p.teamId ?? ""}
                   disabled={!canWrite}
                   onChange={(e) => assignTeam(p, e.target.value || null)}
@@ -474,11 +474,11 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
                 >
                   <option value="">Sin equipo</option>
                   {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
+                </Select>
               ) : null}
 {club ? null : (
               <>
-              <select
+              <Select
                 value={p.coachId ?? ""}
                 disabled={!canWrite}
                 onChange={(e) => assignCoach(p, e.target.value || null)}
@@ -486,7 +486,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
               >
                 <option value="">Sin asignar</option>
                 {coaches.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
-              </select>
+              </Select>
               <span>
                 <span style={{ background: p.status === "active" ? "#DCFCE7" : "#F1F5F9", color: p.status === "active" ? "#16A34A" : "#64748B", borderRadius: 20, padding: "2px 8px", fontSize: 10, fontWeight: 500 }}>
                   {p.status === "active" ? "Activo" : "Pausado"}
@@ -798,10 +798,10 @@ function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coach
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Field label="Entrenador/a (opcional)">
-          <select style={inputStyle} value={coachId} onChange={(e) => setCoachId(e.target.value)}>
+          <Select style={inputStyle} value={coachId} onChange={(e) => setCoachId(e.target.value)}>
             <option value="">Sin asignar</option>
             {coaches.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Sala / Espacio"><input style={inputStyle} value={room} onChange={(e) => setRoom(e.target.value)} /></Field>
       </div>
