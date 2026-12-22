@@ -210,8 +210,12 @@ export function Select({
   // A bare select (no box, e.g. the language picker in the header) stays bare.
   const bare = !style && /bg-transparent/.test(className ?? "");
   const s: React.CSSProperties = style ?? (bare ? { border: "none", background: "transparent", height: 30, fontSize: 14, padding: "0 4px", fontWeight: 500, color: "#011726" } : {});
-  const height = typeof s.height === "number" ? s.height : 40;
   const fontSize = typeof s.fontSize === "number" ? s.fontSize : 14;
+  const height = typeof s.height === "number" ? s.height : fontSize <= 12 ? 32 : fontSize <= 13 ? 36 : 40;
+  // Like the browser's select: as wide as its longest option when nothing sets the width.
+  const longest = Math.min(32, opts.reduce((m, o) => Math.max(m, o.label.length), placeholder.length));
+  const intrinsic = `calc(${(longest * 0.58).toFixed(1)}em + 40px)`;
+  const sized = s.width !== undefined || s.flex !== undefined;
   // Keep the select's own look (width, border, background…) on the button.
   const { appearance: _a, WebkitAppearance: _w, cursor: _c, ...btnStyle } = s as React.CSSProperties & { WebkitAppearance?: string };
   if (disabled) {
@@ -222,7 +226,7 @@ export function Select({
     );
   }
   return (
-    <span style={{ display: s.width === "100%" || s.flex !== undefined ? "block" : "inline-block", width: s.width ?? (s.flex !== undefined ? undefined : "auto"), flex: s.flex, maxWidth: s.maxWidth, minWidth: s.minWidth ?? 0 }}>
+    <span style={{ display: s.width === "100%" || s.flex !== undefined ? "block" : "inline-block", width: sized ? s.width : intrinsic, flex: s.flex, maxWidth: s.maxWidth ?? "100%", minWidth: s.minWidth ?? 0, fontSize, verticalAlign: "middle", marginTop: s.marginTop, marginBottom: s.marginBottom }}>
       <Dropdown
         {...(id ? { id } : {})}
         {...(ariaLabel ? { ariaLabel } : {})}
@@ -233,7 +237,7 @@ export function Select({
         onChange={(nv) => onChange?.({ target: { value: nv }, currentTarget: { value: nv } })}
         height={height}
         fontSize={fontSize}
-        style={{ ...btnStyle, width: "100%", height, flex: undefined, maxWidth: undefined }}
+        style={{ ...btnStyle, width: "100%", height, flex: undefined, maxWidth: undefined, minWidth: undefined, marginTop: undefined, marginBottom: undefined, color: current ? (btnStyle.color ?? "#111827") : "#94A3B8" }}
       />
     </span>
   );
