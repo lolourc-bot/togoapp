@@ -6,7 +6,7 @@ import { ImagePlus, Link as LinkIcon, Pencil, Play, Plus, Search, Trash2, X } fr
 import { Sidebar } from "@/components/togo/Sidebar";
 import { BrandLogo } from "@/components/togo/BrandLogo";
 import { VideoField } from "@/components/togo/VideoField";
-import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS } from "@/lib/exercise-data";
+import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices, patternChoices } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 import {
   fetchIsAdmin,
@@ -145,9 +145,10 @@ function AdminVideoModal({
                 value={pattern}
                 onChange={(e) => setPattern(e.target.value)}
                 style={{ ...inputStyle, color: pattern ? "#111827" : "#94A3B8", cursor: "pointer" }}
+                addLabel="Agregar patrón nuevo"
               >
-                <option value="">Seleccionar…</option>
-                {MOVEMENT_PATTERNS.filter((p) => p !== "Todos").map((p) => (
+                <option value="" disabled>Seleccionar…</option>
+                {patternChoices(pattern).map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
               </Select>
@@ -159,8 +160,9 @@ function AdminVideoModal({
                 value={equipment}
                 onChange={(e) => setEquipment(e.target.value)}
                 style={{ ...inputStyle, cursor: "pointer" }}
+                addLabel="Agregar equipamiento nuevo"
               >
-                {EQUIPMENT_OPTIONS.filter((e) => e !== "Todo").map((p) => (
+                {equipmentChoices(equipment).map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
               </Select>

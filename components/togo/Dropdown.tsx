@@ -49,10 +49,18 @@ export function Dropdown({
   const place = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
-    const below = window.innerHeight - r.bottom;
-    setRect({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 180), up: below < 280 && r.top > below });
+    // Always opens below what you clicked; the list scrolls inside if there isn't much room.
+    setRect({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 180), up: false });
   };
-  useLayoutEffect(() => { if (open) place(); }, [open]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    // Opens downwards always: if there's little room below, bring the field up first so the list fits.
+    const r = btn.current?.getBoundingClientRect();
+    if (r && window.innerHeight - r.bottom < 260) {
+      btn.current?.scrollIntoView({ block: "center" });
+      requestAnimationFrame(place);
+    } else place();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const outside = (e: MouseEvent) => { if (!btn.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node)) close(); };
@@ -105,9 +113,9 @@ export function Dropdown({
           role="listbox"
           style={{
             position: "fixed", left: Math.min(rect.left, window.innerWidth - rect.width - 8), width: rect.width, zIndex: 1000,
-            ...(rect.up ? { bottom: window.innerHeight - (btn.current?.getBoundingClientRect().top ?? 0) + 4 } : { top: rect.top }),
+            top: rect.top,
             background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, boxShadow: "0 12px 32px rgba(15,23,42,.14)",
-            padding: 4, display: "flex", flexDirection: "column", maxHeight: 300,
+            padding: 4, display: "flex", flexDirection: "column", maxHeight: Math.max(130, Math.min(320, window.innerHeight - rect.top - 12)),
           }}
         >
           {searchable ? (
@@ -184,7 +192,10 @@ export function Select({
   className,
   "aria-label": ariaLabel,
   title: _title,
+  addLabel,
 }: {
+  /** "+ {addLabel}": type a new value right in the list (patterns, equipment…). */
+  addLabel?: string;
   value?: string | number | null;
   onChange?: (e: { target: { value: string }; currentTarget: { value: string } }) => void;
   children?: React.ReactNode;
@@ -230,14 +241,15 @@ export function Select({
       <Dropdown
         {...(id ? { id } : {})}
         {...(ariaLabel ? { ariaLabel } : {})}
-        value={current ? v : ""}
-        display={current?.label ?? ""}
+        value={v}
+        display={current?.label ?? v}
         placeholder={placeholder}
         options={opts.filter((o) => !(o.disabled && o.value === "")).map((o) => ({ value: o.value, label: o.label }))}
         onChange={(nv) => onChange?.({ target: { value: nv }, currentTarget: { value: nv } })}
         height={height}
         fontSize={fontSize}
-        style={{ ...btnStyle, width: "100%", height, flex: undefined, maxWidth: undefined, minWidth: undefined, marginTop: undefined, marginBottom: undefined, color: current ? (btnStyle.color ?? "#111827") : "#94A3B8" }}
+        {...(addLabel ? { addLabel } : {})}
+        style={{ ...btnStyle, width: "100%", height, flex: undefined, maxWidth: undefined, minWidth: undefined, marginTop: undefined, marginBottom: undefined, color: current || v ? (btnStyle.color ?? "#111827") : "#94A3B8" }}
       />
     </span>
   );

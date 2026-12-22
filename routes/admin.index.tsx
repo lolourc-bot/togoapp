@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Pencil, Plus, Search, Trash2, X } from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { supabase } from "@/lib/supabase";
-import { LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices, youtubeThumbnail } from "@/lib/exercise-data";
+import { LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices, patternChoices, youtubeThumbnail } from "@/lib/exercise-data";
 import {
   adminDeleteExercise,
   adminListCoaches,
@@ -414,15 +414,17 @@ function ExerciseModal({ initial, where, onClose, onSave }: {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div className="flex flex-col" style={{ gap: 6 }}>
             <label style={label} htmlFor="ax-pattern">Patrón de movimiento</label>
-            <Select id="ax-pattern" value={ex.pattern} onChange={set("pattern")} style={{ ...input, cursor: "pointer" }}>
-              <option value="">Seleccionar…</option>
-              {MOVEMENT_PATTERNS.filter((p) => p !== "Todos").map((p) => <option key={p} value={p}>{p}</option>)}
+            <Select id="ax-pattern" value={ex.pattern} onChange={set("pattern")} style={{ ...input, cursor: "pointer" }} addLabel="Agregar patrón nuevo">
+              <option value="" disabled>Seleccionar…</option>
+              {patternChoices(ex.pattern).map((p) => <option key={p} value={p}>{p}</option>)}
             </Select>
           </div>
           <div className="flex flex-col" style={{ gap: 6 }}>
             <label style={label} htmlFor="ax-eq">Equipamiento</label>
-            <input id="ax-eq" list="ax-eq-options" value={ex.equipment} onChange={set("equipment")} placeholder="Elegí o escribí uno" style={input} />
-            <datalist id="ax-eq-options">{equipmentChoices().map((e) => <option key={e} value={e} />)}</datalist>
+            <Select id="ax-eq" value={ex.equipment} onChange={set("equipment")} style={input} addLabel="Agregar equipamiento nuevo">
+              <option value="" disabled>Elegí uno</option>
+              {equipmentChoices(ex.equipment).map((e) => <option key={e} value={e}>{e}</option>)}
+            </Select>
           </div>
         </div>
         <div className="flex flex-col" style={{ gap: 6 }}>
@@ -472,6 +474,9 @@ function ReviewTab() {
   }, []);
 
   const all = list ?? [];
+  // Lists A→Z, with the patterns / equipment already in use (also the ones added here).
+  const patternOpts = patternChoices(...all.map((e) => e.pattern));
+  const equipOpts = equipmentChoices(...all.map((e) => e.equipment));
   const incomplete = (e: AdminExercise) => !e.pattern || !e.equipment || !e.laterality;
   const reviewed = all.filter((e) => e.reviewedAt).length;
   const noPattern = all.filter((e) => !e.pattern).length;
@@ -536,7 +541,7 @@ function ReviewTab() {
         <Select aria-label="Filtrar por patrón" value={pattern} onChange={(e) => setPattern(e.target.value)} style={{ ...input, width: 200, height: 34, cursor: "pointer" }}>
           <option value="">Todos los patrones</option>
           <option value="__none">Sin patrón</option>
-          {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
+          {patternOpts.map((p) => <option key={p} value={p}>{p}</option>)}
         </Select>
         <div className="flex items-center" style={{ ...card, height: 34, padding: "0 10px", gap: 6, minWidth: 200, flex: 1, maxWidth: 320 }}>
           <Search size={14} color="#94A3B8" />
@@ -545,7 +550,6 @@ function ReviewTab() {
         </div>
       </div>
 
-      <datalist id="rv-eq-options">{equipmentChoices().map((e) => <option key={e} value={e} />)}</datalist>
 
       <div style={{ ...card, overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 920 }}>
@@ -582,18 +586,18 @@ function ReviewTab() {
                       style={{ ...input, height: 34, border: "1px solid transparent", background: "transparent", fontWeight: 500 }} />
                   </td>
                   <td style={{ padding: "6px" }}>
-                    <Select aria-label="Patrón" value={e.pattern} onChange={(ev) => void apply([e.id], { pattern: ev.target.value })}
+                    <Select aria-label="Patrón" value={e.pattern} onChange={(ev) => void apply([e.id], { pattern: ev.target.value })} addLabel="Agregar patrón nuevo"
                       style={{ ...input, height: 34, cursor: "pointer", borderColor: e.pattern ? "#E2E8F0" : "#FDBA74", background: e.pattern ? "#FFFFFF" : "#FFF7ED" }}>
-                      <option value="">Sin patrón</option>
-                      {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
+                      <option value="" disabled>Sin patrón</option>
+                      {patternOpts.map((p) => <option key={p} value={p}>{p}</option>)}
                     </Select>
                   </td>
                   <td style={{ padding: "6px" }}>
-                    <input aria-label="Equipamiento" list="rv-eq-options" defaultValue={e.equipment} key={e.id + e.equipment}
-                      onFocus={(ev) => ev.currentTarget.select()}
-                      onBlur={(ev) => { const v = ev.target.value.trim(); if (v !== e.equipment) void apply([e.id], { equipment: v }); }}
-                      placeholder="Sin equipamiento"
-                      style={{ ...input, height: 34, borderColor: e.equipment ? "#E2E8F0" : "#FDBA74", background: e.equipment ? "#FFFFFF" : "#FFF7ED" }} />
+                    <Select aria-label="Equipamiento" value={e.equipment} onChange={(ev) => { if (ev.target.value !== e.equipment) void apply([e.id], { equipment: ev.target.value }); }} addLabel="Agregar equipamiento nuevo"
+                      style={{ ...input, height: 34, cursor: "pointer", borderColor: e.equipment ? "#E2E8F0" : "#FDBA74", background: e.equipment ? "#FFFFFF" : "#FFF7ED" }}>
+                      <option value="" disabled>Sin equipamiento</option>
+                      {equipOpts.map((q) => <option key={q} value={q}>{q}</option>)}
+                    </Select>
                   </td>
                   <td style={{ padding: "6px" }}>
                     <div className="flex" style={{ gap: 4 }}>
@@ -635,11 +639,14 @@ function ReviewTab() {
       {sel.size > 0 ? (
         <div className="flex items-center" style={{ position: "sticky", bottom: 16, gap: 10, flexWrap: "wrap", padding: "12px 14px", borderRadius: 14, background: "#011726", color: "#FFFFFF", boxShadow: "0 10px 30px rgba(1,23,38,.25)" }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>{sel.size} elegidos</span>
-          <Select aria-label="Patrón para los elegidos" value={bulk.pattern} onChange={(e) => setBulk((b) => ({ ...b, pattern: e.target.value }))} style={{ ...input, width: 170, height: 34 }}>
-            <option value="">Patrón…</option>
-            {PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
+          <Select aria-label="Patrón para los elegidos" value={bulk.pattern} onChange={(e) => setBulk((b) => ({ ...b, pattern: e.target.value }))} style={{ ...input, width: 170, height: 34 }} addLabel="Agregar patrón nuevo">
+            <option value="" disabled>Patrón…</option>
+            {patternOpts.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
-          <input aria-label="Equipamiento para los elegidos" list="rv-eq-options" placeholder="Equipamiento…" value={bulk.equipment} onChange={(e) => setBulk((b) => ({ ...b, equipment: e.target.value }))} style={{ ...input, width: 170, height: 34 }} />
+          <Select aria-label="Equipamiento para los elegidos" value={bulk.equipment} onChange={(e) => setBulk((b) => ({ ...b, equipment: e.target.value }))} style={{ ...input, width: 190, height: 34 }} addLabel="Agregar equipamiento nuevo">
+            <option value="" disabled>Equipamiento…</option>
+            {equipOpts.map((q) => <option key={q} value={q}>{q}</option>)}
+          </Select>
           <Select aria-label="Lateralidad para los elegidos" value={bulk.laterality} onChange={(e) => setBulk((b) => ({ ...b, laterality: e.target.value }))} style={{ ...input, width: 140, height: 34 }}>
             <option value="">Lateralidad…</option>
             {SIDES.map((l) => <option key={l} value={l}>{l}</option>)}

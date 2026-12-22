@@ -72,23 +72,28 @@ export const COACH_BADGE = "Pablo R.";
 export const sourceLabel = (source: LibraryExercise["source"]) =>
   source === "TOGO" ? "TOGO" : COACH_BADGE;
 
+const byNameEs = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
+
+/** Patterns A→Z ("Todos" first, for the filters). */
 export const MOVEMENT_PATTERNS = [
   "Todos",
-  "Core",
-  "Sentadilla",
-  "Estocada",
-  "Bisagra",
-  "Empuje vertical",
-  "Empuje horizontal",
-  "Tracción vertical",
-  "Tracción horizontal",
-  "Isométricos",
-  "Pliométricos",
-  "DLO",
-  "Movilidad",
-  "Mixto",
-  "Auxiliar MMSS",
-  "Auxiliar MMII",
+  ...[
+    "Auxiliar MMII",
+    "Auxiliar MMSS",
+    "Bisagra",
+    "Core",
+    "DLO",
+    "Empuje horizontal",
+    "Empuje vertical",
+    "Estocada",
+    "Isométricos",
+    "Mixto",
+    "Movilidad",
+    "Pliométricos",
+    "Sentadilla",
+    "Tracción horizontal",
+    "Tracción vertical",
+  ].sort(byNameEs),
 ];
 
 const byName = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
@@ -128,11 +133,11 @@ export const equipmentChoices = (...extra: (string | null | undefined)[]) => {
 /** Patterns for a form: the list above plus the coach's own ones in use. */
 export const patternChoices = (...extra: (string | null | undefined)[]) => {
   const base = MOVEMENT_PATTERNS.filter((p) => p !== "Todos");
-  const more = [...new Set(extra.filter((p): p is string => !!p && !base.includes(p)))].sort(byName);
-  return [...base, ...more];
+  const more = [...new Set(extra.filter((p): p is string => !!p && !base.includes(p)))];
+  return [...base, ...more].sort(byName);
 };
 
-export const LATERALITY_OPTIONS = ["Todos", "Bilateral", "Unilateral", "No especificar"];
+export const LATERALITY_OPTIONS = ["Todos", "Bilateral", "No especificar", "Unilateral"];
 
 /** Real exercise picker list: TOGO's catalog + the coach's own library (same content as /biblioteca). */
 /** TOGO's shared library only (readable without signing in): used by the landing's try-it editor. */
@@ -175,21 +180,7 @@ export async function fetchLibraryExercises(coachId: string): Promise<LibraryExe
   return [...ownItems, ...togoItems];
 }
 
-export const PICKER_PATTERN_CHIPS = [
-  "Todos",
-  "Sentadilla",
-  "Bisagra",
-  "Empuje horizontal",
-  "Empuje vertical",
-  "Tracción horizontal",
-  "Tracción vertical",
-  "Core",
-  "Estocada",
-  "Movilidad",
-  "Mixto",
-  "Auxiliar MMSS",
-  "Auxiliar MMII",
-];
+export const PICKER_PATTERN_CHIPS = MOVEMENT_PATTERNS;
 
 export async function createLibraryExercise(
   coachId: string,
