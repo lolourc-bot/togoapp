@@ -552,7 +552,7 @@ function ReviewTab() {
 
 
       <div style={{ ...card, overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 920 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 1040 }}>
           <thead>
             <tr style={{ textAlign: "left", background: "#F8FAFC" }}>
               <th style={{ padding: "8px 10px", width: 32 }}>
@@ -563,7 +563,7 @@ function ReviewTab() {
               <th style={{ padding: "8px 6px" }}>Ejercicio</th>
               <th style={{ padding: "8px 6px", width: 190 }}>Patrón</th>
               <th style={{ padding: "8px 6px", width: 170 }}>Equipamiento</th>
-              <th style={{ padding: "8px 6px", width: 170 }}>Lateralidad</th>
+              <th style={{ padding: "8px 6px", width: 290 }}>Lateralidad</th>
               <th style={{ padding: "8px 10px", width: 60 }}>OK</th>
             </tr>
           </thead>
@@ -603,7 +603,7 @@ function ReviewTab() {
                     <div className="flex" style={{ gap: 4 }}>
                       {SIDES.map((l) => (
                         <button key={l} type="button" onClick={() => void apply([e.id], { laterality: l })}
-                          style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer",
+                          style={{ height: 30, padding: "0 9px", borderRadius: 8, fontSize: 11.5, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0,
                             border: e.laterality === l ? "1px solid #0272B7" : "1px solid #E2E8F0", background: e.laterality === l ? "#E8F3FA" : "#FFFFFF", color: e.laterality === l ? "#0272B7" : "#64748B" }}>
                           {l}
                         </button>

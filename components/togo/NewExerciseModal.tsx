@@ -70,6 +70,7 @@ function Chip({
         borderRadius: 8,
         padding: "7px 14px",
         fontSize: 13,
+        whiteSpace: "nowrap",
         color: selected ? "#FFFFFF" : "#374151",
         backgroundColor: selected ? "#111827" : "#FFFFFF",
         cursor: "pointer",
