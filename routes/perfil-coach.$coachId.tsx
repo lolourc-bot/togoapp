@@ -271,7 +271,7 @@ function CoachProfile() {
 
   if (loading) {
     return isOwner
-      ? <div style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}><Sidebar active="Marketplace" /><div /></div>
+      ? <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", minHeight: "100vh" }}><Sidebar active="Marketplace" /><div /></div>
       : <PhoneFrame><div className="flex flex-1" /></PhoneFrame>;
   }
 
@@ -282,7 +282,7 @@ function CoachProfile() {
     };
     const initials = c.name.split(" ").map((p) => p[0]).join("");
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", minHeight: "100vh" }}>
         <Sidebar active="Marketplace" />
         <div className="flex min-h-screen flex-col">
           <TopBar title="Mi perfil público" />

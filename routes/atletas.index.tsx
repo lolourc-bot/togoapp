@@ -179,7 +179,7 @@ function AtletasPage() {
   };
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", minHeight: "100vh" }}>
       <Sidebar active="Atletas" />
       <div className="flex min-h-screen flex-col">
         <TopBar title="Atletas" />
@@ -191,8 +191,8 @@ function AtletasPage() {
               <h1 className="text-xl font-semibold text-foreground">{coachKind === "independent" ? "Mis atletas" : "Mis jugadores"}</h1>
               <p className="text-sm text-muted-foreground mt-1">{filtered.length} atleta{filtered.length !== 1 ? "s" : ""}</p>
             </div>
-            {/* Gym/club coaches work with the institution's players: they're added by the institution (or the team's head coach). */}
-            {coachKind === "independent" ? (
+            {/* Every coach can invite their own athletes, also one who trains at a gym or club (their players come from the institution). */}
+            {(
               <div className="flex items-center gap-2">
                 <button onClick={() => setShowForm(true)}
                   className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white"
@@ -200,7 +200,7 @@ function AtletasPage() {
                   <Plus size={16} /> Invitar atleta
                 </button>
               </div>
-            ) : null}
+            )}
           </div>
 
           {/* Filtro por estado */}

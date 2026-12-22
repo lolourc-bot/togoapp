@@ -31,12 +31,13 @@ import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
 import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
 import { sendInvite } from "@/lib/invite-email";
 import { AccountSwitcher } from "@/components/togo/AccountSwitcher";
+import { Dropdown } from "@/components/togo/Dropdown";
 import { CashRegisterPanel, MovementModal } from "@/components/togo/CashRegister";
-import { addMovement, fetchRegisters, openRegister } from "@/lib/cash-register";
+import { addMovement, fetchPlans, fetchRegisters, openRegister, type GymPlan } from "@/lib/cash-register";
 import { ShiftsPanel } from "@/components/togo/GymShifts";
 import { fetchInstitutionMembers, createInstitutionMember, updateInstitutionMember, deleteInstitutionMember, type InstitutionMember } from "@/lib/institution-members";
 import { fetchInstitutionTeams, createInstitutionTeam, updateInstitutionTeam, deleteInstitutionTeam, type InstitutionTeam } from "@/lib/institution-teams";
-import { fetchInstitutionClasses, createInstitutionClasses, updateInstitutionClass, deleteInstitutionClass, type InstitutionClass, type ClassInput } from "@/lib/institution-classes";
+import { fetchInstitutionClasses, createInstitutionClasses, updateInstitutionClass, createClassSeries, updateClassSeries, deleteClasses, extendClassSeries, type InstitutionClass, type ClassInput } from "@/lib/institution-classes";
 import {
   fetchClassBookings, createClassBooking, updateClassBooking, deleteClassBooking, markAllPresent, fetchBookingCountsForClasses, type ClassBooking,
 } from "@/lib/institution-class-bookings";
@@ -328,11 +329,13 @@ function CoachesPanel({ institutionId, institutionMode, notify, goToSuscripcion,
   );
 }
 
-function MemberModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose: () => void; onSave: (input: { fullName: string; email: string | null; plan: string | null }) => Promise<void> }) {
+function MemberModal({ mode, plans = [], onClose, onSave }: { mode: InstitutionMode; plans?: string[]; onClose: () => void; onSave: (input: { fullName: string; email: string | null; plan: string | null }) => Promise<void> }) {
   const club = mode === "club";
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [plan, setPlan] = useState("Mensual");
+  // The gym's own plans ("Abonos" in Caja) when it has them.
+  const planOptions = plans.length ? plans : ["Mensual", "Trimestral", "Anual"];
+  const [plan, setPlan] = useState(planOptions[0]!);
   const [saving, setSaving] = useState(false);
   // En el club el mail es obligatorio: con él el jugador entra a la app y queda conectado con sus entrenadores.
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -361,10 +364,8 @@ function MemberModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose
         </Field>
       )}
       {club ? null : (
-        <Field label="Plan">
-          <select style={inputStyle} value={plan} onChange={(e) => setPlan(e.target.value)}>
-            <option>Mensual</option><option>Trimestral</option><option>Anual</option>
-          </select>
+        <Field label={plans.length ? "Abono" : "Plan"}>
+          <Dropdown value={plan} options={planOptions} onChange={setPlan} />
         </Field>
       )}
     </Modal>
@@ -375,6 +376,8 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
   const [injuryFor, setInjuryFor] = useState<{ id: string; name: string } | null>(null);
   const [nutritionFor, setNutritionFor] = useState<{ id: string; name: string } | null>(null);
   const [chargeFor, setChargeFor] = useState<InstitutionMember | null>(null);
+  const [gymPlans, setGymPlans] = useState<GymPlan[]>([]);
+  useEffect(() => { if (mode === "gym") fetchPlans(institutionId).then(setGymPlans).catch(() => {}); }, [institutionId, mode]);
   const club = mode === "club";
   const noun = club ? "atleta" : "socio";
   const [members, setMembers] = useState<InstitutionMember[]>([]);
@@ -512,7 +515,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
       </div>
 
       {adding ? (
-        <MemberModal mode={mode} onClose={() => setAdding(false)} onSave={async (input) => {
+        <MemberModal mode={mode} plans={gymPlans.filter((p) => p.active).map((p) => p.name)} onClose={() => setAdding(false)} onSave={async (input) => {
           const created = await createInstitutionMember(institutionId, input);
           resyncInstitutionBilling(institutionId, mode);
           // Gyms: offer to record the fee in the cash register right away.
@@ -528,6 +531,7 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
           kind="sale"
           members={members}
           presetMember={chargeFor}
+          plans={gymPlans.filter((p) => p.active)}
           note={`¿Cobraste el abono de ${chargeFor.fullName}? Si lo cobraste, cargalo acá y entra en la caja del día. Si no, tocá Cancelar.`}
           onClose={() => setChargeFor(null)}
           onSave={async (m) => {
@@ -724,9 +728,12 @@ function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 }
 
-function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coaches: InstitutionCoach[]; initial: InstitutionClass | null; siblings?: number; onClose: () => void; onSave: (inputs: ClassInput[], applyToSiblings: boolean) => Promise<void> }) {
+type SeriesPlan = { base: Omit<ClassInput, "date">; weekdays: number[]; startDate: string; until: string | null };
+
+function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coaches: InstitutionCoach[]; initial: InstitutionClass | null; siblings?: number; onClose: () => void; onSave: (inputs: ClassInput[], applyToSiblings: boolean, series?: SeriesPlan) => Promise<void> }) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [classType, setClassType] = useState<ClassType>((initial?.classType as ClassType) ?? "CrossFit");
+  const [classType, setClassType] = useState<string>(initial?.classType ?? "CrossFit");
+  const [customType, setCustomType] = useState<string | null>(initial?.classType && !(initial.classType in CLASS_TYPES) ? initial.classType : null);
   const [coachId, setCoachId] = useState(initial?.coachId ?? "");
   const [room, setRoom] = useState(initial?.room ?? "");
   const [date, setDate] = useState(initial?.date ?? iso(new Date()));
@@ -738,6 +745,7 @@ function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coach
   const [repeat, setRepeat] = useState(false);
   const [repeatDays, setRepeatDays] = useState<number[]>([]);
   const [weeks, setWeeks] = useState(4);
+  const [forever, setForever] = useState(false);
   const [applyAll, setApplyAll] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -751,11 +759,15 @@ function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coach
     let dates = [date];
     if (repeat && repeatDays.length) {
       const s = new Date(date + "T00:00");
-      const limit = addDays(s, weeks * 7 - 1);
+      const limit = addDays(s, (forever ? 8 : weeks) * 7 - 1);
       dates = [];
       for (let d = new Date(s); d <= limit; d.setDate(d.getDate() + 1)) {
         if (repeatDays.includes((d.getDay() + 6) % 7)) dates.push(iso(d));
       }
+      // A repeating class is saved as a series: it can be deleted or changed one by one or all together.
+      const until = forever ? null : iso(addDays(s, weeks * 7 - 1));
+      await onSave(dates.map((d) => ({ ...base, date: d })), false, { base, weekdays: repeatDays.map((i) => i + 1), startDate: date, until });
+      return;
     }
     await onSave(dates.map((d) => ({ ...base, date: d })), false);
   };
@@ -765,13 +777,24 @@ function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coach
       title={initial ? "Editar clase" : "Nueva clase"}
       width={520}
       onClose={onClose}
-      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!name.trim() || saving} onOk={save} />}
+      footer={<ModalFooter onCancel={onClose} ok={saving ? "Guardando…" : "Guardar"} disabled={!name.trim() || !classType.trim() || saving} onOk={save} />}
     >
       <Field label="Nombre de la clase"><input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. CrossFit Avanzado" /></Field>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {(Object.keys(CLASS_TYPES) as ClassType[]).map((t) => (
-          <button key={t} onClick={() => setClassType(t)} style={{ border: `1px solid ${classType === t ? CLASS_TYPES[t] : "#E2E8F0"}`, borderRadius: 8, padding: "6px 12px", fontSize: 12, background: classType === t ? CLASS_TYPES[t] : "#FFF", color: classType === t ? "#FFF" : "#374151", cursor: "pointer" }}>{t}</button>
+          <button key={t} onClick={() => { setClassType(t); setCustomType(null); }} style={{ border: `1px solid ${classType === t && customType === null ? CLASS_TYPES[t] : "#E2E8F0"}`, borderRadius: 8, padding: "6px 12px", fontSize: 12, background: classType === t && customType === null ? CLASS_TYPES[t] : "#FFF", color: classType === t && customType === null ? "#FFF" : "#374151", cursor: "pointer" }}>{t}</button>
         ))}
+        {customType === null ? (
+          <button type="button" onClick={() => { setCustomType(""); setClassType(""); }} style={{ border: "1px dashed #94A3B8", borderRadius: 8, padding: "6px 12px", fontSize: 12, background: "#FFF", color: "#0272B7", fontWeight: 600, cursor: "pointer" }}>+ Otro tipo</button>
+        ) : (
+          <input
+            autoFocus
+            value={customType}
+            onChange={(e) => { setCustomType(e.target.value); setClassType(e.target.value.trim()); }}
+            placeholder="Ej. Funcional, Boxeo"
+            style={{ ...inputStyle, width: 180, height: 32, fontSize: 12, borderColor: classTypeColor(customType) }}
+          />
+        )}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <Field label="Entrenador/a (opcional)">
@@ -811,11 +834,14 @@ function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coach
                 <input type="number" min={1} max={52} style={{ ...inputStyle, width: 70, height: 34 }} value={weeks} onChange={(e) => setWeeks(Math.max(1, Math.min(52, Number(e.target.value) || 1)))} />
                 <span style={{ fontSize: 12, color: "#374151" }}>semanas</span>
                 {[4, 12, 24].map((w) => (
-                  <button key={w} type="button" onClick={() => setWeeks(w)} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, border: weeks === w ? "none" : "1px solid #E2E8F0", background: weeks === w ? "#111827" : "#FFF", color: weeks === w ? "#FFF" : "#374151", cursor: "pointer" }}>{w}</button>
+                  <button key={w} type="button" onClick={() => { setWeeks(w); setForever(false); }} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, border: weeks === w && !forever ? "none" : "1px solid #E2E8F0", background: weeks === w && !forever ? "#111827" : "#FFF", color: weeks === w && !forever ? "#FFF" : "#374151", cursor: "pointer" }}>{w}</button>
                 ))}
-                <button type="button" onClick={() => setWeeks(52)} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: weeks === 52 ? "none" : "1px solid #E2E8F0", background: weeks === 52 ? "#111827" : "#FFF", color: weeks === 52 ? "#FFF" : "#374151", cursor: "pointer" }}>Todo el año</button>
+                <button type="button" onClick={() => { setWeeks(52); setForever(false); }} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: weeks === 52 && !forever ? "none" : "1px solid #E2E8F0", background: weeks === 52 && !forever ? "#111827" : "#FFF", color: weeks === 52 && !forever ? "#FFF" : "#374151", cursor: "pointer" }}>Todo el año</button>
+                <button type="button" onClick={() => setForever((v) => !v)} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: forever ? "none" : "1px solid #E2E8F0", background: forever ? "#111827" : "#FFF", color: forever ? "#FFF" : "#374151", cursor: "pointer" }}>Indefinidamente</button>
               </div>
-              {repeatDays.length ? (
+              {repeatDays.length && forever ? (
+                <span style={{ fontSize: 11, color: "#94A3B8" }}>Se repite hasta nuevo aviso. Las clases se van creando solas unas semanas para adelante; la podés cortar cuando quieras borrando "esta y las siguientes".</span>
+              ) : repeatDays.length ? (
                 <span style={{ fontSize: 11, color: "#94A3B8" }}>
                   Se crean {(() => { const s0 = new Date(date + "T00:00"); let n = 0; for (let k = 0; k < weeks * 7; k++) { const d = addDays(s0, k); if (repeatDays.includes((d.getDay() + 6) % 7)) n++; } return n; })()} clases, hasta el {(() => { const e = addDays(new Date(date + "T00:00"), weeks * 7 - 1); return e.toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }); })()}.
                 </span>
@@ -843,8 +869,8 @@ function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coach
   );
 }
 
-function ClassDetailPanel({ cls, members, onClose, onEdit, onCancelClass, notify, canWrite }: {
-  cls: InstitutionClass; members: InstitutionMember[]; onClose: () => void; onEdit: () => void; onCancelClass: () => void; notify: (m: string) => void; canWrite: boolean;
+function ClassDetailPanel({ cls, members, following = 0, onClose, onEdit, onCancelClass, notify, canWrite }: {
+  cls: InstitutionClass; members: InstitutionMember[]; following?: number; onClose: () => void; onEdit: () => void; onCancelClass: (scope: "one" | "following" | "all") => void; notify: (m: string) => void; canWrite: boolean;
 }) {
   const [bookings, setBookings] = useState<ClassBooking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -924,14 +950,18 @@ function ClassDetailPanel({ cls, members, onClose, onEdit, onCancelClass, notify
       <div style={{ padding: "14px 20px", borderTop: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 8 }}>
         <button onClick={() => markAllPresent(cls.id).then(() => { notify("Asistencia marcada para todos"); load(); })} style={{ ...outlineBtn, justifyContent: "center" }}><CheckSquare size={12} style={{ marginRight: 6 }} />Marcar asistencia masiva</button>
         {confirmCancel ? (
-          <div style={{ fontSize: 12, color: "#374151", textAlign: "center" }}>
-            ¿Cancelar esta clase? Se eliminarán las {confirmed.length} reservas.
-            <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 6 }}>
-              <button onClick={() => setConfirmCancel(false)} style={{ fontSize: 12, color: "#94A3B8" }}>No</button>
-              <button onClick={onCancelClass} style={{ fontSize: 12, color: "#EF4444", fontWeight: 600 }}>Sí, cancelar</button>
-            </div>
+          <div style={{ fontSize: 12, color: "#374151", display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={{ textAlign: "center", fontWeight: 600 }}>{following > 0 || cls.seriesId ? "Borrar clase que se repite" : "¿Borrar esta clase?"}</span>
+            {confirmed.length ? <span style={{ textAlign: "center", color: "#94A3B8" }}>Se cancelan sus {confirmed.length} reservas.</span> : null}
+            {(following > 0 || cls.seriesId
+              ? [["one", "Solo esta clase"], ["following", `Esta y las siguientes${following ? ` (${following + 1})` : ""}`], ...(cls.seriesId ? [["all", "Todas las de la serie"]] : [])]
+              : [["one", "Sí, borrarla"]]
+            ).map(([k, l]) => (
+              <button key={k} onClick={() => onCancelClass(k as "one" | "following" | "all")} style={{ height: 32, borderRadius: 8, border: "1px solid #FECACA", background: "#FFF", fontSize: 12, color: "#B91C1C", fontWeight: 600, cursor: "pointer" }}>{l}</button>
+            ))}
+            <button onClick={() => setConfirmCancel(false)} style={{ fontSize: 12, color: "#94A3B8" }}>No borrar</button>
           </div>
-        ) : canWrite ? <button onClick={() => setConfirmCancel(true)} style={{ fontSize: 12, color: "#EF4444", textAlign: "center" }}>Cancelar clase</button> : null}
+        ) : canWrite ? <button onClick={() => setConfirmCancel(true)} style={{ fontSize: 12, color: "#EF4444", textAlign: "center" }}>Borrar clase</button> : null}
       </div>
     </aside>
   );
@@ -948,13 +978,15 @@ function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: stri
   const [day, setDay] = useState(() => iso(new Date()));
   const [openId, setOpenId] = useState<string | null>(null);
   const [modal, setModal] = useState<"new" | InstitutionClass | null>(null);
-  /** The later repeats of a class: same name, weekday and start time, on a later date. */
+  /** The later repeats of a class: its series, or (older classes) same name, weekday and start time, on a later date. */
   const siblingsOf = (c: InstitutionClass) => {
+    if (c.seriesId) return classes.filter((x) => x.seriesId === c.seriesId && x.date > c.date);
     const wd = new Date(c.date + "T12:00").getDay();
     return classes.filter((x) => x.id !== c.id && x.date > c.date && x.name === c.name && x.start === c.start && new Date(x.date + "T12:00").getDay() === wd);
   };
 
-  const load = () => fetchInstitutionClasses(institutionId).then(async (cl) => {
+  // Indefinite series create their next weeks of classes first.
+  const load = () => extendClassSeries(institutionId).then(() => fetchInstitutionClasses(institutionId)).then(async (cl) => {
     setClasses(cl);
     setCounts(await fetchBookingCountsForClasses(cl.map((c) => c.id)));
     setLoading(false);
@@ -1089,8 +1121,18 @@ function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: stri
       {open ? (
         <ClassDetailPanel
           cls={open} members={members} onClose={() => setOpenId(null)} onEdit={() => setModal(open)} notify={notify} canWrite={canWrite}
-          onCancelClass={() => deleteClassFromGoogleCalendar({ data: { institutionId, classId: open.id } }).catch(() => {}).then(() =>
-            deleteInstitutionClass(open.id)).then(() => { notify("Clase cancelada"); setOpenId(null); load(); })}
+          following={siblingsOf(open).length}
+          onCancelClass={async (scope) => {
+            try {
+              const ids = await deleteClasses(open, scope, siblingsOf(open));
+              void (async () => { for (const id of ids) await deleteClassFromGoogleCalendar({ data: { institutionId, classId: id } }).catch(() => {}); })();
+              notify(ids.length > 1 ? `${ids.length} clases borradas` : "Clase borrada");
+            } catch {
+              notify("No se pudo borrar");
+            }
+            setOpenId(null);
+            void load();
+          }}
         />
       ) : null}
 
@@ -1100,7 +1142,19 @@ function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: stri
           initial={modal === "new" ? null : modal}
           siblings={modal === "new" ? 0 : siblingsOf(modal).length}
           onClose={() => setModal(null)}
-          onSave={async (inputs, applyToSiblings) => {
+          onSave={async (inputs, applyToSiblings, series) => {
+            if (modal === "new" && series) {
+              try {
+                await createClassSeries(institutionId, series.base, series.weekdays, series.startDate, series.until);
+                notify(series.until ? "Clases creadas" : "Clase creada: se repite hasta nuevo aviso");
+                setModal(null);
+                void load();
+                return;
+              } catch (e) {
+                if (!series.until) { notify(e instanceof Error ? e.message : "No se pudo crear"); return; }
+                // Without the series table yet: create the dates directly, as before.
+              }
+            }
             if (modal === "new") {
               const created = await createInstitutionClasses(institutionId, inputs);
               notify(inputs.length > 1 ? `${inputs.length} clases creadas` : "Clase creada");
@@ -1110,6 +1164,7 @@ function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: stri
               const input = inputs[0]!;
               await updateInstitutionClass(modal.id, input);
               syncClassToGoogleCalendar({ data: { institutionId, classId: modal.id } }).catch(() => {});
+              if (applyToSiblings && modal.seriesId) { const { date: _d, ...base } = input; void updateClassSeries(modal.seriesId, base); }
               if (applyToSiblings) {
                 // Same change on the following repeats; a new day moves each of them by the same number of days.
                 const shift = Math.round((new Date(input.date + "T12:00").getTime() - new Date(modal.date + "T12:00").getTime()) / 86_400_000);

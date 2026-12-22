@@ -61,7 +61,7 @@ function MarketplaceCoachPanel() {
     : purchases.filter((p) => p.status === filter);
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", minHeight: "100vh" }}>
       <Sidebar active="Marketplace" />
       <div className="flex min-h-screen flex-col">
         <TopBar title="Marketplace" />

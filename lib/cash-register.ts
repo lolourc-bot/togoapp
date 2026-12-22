@@ -29,10 +29,13 @@ export type CashMovement = {
   description: string;
   memberId: string | null;
   createdAt: string;
+  /** Receipt number (migration 0085); null before it runs. */
+  receiptNo: number | null;
+  planId: string | null;
 };
 
 type RegisterRow = { id: string; number: number; opened_at: string; opening_cash: number | string; closed_at: string | null; counted_cash: number | string | null; notes: string | null };
-type MovementRow = { id: string; register_id: string; kind: CashKind; method: CashMethod; amount: number | string; description: string; member_id: string | null; created_at: string };
+type MovementRow = { id: string; register_id: string; kind: CashKind; method: CashMethod; amount: number | string; description: string; member_id: string | null; created_at: string; receipt_no?: number | null; plan_id?: string | null };
 
 const toRegister = (r: RegisterRow): CashRegister => ({
   id: r.id,
@@ -52,11 +55,13 @@ const toMovement = (r: MovementRow): CashMovement => ({
   description: r.description,
   memberId: r.member_id,
   createdAt: r.created_at,
+  receiptNo: r.receipt_no ?? null,
+  planId: r.plan_id ?? null,
 });
 
 const friendly = (e: { message?: string } | null, fallback: string) => {
   const m = e?.message ?? "";
-  if (/institution_cash|cash_open|cash_close|can_operate_cash/.test(m) && /does not exist|Could not find|schema cache/i.test(m)) return new Error("Falta correr la actualización de la base (0084) en Supabase.");
+  if (/institution_cash|institution_plans|assign_member_plan|plan_id|receipt_no|cash_open|cash_close|can_operate_cash/.test(m) && /does not exist|Could not find|schema cache/i.test(m)) return new Error("Falta correr la actualización de la base (0084 y 0085) en Supabase.");
   return new Error(m.replace(/^.*?ERROR:\s*/, "") || fallback);
 };
 
@@ -91,10 +96,11 @@ export async function closeRegister(registerId: string, countedCash: number | nu
 export async function addMovement(
   institutionId: string,
   registerId: string,
-  m: { kind: CashKind; method: CashMethod; amount: number; description: string; memberId?: string | null },
+  m: { kind: CashKind; method: CashMethod; amount: number; description: string; memberId?: string | null; planId?: string | null },
 ): Promise<void> {
   const { data: u } = await supabase.auth.getUser();
   const { error } = await supabase.from("institution_cash_movements").insert({
+    ...(m.planId ? { plan_id: m.planId } : {}),
     institution_id: institutionId,
     register_id: registerId,
     kind: m.kind,
@@ -105,6 +111,8 @@ export async function addMovement(
     created_by: u.user?.id ?? null,
   });
   if (error) throw friendly(error, "No se pudo guardar");
+  // Selling a plan to a member leaves the member on that plan.
+  if (m.planId && m.memberId && m.kind === "sale") await assignMemberPlan(m.memberId, m.planId).catch(() => {});
 }
 
 export async function removeMovement(id: string): Promise<void> {
@@ -145,4 +153,33 @@ export function parseMoney(s: string): number {
   const normalized = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /\.\d{3}(\.|$)/.test(t) ? t.replace(/\./g, "") : t;
   const n = Number(normalized);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+/* ── Plans ("abonos") the gym sells (migration 0085) ── */
+
+export type GymPlan = { id: string; name: string; price: number; daysPerWeek: number | null; durationDays: number; active: boolean };
+type PlanRow = { id: string; name: string; price: number | string; days_per_week: number | null; duration_days: number; active: boolean };
+
+export async function fetchPlans(institutionId: string): Promise<GymPlan[]> {
+  const { data } = await supabase.from("institution_plans").select("*").eq("institution_id", institutionId).order("price");
+  return ((data ?? []) as PlanRow[]).map((r) => ({ id: r.id, name: r.name, price: Number(r.price), daysPerWeek: r.days_per_week, durationDays: r.duration_days, active: r.active }));
+}
+
+export async function savePlan(institutionId: string, p: { name: string; price: number; daysPerWeek: number | null; durationDays: number }, id?: string): Promise<void> {
+  const row = { name: p.name.trim(), price: p.price, days_per_week: p.daysPerWeek, duration_days: p.durationDays };
+  const { error } = id
+    ? await supabase.from("institution_plans").update(row).eq("id", id)
+    : await supabase.from("institution_plans").insert({ ...row, institution_id: institutionId });
+  if (error) throw friendly(error, "No se pudo guardar el abono");
+}
+
+/** Hides a plan from sale; the members already on it keep it. */
+export async function archivePlan(id: string, active = false): Promise<void> {
+  const { error } = await supabase.from("institution_plans").update({ active }).eq("id", id);
+  if (error) throw friendly(error, "No se pudo guardar");
+}
+
+export async function assignMemberPlan(memberId: string, planId: string): Promise<void> {
+  const { error } = await supabase.rpc("assign_member_plan", { p_member: memberId, p_plan: planId });
+  if (error) throw friendly(error, "No se pudo asignar el abono");
 }

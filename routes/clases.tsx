@@ -7,7 +7,7 @@ import { AthleteBottomNav } from "@/components/togo/AthleteBottomNav";
 import { MyShifts } from "@/components/togo/GymShifts";
 import { useInstitutionMemberAuth } from "@/hooks/useInstitutionMemberAuth";
 import { fetchInstitutionById, type Institution } from "@/lib/institutions";
-import { fetchInstitutionClasses, type InstitutionClass } from "@/lib/institution-classes";
+import { extendClassSeries, fetchInstitutionClasses, type InstitutionClass } from "@/lib/institution-classes";
 import { fetchClassOccupancyBulk, fetchMyClassBookings, createClassBooking, deleteClassBooking, type MyBooking } from "@/lib/institution-class-bookings";
 import { classTypeColor, DAY_ABBR, dayLabel, endTime, initials, iso, parseIso, shortName, toMin } from "@/lib/gym-classes";
 
@@ -58,7 +58,8 @@ function ClasesContent({ memberId, institutionId }: { memberId: string; institut
 
   const load = () => Promise.all([
     fetchInstitutionById(institutionId),
-    fetchInstitutionClasses(institutionId),
+    // Classes that repeat indefinitely create their next weeks first (migration 0085).
+    extendClassSeries(institutionId).then(() => fetchInstitutionClasses(institutionId)),
     fetchMyClassBookings(memberId),
   ]).then(async ([inst, cl, mb]) => {
     setInstitution(inst);
