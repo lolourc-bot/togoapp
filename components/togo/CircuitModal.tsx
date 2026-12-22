@@ -274,6 +274,10 @@ export function CircuitModal({
   const [videoDraft, setVideoDraft] = useState("");
   const [searchOpen, setSearchOpen] = useState<number | null>(null);
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
+  const libraryVideoFor = (exName: string) => {
+    const k = exName.trim().toLowerCase();
+    return k ? library.find((e) => e.name.trim().toLowerCase() === k)?.videoUrl ?? "" : "";
+  };
 
   useEffect(() => {
     if (demoLibrary) {
@@ -390,10 +394,13 @@ export function CircuitModal({
   };
 
   const exerciseRow = (i: number, ariaSuffix: string, _disabledTrash = false) => {
-    const video = cfg.exercises[i]?.video ?? "";
-    const open = videoOpen === i;
     const name = cfg.exercises[i]?.name ?? "";
     const q = name.trim().toLowerCase();
+    // An exercise from the library brings its own video: no link to paste. Only new exercises (or library ones
+    // without a video) get the option to add one here.
+    const libraryVideo = libraryVideoFor(name);
+    const video = libraryVideo || (cfg.exercises[i]?.video ?? "");
+    const open = videoOpen === i && !libraryVideo;
     const matches =
       searchOpen === i && q.length > 0
         ? library.filter(
@@ -496,8 +503,8 @@ export function CircuitModal({
           </div>
           {cfg.type === "TABATA" ? null : repsInput(i, ariaSuffix)}
           {weightField(i, ariaSuffix)}
-          <div style={{ paddingTop: 10 }}>
-            <button
+          <div style={{ paddingTop: 10, width: 14 }}>
+            {libraryVideo ? null : <button
               type="button"
               title="Agregar video de referencia"
               aria-label={`Agregar video de referencia ${ariaSuffix}`}
@@ -509,7 +516,7 @@ export function CircuitModal({
               style={{ background: "none", border: "none", padding: 0 }}
             >
               <Link size={14} color={video ? "#3B82F6" : "#CBD5E1"} />
-            </button>
+            </button>}
           </div>
           <div style={{ paddingTop: 10 }}>
             {trashBtn(() => removeEx(i), `Eliminar ejercicio ${ariaSuffix}`, false)}
@@ -848,6 +855,10 @@ export function CircuitModal({
               !nameTaken && !nameMissing &&
               onSubmit({
                 ...cfg,
+                exercises: cfg.exercises.map((e) => {
+                  const v = libraryVideoFor(e.name);
+                  return v ? { ...e, video: v } : e;
+                }),
                 name: cfg.name.trim() || "Circuito",
                 summary: summary(),
               })
