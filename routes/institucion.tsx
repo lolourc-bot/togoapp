@@ -834,15 +834,15 @@ function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coach
                   return <button key={d} onClick={() => setRepeatDays(on ? repeatDays.filter((x) => x !== i) : [...repeatDays, i])} style={{ width: 32, height: 32, borderRadius: 16, fontSize: 12, fontWeight: 600, background: on ? "#111827" : "#FFF", color: on ? "#FFF" : "#374151", border: on ? "none" : "1px solid #E2E8F0", cursor: "pointer" }}>{d}</button>;
                 })}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 12, color: "#374151" }}>Durante:</span>
                 <input type="number" min={1} max={52} style={{ ...inputStyle, width: 70, height: 34 }} value={weeks} onChange={(e) => setWeeks(Math.max(1, Math.min(52, Number(e.target.value) || 1)))} />
                 <span style={{ fontSize: 12, color: "#374151" }}>semanas</span>
                 {[4, 12, 24].map((w) => (
-                  <button key={w} type="button" onClick={() => { setWeeks(w); setForever(false); }} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, border: weeks === w && !forever ? "none" : "1px solid #E2E8F0", background: weeks === w && !forever ? "#111827" : "#FFF", color: weeks === w && !forever ? "#FFF" : "#374151", cursor: "pointer" }}>{w}</button>
+                  <button key={w} type="button" onClick={() => { setWeeks(w); setForever(false); }} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap", flexShrink: 0, border: weeks === w && !forever ? "none" : "1px solid #E2E8F0", background: weeks === w && !forever ? "#111827" : "#FFF", color: weeks === w && !forever ? "#FFF" : "#374151", cursor: "pointer" }}>{w}</button>
                 ))}
-                <button type="button" onClick={() => { setWeeks(52); setForever(false); }} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: weeks === 52 && !forever ? "none" : "1px solid #E2E8F0", background: weeks === 52 && !forever ? "#111827" : "#FFF", color: weeks === 52 && !forever ? "#FFF" : "#374151", cursor: "pointer" }}>Todo el año</button>
-                <button type="button" onClick={() => setForever((v) => !v)} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: forever ? "none" : "1px solid #E2E8F0", background: forever ? "#111827" : "#FFF", color: forever ? "#FFF" : "#374151", cursor: "pointer" }}>Indefinidamente</button>
+                <button type="button" onClick={() => { setWeeks(52); setForever(false); }} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0, border: weeks === 52 && !forever ? "none" : "1px solid #E2E8F0", background: weeks === 52 && !forever ? "#111827" : "#FFF", color: weeks === 52 && !forever ? "#FFF" : "#374151", cursor: "pointer" }}>Todo el año</button>
+                <button type="button" onClick={() => setForever((v) => !v)} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0, border: forever ? "none" : "1px solid #E2E8F0", background: forever ? "#111827" : "#FFF", color: forever ? "#FFF" : "#374151", cursor: "pointer" }}>Indefinidamente</button>
               </div>
               {repeatDays.length && forever ? (
                 <span style={{ fontSize: 11, color: "#94A3B8" }}>Se repite hasta nuevo aviso. Las clases se van creando solas unas semanas para adelante; la podés cortar cuando quieras borrando "esta y las siguientes".</span>

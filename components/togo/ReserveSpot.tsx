@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dropdown } from "@/components/togo/Dropdown";
-import { WEEKDAYS, daysText, fetchShifts, saveAssignment, type Shift } from "@/lib/gym-shifts";
+import { WEEKDAYS, daysText, fetchAssignments, fetchShifts, saveAssignment, type Shift, type ShiftAssignment } from "@/lib/gym-shifts";
 import { fetchInstitutionClasses, type InstitutionClass } from "@/lib/institution-classes";
 import { createClassBooking, fetchClassOccupancyBulk } from "@/lib/institution-class-bookings";
 import { iso } from "@/lib/gym-classes";
@@ -38,11 +38,30 @@ function groupsOf(classes: InstitutionClass[]): ClassGroup[] {
 export function ReserveSpotPicker({ institutionId, value, onChange }: { institutionId: string; value: Reservation; onChange: (r: Reservation) => void }) {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [classes, setClasses] = useState<InstitutionClass[]>([]);
+  const [assignments, setAssignments] = useState<ShiftAssignment[]>([]);
+  const [occ, setOcc] = useState<Record<string, { confirmed: number; waitlisted: number }>>({});
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    fetchShifts(institutionId).then((s) => setShifts(s.filter((x) => x.active))).catch(() => {});
-    fetchInstitutionClasses(institutionId).then(setClasses).catch(() => {});
+    fetchShifts(institutionId).then(async (s) => {
+      const active = s.filter((x) => x.active);
+      setShifts(active);
+      setAssignments(await fetchAssignments(active.map((x) => x.id)));
+    }).catch(() => {});
+    fetchInstitutionClasses(institutionId).then(async (cl) => {
+      setClasses(cl);
+      const today = iso(new Date());
+      setOcc(await fetchClassOccupancyBulk(cl.filter((c) => c.date >= today).map((c) => c.id)));
+    }).catch(() => {});
   }, [institutionId]);
+  /** Free spots of a shift on a weekday: capacity minus the members who go that day every week. */
+  const shiftFree = (s: Shift, day: number) => s.capacity - assignments.filter((a) => a.shiftId === s.id && a.mode === "fixed" && a.days.includes(day)).length;
+  const shiftFreeMin = (s: Shift) => Math.min(...s.weekdays.map((d) => shiftFree(s, d)));
+  /** Free spots in the next class of a repeating class. */
+  const groupFree = (g: ClassGroup) => {
+    const next = [...g.classes].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))[0];
+    return next ? { free: next.capacity - (occ[next.id]?.confirmed ?? 0), capacity: next.capacity } : null;
+  };
+  const freeText = (free: number, cap: number) => (free <= 0 ? "completo" : `${free} de ${cap} libres`);
   const groups = useMemo(() => groupsOf(classes), [classes]);
   const shift = value.shift ? shifts.find((s) => s.id === value.shift!.shiftId) ?? null : null;
   if (!shifts.length && !groups.length) return null;
@@ -67,7 +86,7 @@ export function ReserveSpotPicker({ institutionId, value, onChange }: { institut
           <Dropdown
             value={value.shift?.shiftId ?? ""}
             placeholder="Sin turno fijo"
-            options={[{ value: "", label: "Sin turno fijo" }, ...shifts.map((s) => ({ value: s.id, label: `${s.name} · ${daysText(s.weekdays)} ${s.start}` }))]}
+            options={[{ value: "", label: "Sin turno fijo" }, ...shifts.map((s) => ({ value: s.id, label: `${s.name} · ${daysText(s.weekdays)} ${s.start} · ${freeText(shiftFreeMin(s), s.capacity)}` }))]}
             onChange={(id) => {
               const s = shifts.find((x) => x.id === id);
               onChange({ ...value, shift: s ? { shiftId: s.id, mode: "fixed", days: [...s.weekdays], timesPerWeek: Math.min(3, s.weekdays.length) } : null });
@@ -83,7 +102,13 @@ export function ReserveSpotPicker({ institutionId, value, onChange }: { institut
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {WEEKDAYS.filter((d) => shift.weekdays.includes(d.n)).map((d) => {
                     const on = value.shift!.days.includes(d.n);
-                    return <button key={d.n} type="button" style={chip(on)} onClick={() => onChange({ ...value, shift: { ...value.shift!, days: on ? value.shift!.days.filter((x) => x !== d.n) : [...value.shift!.days, d.n] } })}>{d.label}</button>;
+                    const free = shiftFree(shift, d.n);
+                    return (
+                      <button key={d.n} type="button" style={{ ...chip(on), height: 40, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1.15, whiteSpace: "nowrap" }} onClick={() => onChange({ ...value, shift: { ...value.shift!, days: on ? value.shift!.days.filter((x) => x !== d.n) : [...value.shift!.days, d.n] } })}>
+                        {d.label}
+                        <span style={{ fontSize: 10, fontWeight: 500, color: on ? "#CBD5E1" : free <= 0 ? "#DC2626" : "#94A3B8" }}>{free <= 0 ? "completo" : `${free} libres`}</span>
+                      </button>
+                    );
                   })}
                 </div>
               ) : (
@@ -109,7 +134,11 @@ export function ReserveSpotPicker({ institutionId, value, onChange }: { institut
                 <label key={g.key} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#111827", cursor: "pointer" }}>
                   <input type="checkbox" checked={on} onChange={() => onChange({ ...value, classKeys: on ? value.classKeys.filter((k) => k !== g.key) : [...value.classKeys, g.key] })} />
                   <span style={{ flex: 1 }}>{g.label}</span>
-                  <span style={{ fontSize: 11, color: "#94A3B8" }}>{g.classes.length} clases</span>
+                  {(() => {
+                    const f = groupFree(g);
+                    return f ? <span style={{ fontSize: 11, fontWeight: 600, whiteSpace: "nowrap", color: f.free <= 0 ? "#DC2626" : f.free <= 3 ? "#D97706" : "#16A34A" }}>{freeText(f.free, f.capacity)}</span> : null;
+                  })()}
+                  <span style={{ fontSize: 11, color: "#94A3B8", whiteSpace: "nowrap" }}>{g.classes.length} clases</span>
                 </label>
               );
             })}
