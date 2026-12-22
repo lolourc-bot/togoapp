@@ -160,8 +160,8 @@ export function Dropdown({
                   <button type="button" onClick={saveNew} disabled={!draft.trim()} style={{ height: 32, padding: "0 10px", borderRadius: 8, border: 0, background: draft.trim() ? "#111827" : "#CBD5E1", color: "#FFF", fontSize: 12, fontWeight: 600, cursor: draft.trim() ? "pointer" : "default" }}>Agregar</button>
                 </div>
               ) : (
-                <button type="button" onClick={() => { setAdding(true); setDraft(query); }} className="hover:bg-slate-50" style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", padding: "8px 10px", border: 0, background: "transparent", borderRadius: 8, fontSize: 13, color: "#0272B7", fontWeight: 600, cursor: "pointer" }}>
-                  <Plus size={13} /> {addLabel}
+                <button type="button" title={addLabel} onClick={() => { setAdding(true); setDraft(query); }} className="hover:bg-slate-50" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 6, width: "100%", padding: "8px 10px", border: 0, background: "transparent", borderRadius: 8, fontSize: 13, color: "#0272B7", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", textAlign: "left" }}>
+                  <Plus size={13} /> Agregar
                 </button>
               )}
             </div>

@@ -605,7 +605,7 @@ function ReviewTab() {
                         <button key={l} type="button" onClick={() => void apply([e.id], { laterality: l })}
                           style={{ height: 30, padding: "0 9px", borderRadius: 8, fontSize: 11.5, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0,
                             border: e.laterality === l ? "1px solid #0272B7" : "1px solid #E2E8F0", background: e.laterality === l ? "#E8F3FA" : "#FFFFFF", color: e.laterality === l ? "#0272B7" : "#64748B" }}>
-                          {l}
+                          <span style={{ whiteSpace: "nowrap" }}>{l}</span>
                         </button>
                       ))}
                     </div>
