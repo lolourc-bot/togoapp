@@ -139,22 +139,45 @@ export function Toggle36({ on, onChange, label }: { on: boolean; onChange: (v: b
   );
 }
 
+/**
+ * "⋯" menu. It opens fixed to the screen so a card with overflow hidden can't cut it, and "Eliminar…" asks once more
+ * before doing it.
+ */
 export function DotMenu({ options, onPick, size = 14 }: { options: string[]; onPick: (o: string) => void; size?: number }) {
-  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const close = () => { setPos(null); setConfirming(null); };
   useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    if (!pos) return;
+    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) close(); };
+    const onScroll = () => close();
     document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [open]);
+    window.addEventListener("scroll", onScroll, true);
+    return () => { document.removeEventListener("mousedown", h); window.removeEventListener("scroll", onScroll, true); };
+  }, [pos]);
+  const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (pos) { close(); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
+  };
+  const danger = (o: string) => o.startsWith("Eliminar") || o === "Desactivar";
   return (
     <div ref={ref} style={{ position: "relative", lineHeight: 0 }}>
-      <button aria-label="Más opciones" onClick={() => setOpen((v) => !v)} className="text-[#CBD5E1] hover:text-[#111827]" style={{ background: "none", border: 0, cursor: "pointer", padding: 2 }}><MoreHorizontal size={size} /></button>
-      {open && (
-        <div style={{ position: "absolute", right: 0, top: 22, ...card, borderRadius: 10, boxShadow: "0 8px 24px rgba(15,23,42,.08)", padding: 4, zIndex: 30, minWidth: 170, lineHeight: 1.4 }}>
-          {options.map((o) => (
-            <button key={o} className="hover:bg-slate-50" onClick={() => { setOpen(false); onPick(o); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", border: 0, background: "none", borderRadius: 7, fontSize: 12, cursor: "pointer", color: o.startsWith("Eliminar") || o === "Desactivar" ? "#EF4444" : "#374151" }}>{o}</button>
+      <button aria-label="Más opciones" onClick={toggle} className="text-[#94A3B8] hover:text-[#111827]" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, borderRadius: 6 }}><MoreHorizontal size={size + 2} /></button>
+      {pos && (
+        <div ref={menuRef} style={{ position: "fixed", top: pos.top, right: pos.right, ...card, borderRadius: 10, boxShadow: "0 8px 24px rgba(15,23,42,.12)", padding: 4, zIndex: 200, minWidth: 190, lineHeight: 1.4 }}>
+          {confirming ? (
+            <div style={{ padding: "6px 8px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <span style={{ fontSize: 12, color: "#374151" }}>¿Seguro? No se puede deshacer.</span>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button onClick={() => setConfirming(null)} style={{ flex: 1, height: 30, borderRadius: 7, border: "1px solid #E2E8F0", background: "#FFF", fontSize: 12, color: "#374151", cursor: "pointer" }}>Cancelar</button>
+                <button onClick={() => { const o = confirming; close(); onPick(o); }} style={{ flex: 1, height: 30, borderRadius: 7, border: 0, background: "#EF4444", fontSize: 12, fontWeight: 600, color: "#FFF", cursor: "pointer" }}>{confirming}</button>
+              </div>
+            </div>
+          ) : options.map((o) => (
+            <button key={o} className="hover:bg-slate-50" onClick={() => { if (o.startsWith("Eliminar")) { setConfirming(o); return; } close(); onPick(o); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", border: 0, background: "none", borderRadius: 7, fontSize: 12, cursor: "pointer", color: danger(o) ? "#EF4444" : "#374151" }}>{o}</button>
           ))}
         </div>
       )}

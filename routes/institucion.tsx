@@ -30,6 +30,8 @@ import {
 import { fetchWhatsAppStatus, sendTestWhatsAppMessage } from "@/lib/whatsapp";
 import { fetchInstitutionCoaches, createInstitutionCoach, updateInstitutionCoach, deleteInstitutionCoach, coachTitle, type InstitutionCoach, type InstitutionCoachRole } from "@/lib/institution-coaches";
 import { sendInvite } from "@/lib/invite-email";
+import { CashRegisterPanel, MovementModal } from "@/components/togo/CashRegister";
+import { addMovement, fetchRegisters, openRegister } from "@/lib/cash-register";
 import { ShiftsPanel } from "@/components/togo/GymShifts";
 import { fetchInstitutionMembers, createInstitutionMember, updateInstitutionMember, deleteInstitutionMember, type InstitutionMember } from "@/lib/institution-members";
 import { fetchInstitutionTeams, createInstitutionTeam, updateInstitutionTeam, deleteInstitutionTeam, type InstitutionTeam } from "@/lib/institution-teams";
@@ -371,6 +373,7 @@ function MemberModal({ mode, onClose, onSave }: { mode: InstitutionMode; onClose
 function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, canDelete, canLoadInjuries = false, canNutrition = false }: { institutionId: string; mode: InstitutionMode; notify: (m: string) => void; goToSuscripcion: () => void; canWrite: boolean; canDelete: boolean; canLoadInjuries?: boolean; canNutrition?: boolean }) {
   const [injuryFor, setInjuryFor] = useState<{ id: string; name: string } | null>(null);
   const [nutritionFor, setNutritionFor] = useState<{ id: string; name: string } | null>(null);
+  const [chargeFor, setChargeFor] = useState<InstitutionMember | null>(null);
   const club = mode === "club";
   const noun = club ? "atleta" : "socio";
   const [members, setMembers] = useState<InstitutionMember[]>([]);
@@ -509,13 +512,31 @@ function MembersPanel({ institutionId, mode, notify, goToSuscripcion, canWrite, 
 
       {adding ? (
         <MemberModal mode={mode} onClose={() => setAdding(false)} onSave={async (input) => {
-          await createInstitutionMember(institutionId, input);
+          const created = await createInstitutionMember(institutionId, input);
           resyncInstitutionBilling(institutionId, mode);
+          // Gyms: offer to record the fee in the cash register right away.
+          if (!club) setChargeFor(created);
           if (input.email) void sendInvite(mode === "gym" ? "member" : "player", input.email, institutionId).catch(() => false);
           setAdding(false);
           notify(`${noun === "atleta" ? "Atleta" : "Socio"} agregado ✓`);
           load();
         }} />
+      ) : null}
+      {chargeFor ? (
+        <MovementModal
+          kind="sale"
+          members={members}
+          presetMember={chargeFor}
+          note={`¿Cobraste el abono de ${chargeFor.fullName}? Si lo cobraste, cargalo acá y entra en la caja del día. Si no, tocá Cancelar.`}
+          onClose={() => setChargeFor(null)}
+          onSave={async (m) => {
+            const regs = await fetchRegisters(institutionId, 5);
+            const registerId = regs.find((r) => !r.closedAt)?.id ?? (await openRegister(institutionId, 0));
+            await addMovement(institutionId, registerId, m);
+            setChargeFor(null);
+            notify("Cobro cargado en la caja");
+          }}
+        />
       ) : null}
       {injuryFor ? (
         <QuickInjury institutionId={institutionId} memberId={injuryFor.id} name={injuryFor.name} onClose={() => setInjuryFor(null)} />
@@ -702,7 +723,7 @@ function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 }
 
-function ClassModal({ coaches, initial, onClose, onSave }: { coaches: InstitutionCoach[]; initial: InstitutionClass | null; onClose: () => void; onSave: (inputs: ClassInput[]) => Promise<void> }) {
+function ClassModal({ coaches, initial, siblings = 0, onClose, onSave }: { coaches: InstitutionCoach[]; initial: InstitutionClass | null; siblings?: number; onClose: () => void; onSave: (inputs: ClassInput[], applyToSiblings: boolean) => Promise<void> }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [classType, setClassType] = useState<ClassType>((initial?.classType as ClassType) ?? "CrossFit");
   const [coachId, setCoachId] = useState(initial?.coachId ?? "");
@@ -716,6 +737,7 @@ function ClassModal({ coaches, initial, onClose, onSave }: { coaches: Institutio
   const [repeat, setRepeat] = useState(false);
   const [repeatDays, setRepeatDays] = useState<number[]>([]);
   const [weeks, setWeeks] = useState(4);
+  const [applyAll, setApplyAll] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -724,7 +746,7 @@ function ClassModal({ coaches, initial, onClose, onSave }: { coaches: Institutio
       name: name.trim() || classType, classType, coachId: coachId || null, room: room.trim() || null,
       start, durationMinutes: duration, capacity, waitlistEnabled, description: description.trim() || null,
     };
-    if (initial) { await onSave([{ ...base, date }]); return; }
+    if (initial) { await onSave([{ ...base, date }], applyAll); return; }
     let dates = [date];
     if (repeat && repeatDays.length) {
       const s = new Date(date + "T00:00");
@@ -734,7 +756,7 @@ function ClassModal({ coaches, initial, onClose, onSave }: { coaches: Institutio
         if (repeatDays.includes((d.getDay() + 6) % 7)) dates.push(iso(d));
       }
     }
-    await onSave(dates.map((d) => ({ ...base, date: d })));
+    await onSave(dates.map((d) => ({ ...base, date: d })), false);
   };
 
   return (
@@ -785,14 +807,37 @@ function ClassModal({ coaches, initial, onClose, onSave }: { coaches: Institutio
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 12, color: "#374151" }}>Durante:</span>
-                <input type="number" min={1} style={{ ...inputStyle, width: 70, height: 34 }} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} />
+                <input type="number" min={1} max={52} style={{ ...inputStyle, width: 70, height: 34 }} value={weeks} onChange={(e) => setWeeks(Math.max(1, Math.min(52, Number(e.target.value) || 1)))} />
                 <span style={{ fontSize: 12, color: "#374151" }}>semanas</span>
+                {[4, 12, 24].map((w) => (
+                  <button key={w} type="button" onClick={() => setWeeks(w)} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, border: weeks === w ? "none" : "1px solid #E2E8F0", background: weeks === w ? "#111827" : "#FFF", color: weeks === w ? "#FFF" : "#374151", cursor: "pointer" }}>{w}</button>
+                ))}
+                <button type="button" onClick={() => setWeeks(52)} style={{ height: 30, padding: "0 10px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: weeks === 52 ? "none" : "1px solid #E2E8F0", background: weeks === 52 ? "#111827" : "#FFF", color: weeks === 52 ? "#FFF" : "#374151", cursor: "pointer" }}>Todo el año</button>
               </div>
+              {repeatDays.length ? (
+                <span style={{ fontSize: 11, color: "#94A3B8" }}>
+                  Se crean {(() => { const s0 = new Date(date + "T00:00"); let n = 0; for (let k = 0; k < weeks * 7; k++) { const d = addDays(s0, k); if (repeatDays.includes((d.getDay() + 6) % 7)) n++; } return n; })()} clases, hasta el {(() => { const e = addDays(new Date(date + "T00:00"), weeks * 7 - 1); return e.toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }); })()}.
+                </span>
+              ) : null}
             </>
           ) : null}
         </div>
       ) : null}
       <Field label="Descripción (opcional)"><textarea style={{ ...inputStyle, height: 64, padding: 10, resize: "none" }} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+      {initial && siblings > 0 ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: 12 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: "#111827" }}>¿A qué clases aplicar los cambios?</span>
+          {[
+            { v: false, label: "Solo a esta clase" },
+            { v: true, label: `A esta y a las ${siblings} siguientes iguales (mismo nombre, día y hora)` },
+          ].map((o) => (
+            <label key={String(o.v)} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151", cursor: "pointer" }}>
+              <input type="radio" name="apply-all" checked={applyAll === o.v} onChange={() => setApplyAll(o.v)} />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      ) : null}
     </Modal>
   );
 }
@@ -902,6 +947,11 @@ function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: stri
   const [day, setDay] = useState(() => iso(new Date()));
   const [openId, setOpenId] = useState<string | null>(null);
   const [modal, setModal] = useState<"new" | InstitutionClass | null>(null);
+  /** The later repeats of a class: same name, weekday and start time, on a later date. */
+  const siblingsOf = (c: InstitutionClass) => {
+    const wd = new Date(c.date + "T12:00").getDay();
+    return classes.filter((x) => x.id !== c.id && x.date > c.date && x.name === c.name && x.start === c.start && new Date(x.date + "T12:00").getDay() === wd);
+  };
 
   const load = () => fetchInstitutionClasses(institutionId).then(async (cl) => {
     setClasses(cl);
@@ -1047,16 +1097,26 @@ function ClassesPanel({ institutionId, notify, canWrite }: { institutionId: stri
         <ClassModal
           coaches={coaches}
           initial={modal === "new" ? null : modal}
+          siblings={modal === "new" ? 0 : siblingsOf(modal).length}
           onClose={() => setModal(null)}
-          onSave={async (inputs) => {
+          onSave={async (inputs, applyToSiblings) => {
             if (modal === "new") {
               const created = await createInstitutionClasses(institutionId, inputs);
               notify(inputs.length > 1 ? `${inputs.length} clases creadas` : "Clase creada");
-              created.forEach((c) => syncClassToGoogleCalendar({ data: { institutionId, classId: c.id } }).catch(() => {}));
+              // A year of repeats is hundreds of classes: send them to Google Calendar one after the other, in the background.
+              void (async () => { for (const c of created) await syncClassToGoogleCalendar({ data: { institutionId, classId: c.id } }).catch(() => {}); })();
             } else {
-              await updateInstitutionClass(modal.id, inputs[0]!);
-              notify("Clase actualizada");
+              const input = inputs[0]!;
+              await updateInstitutionClass(modal.id, input);
               syncClassToGoogleCalendar({ data: { institutionId, classId: modal.id } }).catch(() => {});
+              if (applyToSiblings) {
+                // Same change on the following repeats; a new day moves each of them by the same number of days.
+                const shift = Math.round((new Date(input.date + "T12:00").getTime() - new Date(modal.date + "T12:00").getTime()) / 86_400_000);
+                const rest = siblingsOf(modal);
+                await Promise.all(rest.map((c) => updateInstitutionClass(c.id, { ...input, date: iso(addDays(new Date(c.date + "T00:00"), shift)) })));
+                void (async () => { for (const c of rest) await syncClassToGoogleCalendar({ data: { institutionId, classId: c.id } }).catch(() => {}); })();
+                notify(`${rest.length + 1} clases actualizadas`);
+              } else notify("Clase actualizada");
             }
             setModal(null);
             load();
@@ -1988,7 +2048,7 @@ function DeleteAccountButton() {
 
 function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: { institution: Institution; onSaved: (i: Institution) => void; section: string; setSection: (s: string) => void; canWrite: boolean }) {
   // Clubs don't collect fees through TOGO, so the Caja (member payments) section is gym-only.
-  const sections = ["Institución", "Suscripción", "Accesos y roles", "Notificaciones", "Integraciones", ...(institution.mode === "gym" ? ["Caja"] : [])];
+  const sections = ["Institución", "Suscripción", "Accesos y roles", "Notificaciones", "Integraciones", ...(institution.mode === "gym" ? ["Cobros online"] : [])];
   return (
     <div style={{ display: "flex" }}>
       <nav style={{ width: 200, flexShrink: 0, display: "flex", flexDirection: "column", gap: 2, padding: "20px 12px" }}>
@@ -2005,7 +2065,7 @@ function SettingsPanel({ institution, onSaved, section, setSection, canWrite }: 
           : section === "Suscripción" ? <InstitutionSubscriptionSection institution={institution} />
           : section === "Accesos y roles" ? <InstitutionStaffSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
           : section === "Notificaciones" ? <InstitutionNotificationsSection institutionId={institution.id} canWrite={canWrite} />
-          : section === "Caja" && institution.mode === "gym" ? <InstitutionCajaSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
+          : section === "Cobros online" && institution.mode === "gym" ? <InstitutionCajaSection institutionId={institution.id} mode={institution.mode} canWrite={canWrite} />
           : section === "Integraciones" ? <InstitutionIntegrationsSection institutionId={institution.id} canWrite={canWrite} />
           : (
           <p style={{ fontSize: 13, color: "#94A3B8" }}>Esta sección todavía no está conectada — llega en una próxima vuelta.</p>
@@ -2041,7 +2101,7 @@ const QUICK_HINTS: Record<string, string> = {
   Partidos: "Resultados, convocados y minutos.",
   Lesiones: "Lesiones activas y disponibilidad.",
   Nutrición: "Mediciones y pautas de cada jugador.",
-  Caja: "Cuotas cobradas y estado de cada socio.",
+  "Cobros online": "Cobro de cuotas por Mercado Pago y precio de cada socio.",
   Reportes: "Actividad, asistencia y ocupación.",
 };
 
@@ -2059,7 +2119,8 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
   const [active, setActive] = useState(permission === "medical" ? "Lesiones" : permission === "nutrition" ? "Nutrición" : "Resumen");
   const [settingsSection, setSettingsSection] = useState("Institución");
   const goToSuscripcion = () => { setActive("Configuración"); setSettingsSection("Suscripción"); };
-  const goToCaja = () => { setActive("Configuración"); setSettingsSection("Caja"); };
+  const goToCaja = () => setActive("Caja");
+  const goToCobrosOnline = () => { setActive("Configuración"); setSettingsSection("Cobros online"); };
   const [toast, setToast] = useState<string | null>(null);
   const [members, setMembers] = useState<InstitutionMember[]>([]);
   const [coaches, setCoaches] = useState<InstitutionCoach[]>([]);
@@ -2127,8 +2188,8 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
 
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {nav.map((n) => (
-            <button key={n.label} onClick={() => n.label === "Caja" ? goToCaja() : setActive(n.label)} className={(active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "" : "hover:bg-slate-50"}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 9, border: 0, cursor: "pointer", fontSize: 13, fontWeight: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? 600 : 500, color: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "#FFFFFF" : "#374151", background: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "#011726" : "transparent", boxShadow: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Caja")) ? "0 6px 16px rgba(1,23,38,.18)" : "none", textAlign: "left" }}>
+            <button key={n.label} onClick={() => n.label === "Caja" ? goToCaja() : setActive(n.label)} className={(active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Cobros online")) ? "" : "hover:bg-slate-50"}
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 9, border: 0, cursor: "pointer", fontSize: 13, fontWeight: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Cobros online")) ? 600 : 500, color: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Cobros online")) ? "#FFFFFF" : "#374151", background: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Cobros online")) ? "#011726" : "transparent", boxShadow: (active === n.label || (n.label === "Caja" && active === "Configuración" && settingsSection === "Cobros online")) ? "0 6px 16px rgba(1,23,38,.18)" : "none", textAlign: "left" }}>
               <n.icon size={16} />
               <span style={{ flex: 1 }}>{n.label}</span>
             </button>
@@ -2150,6 +2211,8 @@ function Dashboard({ institution: initialInstitution, permission, onSignOut }: {
           <TeamsPanel institutionId={institution.id} notify={notify} canWrite={canWrite} canLoadInjuries={permission === "medical"} canNutrition={permission === "nutrition"} />
         ) : active === "Clases" ? (
           <ClassesPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
+        ) : active === "Caja" && institution.mode === "gym" ? (
+          <CashRegisterPanel institutionId={institution.id} notify={notify} goToOnline={goToCobrosOnline} />
         ) : active === "Turnos" ? (
           <ShiftsPanel institutionId={institution.id} notify={notify} canWrite={canWrite} />
         ) : active === "Calendario" ? (

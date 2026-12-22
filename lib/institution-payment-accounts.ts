@@ -36,8 +36,8 @@ export const startInstitutionStripeConnectOnboarding = createServerFn({ method: 
 
     const link = await stripe.accountLinks.create({
       account: accountId,
-      refresh_url: `${process.env["APP_URL"]}/institucion?tab=Configuraci%C3%B3n&section=Caja&stripe=refresh`,
-      return_url: `${process.env["APP_URL"]}/institucion?tab=Configuraci%C3%B3n&section=Caja&stripe=return`,
+      refresh_url: `${process.env["APP_URL"]}/institucion?tab=Configuraci%C3%B3n&section=Cobros%20online&stripe=refresh`,
+      return_url: `${process.env["APP_URL"]}/institucion?tab=Configuraci%C3%B3n&section=Cobros%20online&stripe=return`,
       type: "account_onboarding",
     });
     return { url: link.url };

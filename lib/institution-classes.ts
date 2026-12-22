@@ -23,14 +23,22 @@ function rowToClass(r: Row): InstitutionClass {
 }
 
 export async function fetchInstitutionClasses(institutionId: string): Promise<InstitutionClass[]> {
-  const { data, error } = await supabase
-    .from("institution_classes")
-    .select(SELECT)
-    .eq("institution_id", institutionId)
-    .order("class_date", { ascending: true })
-    .order("start_time", { ascending: true });
-  if (error || !data) return [];
-  return (data as unknown as Row[]).map(rowToClass);
+  // A whole year of repeats can pass the 1000 rows a query returns: read it in pages.
+  const rows: Row[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("institution_classes")
+      .select(SELECT)
+      .eq("institution_id", institutionId)
+      .order("class_date", { ascending: true })
+      .order("start_time", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error || !data) break;
+    rows.push(...(data as unknown as Row[]));
+    if (data.length < 1000) break;
+  }
+  return rows.map(rowToClass);
 }
 
 export type ClassInput = {
