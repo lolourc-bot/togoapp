@@ -226,10 +226,11 @@ export function NewExerciseModal({
 {/* Pick from the list or add your own (e.g. "Rueda abdominal"). */}
               <Dropdown
                 id="ex-equipment"
+                multiple
                 value={equipment}
                 options={equipmentChoices(equipment)}
                 onChange={setEquipment}
-                placeholder="Elegí uno"
+                placeholder="Elegí uno o varios"
                 addLabel="Agregar elemento nuevo"
               />
             </div>

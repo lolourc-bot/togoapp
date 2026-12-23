@@ -421,7 +421,7 @@ function ExerciseModal({ initial, where, onClose, onSave }: {
           </div>
           <div className="flex flex-col" style={{ gap: 6 }}>
             <label style={label} htmlFor="ax-eq">Equipamiento</label>
-            <Select id="ax-eq" value={ex.equipment} onChange={set("equipment")} style={input} addLabel="Agregar equipamiento nuevo">
+            <Select multiple id="ax-eq" value={ex.equipment} onChange={set("equipment")} style={input} addLabel="Agregar equipamiento nuevo">
               <option value="" disabled>Elegí uno</option>
               {equipmentChoices(ex.equipment).map((e) => <option key={e} value={e}>{e}</option>)}
             </Select>
@@ -593,7 +593,7 @@ function ReviewTab() {
                     </Select>
                   </td>
                   <td style={{ padding: "6px" }}>
-                    <Select aria-label="Equipamiento" value={e.equipment} onChange={(ev) => { if (ev.target.value !== e.equipment) void apply([e.id], { equipment: ev.target.value }); }} addLabel="Agregar equipamiento nuevo"
+                    <Select multiple aria-label="Equipamiento" value={e.equipment} onChange={(ev) => { if (ev.target.value !== e.equipment) void apply([e.id], { equipment: ev.target.value }); }} addLabel="Agregar equipamiento nuevo"
                       style={{ ...input, height: 34, cursor: "pointer", borderColor: e.equipment ? "#E2E8F0" : "#FDBA74", background: e.equipment ? "#FFFFFF" : "#FFF7ED" }}>
                       <option value="" disabled>Sin equipamiento</option>
                       {equipOpts.map((q) => <option key={q} value={q}>{q}</option>)}
@@ -643,7 +643,7 @@ function ReviewTab() {
             <option value="" disabled>Patrón…</option>
             {patternOpts.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
-          <Select aria-label="Equipamiento para los elegidos" value={bulk.equipment} onChange={(e) => setBulk((b) => ({ ...b, equipment: e.target.value }))} style={{ ...input, width: 190, height: 34 }} addLabel="Agregar equipamiento nuevo">
+          <Select multiple aria-label="Equipamiento para los elegidos" value={bulk.equipment} onChange={(e) => setBulk((b) => ({ ...b, equipment: e.target.value }))} style={{ ...input, width: 190, height: 34 }} addLabel="Agregar equipamiento nuevo">
             <option value="" disabled>Equipamiento…</option>
             {equipOpts.map((q) => <option key={q} value={q}>{q}</option>)}
           </Select>

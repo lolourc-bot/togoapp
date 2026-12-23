@@ -6,7 +6,7 @@ import { ImagePlus, Link as LinkIcon, Pencil, Play, Plus, Search, Trash2, X } fr
 import { Sidebar } from "@/components/togo/Sidebar";
 import { BrandLogo } from "@/components/togo/BrandLogo";
 import { VideoField } from "@/components/togo/VideoField";
-import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices, patternChoices } from "@/lib/exercise-data";
+import { EQUIPMENT_OPTIONS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices, patternChoices, usesEquipment } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 import {
   fetchIsAdmin,
@@ -157,6 +157,7 @@ function AdminVideoModal({
               <label style={labelStyle} htmlFor="av-equipment">Equipamiento</label>
               <Select
                 id="av-equipment"
+                multiple
                 value={equipment}
                 onChange={(e) => setEquipment(e.target.value)}
                 style={{ ...inputStyle, cursor: "pointer" }}
@@ -334,7 +335,7 @@ function AdminVideosScreen() {
   const results = all.filter((v) => {
     if (query.trim() && !v.name.toLowerCase().includes(query.trim().toLowerCase())) return false;
     if (pattern !== "Todos" && v.pattern !== pattern) return false;
-    if (equipment !== "Todo" && v.equipment !== equipment) return false;
+    if (equipment !== "Todo" && !usesEquipment(v.equipment, equipment)) return false;
     if (laterality !== "Todos" && v.laterality !== laterality) return false;
     return true;
   });

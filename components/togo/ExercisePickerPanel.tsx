@@ -3,8 +3,7 @@ import { Check, Play, Plus, Search, X } from "@/components/togo/icons";
 import { toast } from "sonner";
 import {
   PICKER_PATTERN_CHIPS, LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices,
-  fetchLibraryExercises, createLibraryExercise, type LibraryExercise,
-} from "@/lib/exercise-data";
+  fetchLibraryExercises, createLibraryExercise, type LibraryExercise, usesEquipment } from "@/lib/exercise-data";
 import { getCoachId } from "@/lib/programs";
 import { NewExerciseModal, type NewExerciseInput } from "@/components/togo/NewExerciseModal";
 import { Dropdown } from "@/components/togo/Dropdown";
@@ -52,7 +51,7 @@ export function ExercisePickerPanel({
 
   const results = library.filter((e) => {
     if (pattern !== "Todos" && e.pattern !== pattern) return false;
-    if (equipment !== "Todo" && e.equipment !== equipment) return false;
+    if (equipment !== "Todo" && !usesEquipment(e.equipment, equipment)) return false;
     if (laterality !== "Todos" && e.laterality !== laterality) return false;
     if (query.trim() && !e.name.toLowerCase().includes(query.trim().toLowerCase())) return false;
     return true;

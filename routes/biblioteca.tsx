@@ -18,7 +18,7 @@ import { Sidebar } from "@/components/togo/Sidebar";
 import { NewExerciseModal, type NewExerciseInitial } from "@/components/togo/NewExerciseModal";
 import { VideoStill } from "@/components/togo/VideoStill";
 import { isUploadedVideo } from "@/lib/exercise-video-upload";
-import { LATERALITY_OPTIONS, equipmentChoices, patternChoices, youtubeThumbnail, youtubeEmbedUrl } from "@/lib/exercise-data";
+import { LATERALITY_OPTIONS, equipmentChoices, patternChoices, youtubeThumbnail, youtubeEmbedUrl, usesEquipment } from "@/lib/exercise-data";
 import { Dropdown, Select } from "@/components/togo/Dropdown";
 import { getCoachId } from "@/lib/programs";
 import { fetchTogoVideos, type TogoVideo } from "@/lib/togo-videos";
@@ -519,7 +519,7 @@ function LibraryScreen() {
   const results = items.filter((e) => {
     if (query.trim() && !e.name.toLowerCase().includes(query.trim().toLowerCase())) return false;
     if (pattern === "Sin clasificar" ? !!e.pattern : pattern !== "Todos" && e.pattern !== pattern) return false;
-    if (equipment === "Sin clasificar" ? !!e.equipment : equipment !== "Todo" && e.equipment !== equipment) return false;
+    if (equipment === "Sin clasificar" ? !!e.equipment : equipment !== "Todo" && !usesEquipment(e.equipment, equipment)) return false;
     if (laterality !== "Todos" && e.laterality !== laterality) return false;
     return true;
   });

@@ -123,10 +123,16 @@ export const EQUIPMENT_OPTIONS = [
   ].sort(byName),
 ];
 
+/** An exercise can use several pieces of equipment, saved together as "Barra, Mancuernas". */
+export const splitEquipment = (v: string | null | undefined): string[] => (v ?? "").split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean);
+export const joinEquipment = (list: string[]) => [...new Set(list.map((x) => x.trim()).filter(Boolean))].join(", ");
+/** Whether an exercise uses this piece of equipment (filters). */
+export const usesEquipment = (v: string | null | undefined, piece: string) => splitEquipment(v).some((x) => x.toLowerCase() === piece.toLowerCase());
+
 /** Equipment for a form: the list above plus custom values already in use (coaches can add their own), A→Z. */
 export const equipmentChoices = (...extra: (string | null | undefined)[]) => {
   const base = EQUIPMENT_OPTIONS.filter((e) => e !== "Todo");
-  const more = extra.filter((e): e is string => !!e && !base.includes(e));
+  const more = extra.flatMap((e) => splitEquipment(e)).filter((e) => !base.includes(e));
   return [...base, ...new Set(more)].sort(byName);
 };
 

@@ -23,7 +23,10 @@ export function Dropdown({
   display,
   style,
   id,
+  multiple = false,
 }: {
+  /** Several values, saved together as "A, B" (e.g. an exercise's equipment). The list stays open while picking. */
+  multiple?: boolean;
   value: string;
   options: DropdownOption[];
   onChange: (v: string) => void;
@@ -79,9 +82,16 @@ export function Dropdown({
   }, [open]);
 
   const close = () => { setOpen(false); setQuery(""); setAdding(false); setDraft(""); };
-  const pick = (v: string) => { onChange(v); close(); };
+  const chosen = multiple ? value.split(/\s*,\s*/).filter(Boolean) : [];
+  const pick = (v: string) => {
+    if (!multiple) { onChange(v); close(); return; }
+    const has = chosen.some((c) => c.toLowerCase() === v.toLowerCase());
+    onChange((has ? chosen.filter((c) => c.toLowerCase() !== v.toLowerCase()) : [...chosen, v]).join(", "));
+    setAdding(false);
+    setDraft("");
+  };
   const current = options.find((o) => valueOf(o) === value);
-  const shownLabel = display ?? (current ? labelOf(current) : value);
+  const shownLabel = display ?? (multiple ? chosen.join(", ") : current ? labelOf(current) : value);
   const searchable = options.length > 10;
   const q = query.trim().toLowerCase();
   const list = q ? options.filter((o) => labelOf(o).toLowerCase().includes(q)) : options;
@@ -125,9 +135,9 @@ export function Dropdown({
             </div>
           ) : null}
           <div style={{ overflowY: "auto", minHeight: 0 }}>
-            {list.map((o) => {
+            {[...list, ...(multiple ? chosen.filter((c) => !options.some((o) => valueOf(o).toLowerCase() === c.toLowerCase())).filter((c) => !q || c.toLowerCase().includes(q)) : [])].map((o) => {
               const v = valueOf(o);
-              const on = v === value;
+              const on = multiple ? chosen.some((c) => c.toLowerCase() === v.toLowerCase()) : v === value;
               return (
                 <button
                   key={v}
@@ -193,7 +203,10 @@ export function Select({
   "aria-label": ariaLabel,
   title: _title,
   addLabel,
+  multiple = false,
 }: {
+  /** Pick several options (saved as "A, B"). */
+  multiple?: boolean;
   /** "+ {addLabel}": type a new value right in the list (patterns, equipment…). */
   addLabel?: string;
   value?: string | number | null;
@@ -249,6 +262,7 @@ export function Select({
         height={height}
         fontSize={fontSize}
         {...(addLabel ? { addLabel } : {})}
+        multiple={multiple}
         style={{ ...btnStyle, width: "100%", height, flex: undefined, maxWidth: undefined, minWidth: undefined, marginTop: undefined, marginBottom: undefined, color: current || v ? (btnStyle.color ?? "#111827") : "#94A3B8" }}
       />
     </span>
