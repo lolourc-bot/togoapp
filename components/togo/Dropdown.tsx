@@ -52,8 +52,11 @@ export function Dropdown({
   const place = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
-    // Always opens below what you clicked; the list scrolls inside if there isn't much room.
-    setRect({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 180), up: false });
+    // Opens below what you clicked. Only when the field can't move up (e.g. a bar pinned to the bottom of the screen)
+    // and there's clearly more room above does it open upwards, so the list never runs off the screen.
+    const below = window.innerHeight - r.bottom, above = r.top;
+    const up = below < 220 && above > below;
+    setRect({ left: r.left, top: up ? r.top : r.bottom + 4, width: Math.max(r.width, 180), up });
   };
   useLayoutEffect(() => {
     if (!open) return;
@@ -123,9 +126,9 @@ export function Dropdown({
           role="listbox"
           style={{
             position: "fixed", left: Math.min(rect.left, window.innerWidth - rect.width - 8), width: rect.width, zIndex: 1000,
-            top: rect.top,
+            ...(rect.up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.top }),
             background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 12, boxShadow: "0 12px 32px rgba(15,23,42,.14)",
-            padding: 4, display: "flex", flexDirection: "column", maxHeight: Math.max(130, Math.min(320, window.innerHeight - rect.top - 12)),
+            padding: 4, display: "flex", flexDirection: "column", maxHeight: rect.up ? Math.min(320, rect.top - 12) : Math.max(130, Math.min(320, window.innerHeight - rect.top - 12)),
           }}
         >
           {searchable ? (
