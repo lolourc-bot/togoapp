@@ -581,9 +581,11 @@ function ReviewTab() {
                     ) : <span style={{ fontSize: 11, color: "#94A3B8" }}>—</span>}
                   </td>
                   <td style={{ padding: "6px" }}>
-                    <input aria-label="Nombre" defaultValue={e.name} key={e.id + e.name}
-                      onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== e.name) void apply([e.id], { name: v }); }}
-                      style={{ ...input, height: 34, border: "1px solid transparent", background: "transparent", fontWeight: 500 }} />
+                    {/* Long names wrap onto a second line so the whole name is visible (Enter saves instead of adding a line). */}
+                    <textarea aria-label="Nombre" defaultValue={e.name} key={e.id + e.name} rows={1}
+                      onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); ev.currentTarget.blur(); } }}
+                      onBlur={(ev) => { const v = ev.target.value.replace(/\s+/g, " ").trim(); if (v && v !== e.name) void apply([e.id], { name: v }); }}
+                      style={{ ...input, height: "auto", minHeight: 34, padding: "7px 10px", lineHeight: 1.3, resize: "none", overflow: "hidden", whiteSpace: "normal", wordBreak: "break-word", border: "1px solid transparent", background: "transparent", fontWeight: 500, fontFamily: "inherit", fieldSizing: "content" } as React.CSSProperties} />
                   </td>
                   <td style={{ padding: "6px" }}>
                     <Select aria-label="Patrón" value={e.pattern} onChange={(ev) => void apply([e.id], { pattern: ev.target.value })} addLabel="Agregar patrón nuevo"
