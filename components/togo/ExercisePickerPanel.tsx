@@ -29,7 +29,7 @@ export function ExercisePickerPanel({
   const [quickName, setQuickName] = useState("");
   const [qHover, setQHover] = useState(false);
   const quickInitial = useMemo(
-    () => ({ name: quickName, pattern: "", equipment: "Peso corporal", laterality: "Bilateral", description: "", videoUrl: "", imageUrl: "" }),
+    () => ({ name: quickName, pattern: "", equipment: "Sin equipamiento", laterality: "Bilateral", description: "", videoUrl: "", imageUrl: "" }),
     [quickName],
   );
   const [coachId, setCoachId] = useState<string | null>(null);

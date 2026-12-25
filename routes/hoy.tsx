@@ -272,7 +272,7 @@ function daySessionToPreview(ds: DaySession, coachName: string, equipmentByExerc
     new Set(
       exerciseNames
         .map((name) => equipmentByExercise[name.toLowerCase()])
-        .filter((eq): eq is string => !!eq && eq !== "Peso corporal"),
+        .filter((eq): eq is string => !!eq && eq !== "Sin equipamiento"),
     ),
   );
   return { id: ds.id, title: ds.name, minutes: ds.minutes, coach: coachName, blocks, equipment, done };

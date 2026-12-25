@@ -506,7 +506,7 @@ export function SessionEditor({
         out.push(e);
       }
     }
-    return out.sort((a, b) => (a.equipment === "Peso corporal" ? -1 : b.equipment === "Peso corporal" ? 1 : 0)).slice(0, 4);
+    return out.sort((a, b) => (a.equipment === "Sin equipamiento" ? -1 : b.equipment === "Sin equipamiento" ? 1 : 0)).slice(0, 4);
   })();
 
   const activeExerciseName = exercises[activeExercise]?.name;

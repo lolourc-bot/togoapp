@@ -55,7 +55,7 @@ function AdminVideoModal({
 }) {
   const [name, setName] = useState("");
   const [pattern, setPattern] = useState("");
-  const [equipment, setEquipment] = useState("Peso corporal");
+  const [equipment, setEquipment] = useState("Sin equipamiento");
   const [laterality, setLaterality] = useState("Bilateral");
   const [description, setDescription] = useState("");
   const [video, setVideo] = useState("");
@@ -66,7 +66,7 @@ function AdminVideoModal({
     if (!open) return;
     setName(initial?.name ?? "");
     setPattern(initial?.pattern ?? "");
-    setEquipment(initial?.equipment || "Peso corporal");
+    setEquipment(initial?.equipment || "Sin equipamiento");
     setLaterality(initial?.laterality || "Bilateral");
     setDescription(initial?.description ?? "");
     setVideo(initial?.videoUrl ?? "");

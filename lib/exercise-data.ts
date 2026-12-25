@@ -115,7 +115,7 @@ export const EQUIPMENT_OPTIONS = [
     "Landmine",
     "Mancuernas",
     "Máquinas",
-    "Peso corporal",
+    "Sin equipamiento",
     "Poleas",
     "Sandbag",
     "Trineo",
@@ -154,7 +154,7 @@ export async function fetchTogoLibrary(): Promise<LibraryExercise[]> {
     .map((v) => ({
       name: v.name,
       pattern: v.pattern as MovementPattern,
-      equipment: v.equipment || "Peso corporal",
+      equipment: v.equipment || "Sin equipamiento",
       laterality: (v.laterality as Laterality) || "Bilateral",
       source: "TOGO",
       ...(v.videoUrl ? { videoUrl: v.videoUrl } : {}),
@@ -168,7 +168,7 @@ export async function fetchLibraryExercises(coachId: string): Promise<LibraryExe
     .map((v) => ({
       name: v.name,
       pattern: v.pattern as MovementPattern,
-      equipment: v.equipment || "Peso corporal",
+      equipment: v.equipment || "Sin equipamiento",
       laterality: (v.laterality as Laterality) || "Bilateral",
       source: "TOGO",
       ...(v.videoUrl ? { videoUrl: v.videoUrl } : {}),
@@ -178,7 +178,7 @@ export async function fetchLibraryExercises(coachId: string): Promise<LibraryExe
     .map((v) => ({
       name: v.name,
       pattern: v.pattern as MovementPattern,
-      equipment: v.equipment || "Peso corporal",
+      equipment: v.equipment || "Sin equipamiento",
       laterality: (v.laterality as Laterality) || "Bilateral",
       source: "Coach",
       ...(v.videoUrl ? { videoUrl: v.videoUrl } : {}),

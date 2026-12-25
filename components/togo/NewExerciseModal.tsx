@@ -97,7 +97,7 @@ export function NewExerciseModal({
 }) {
   const [name, setName] = useState("");
   const [pattern, setPattern] = useState("");
-  const [equipment, setEquipment] = useState("Peso corporal");
+  const [equipment, setEquipment] = useState("Sin equipamiento");
   const [laterality, setLaterality] = useState("Bilateral");
   const [description, setDescription] = useState("");
   const [video, setVideo] = useState("");
@@ -109,7 +109,7 @@ export function NewExerciseModal({
     if (!open) return;
     setName(initial?.name ?? "");
     setPattern(initial?.pattern ?? "");
-    setEquipment(initial?.equipment || "Peso corporal");
+    setEquipment(initial?.equipment || "Sin equipamiento");
     setLaterality(initial?.laterality || "Bilateral");
     setDescription(initial?.description ?? "");
     setVideo(initial?.videoUrl ?? "");
@@ -125,7 +125,7 @@ export function NewExerciseModal({
   const reset = () => {
     setName("");
     setPattern("");
-    setEquipment("Peso corporal");
+    setEquipment("Sin equipamiento");
     setLaterality("Bilateral");
     setDescription("");
     setVideo("");
@@ -137,7 +137,7 @@ export function NewExerciseModal({
     onSave({
       name: name.trim(),
       pattern,
-      equipment: equipment.trim() || "Peso corporal",
+      equipment: equipment.trim() || "Sin equipamiento",
       laterality,
       shared,
       description: description.trim(),

@@ -288,7 +288,7 @@ function GrantModal({ target, onClose, onSaved }: { target: GrantTarget; onClose
 
 /* ── Exercises: TOGO's public library or one coach's ── */
 
-const EMPTY: AdminExerciseInput = { name: "", pattern: "", equipment: "Peso corporal", laterality: "Bilateral", description: "", videoUrl: "" };
+const EMPTY: AdminExerciseInput = { name: "", pattern: "", equipment: "Sin equipamiento", laterality: "Bilateral", description: "", videoUrl: "" };
 
 function ExercisesTab({ coaches }: { coaches: AdminCoach[] }) {
   const [target, setTarget] = useState<string>("togo"); // "togo" or a coach id

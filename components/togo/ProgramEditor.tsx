@@ -90,7 +90,7 @@ const EQUIPMENT = [
   "Mancuernas",
   "Kettlebell",
   "Máquinas",
-  "Peso corporal",
+  "Sin equipamiento",
   "Bandas",
   "Poleas",
   "Banco",
