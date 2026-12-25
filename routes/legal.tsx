@@ -221,6 +221,28 @@ function LegalPage() {
           <a href={CONSUMER_CLAIMS_URL} target="_blank" rel="noreferrer" style={a}>Ventanilla Única Federal de Defensa del Consumidor</a>.
         </p>
 
+        {/* ───────────────────────── ELIMINAR CUENTA (link de Google Play) ───────────────────────── */}
+        <h2 id="eliminar-cuenta" style={h2}>Cómo eliminar tu cuenta de TOGO</h2>
+        <p style={p}>Podés eliminar tu cuenta de TOGO y sus datos cuando quieras, de dos formas:</p>
+        <p style={p}>
+          <strong>1. Desde la app o la web.</strong> Ingresá a TOGO con tu cuenta y andá a: atletas y socios, <em>Perfil → Eliminar cuenta</em>;
+          coaches, <em>Configuración → Eliminar mi cuenta</em> (en el celular, <em>Perfil → Eliminar mi cuenta</em>); clubes y gimnasios,
+          <em> Configuración → Eliminar mi cuenta</em>. Confirmá y la cuenta se elimina en el momento.
+        </p>
+        <p style={p}>
+          <strong>2. Por mail.</strong> Si no podés entrar, escribinos a <Mail /> desde el mail de tu cuenta con el asunto “Eliminar mi cuenta de
+          TOGO”. La eliminamos dentro de los 7 días y te avisamos.
+        </p>
+        <p style={p}>
+          <strong>Qué se borra:</strong> tu perfil (nombre, mail, teléfono, foto), tus sesiones y registros de entrenamiento, check-ins de
+          bienestar, mensajes y comentarios, videos y fotos que subiste, y los tokens de notificaciones del celular.
+        </p>
+        <p style={p}>
+          <strong>Qué se conserva y por cuánto:</strong> los registros de pagos y facturación, durante el plazo que exige la ley fiscal. Las
+          copias de seguridad se borran solas en un máximo de 30 días. Si sos coach, los programas que compraron otros usuarios siguen
+          disponibles para ellos, sin tus datos personales.
+        </p>
+
         {/* ───────────────────────── PRIVACIDAD ───────────────────────── */}
         <h2 id="privacidad" style={h2}>Política de privacidad</h2>
 
