@@ -396,7 +396,7 @@ function LabPage() {
                           const prog = deletingProgram;
                           setDeletingProgram(null);
                           deleteProgram(prog.id)
-                            .then(() => { toast.success("Programa eliminado"); if (coachId) reloadPrograms(coachId); })
+                            .then(() => { setPrograms((list) => list.filter((x) => x.id !== prog.id)); toast.success("Programa eliminado"); if (coachId) reloadPrograms(coachId); })
                             .catch((e) => toast.error(e instanceof Error ? e.message : "No se pudo borrar el programa"));
                         }}
                         style={{ height: 38, padding: "0 14px", borderRadius: 10, border: 0, background: "#DC2626", color: "#FFFFFF", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
