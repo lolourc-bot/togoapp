@@ -1,28 +1,21 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Select } from "@/components/togo/Dropdown";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Search, Trash2, X } from "@/components/togo/icons";
+import { Pencil, Search, X } from "@/components/togo/icons";
 import { Sidebar } from "@/components/togo/Sidebar";
+import { TogoVideosManager } from "./admin.videos";
 import { supabase } from "@/lib/supabase";
-import { LATERALITY_OPTIONS, MOVEMENT_PATTERNS, equipmentChoices, patternChoices, youtubeThumbnail } from "@/lib/exercise-data";
 import {
-  adminDeleteExercise,
   adminListCoaches,
-  adminListExercises,
   adminListInstitutions,
   adminListAthletes,
   adminSetInstitutionGrant,
-  adminReviewTogo,
-  adminSaveExercise,
   adminSetGrant,
   grantDiscount,
   grantIsFree,
   type AdminCoach,
   type AdminInstitution,
   type AdminAthlete,
-  type AdminExercise,
-  type AdminExerciseInput,
   type CoachGrant,
 } from "@/lib/admin";
 
@@ -107,7 +100,6 @@ function AdminScreen() {
                 <h1 style={{ fontSize: 24, fontWeight: 600, color: "#111827" }}>Administración</h1>
                 <p style={{ fontSize: 13, color: "#64748B", marginTop: 4 }}>Acceso gratis, descuentos y bibliotecas de ejercicios.</p>
               </div>
-              <Link to="/admin/videos" style={{ ...ghostBtn, textDecoration: "none" }}>Videos TOGO</Link>
             </div>
 
             <div className="flex" style={{ gap: 4, background: "#EEF2F6", borderRadius: 12, padding: 4, width: "fit-content", marginBottom: 20 }}>
@@ -121,7 +113,7 @@ function AdminScreen() {
               ))}
             </div>
 
-            {tab === "coaches" ? <AccountsTab coaches={coaches} reload={loadCoaches} /> : <ExercisesTab coaches={coaches ?? []} />}
+            {tab === "coaches" ? <AccountsTab coaches={coaches} reload={loadCoaches} /> : <TogoVideosManager embedded />}
           </>
         )}
       </main>
@@ -280,170 +272,6 @@ function GrantModal({ target, onClose, onSaved }: { target: GrantTarget; onClose
           <span style={{ flex: 1 }} />
           <button type="button" onClick={onClose} style={ghostBtn}>Cancelar</button>
           <button type="button" disabled={busy} onClick={() => void save()} style={primaryBtn}>{busy ? "Guardando…" : "Guardar"}</button>
-        </div>
-      </div>
-    </>
-  );
-}
-
-/* ── Exercises: TOGO's public library or one coach's ── */
-
-const EMPTY: AdminExerciseInput = { name: "", pattern: "", equipment: "Sin equipamiento", laterality: "Bilateral", description: "", videoUrl: "" };
-
-function ExercisesTab({ coaches }: { coaches: AdminCoach[] }) {
-  const [target, setTarget] = useState<string>("togo"); // "togo" or a coach id
-  const [list, setList] = useState<AdminExercise[] | null>(null);
-  const [q, setQ] = useState("");
-  const [editing, setEditing] = useState<AdminExercise | "new" | null>(null);
-  const coachId = target === "togo" ? null : target;
-  const targetName = coachId ? coaches.find((c) => c.id === coachId)?.name ?? "el coach" : "TOGO";
-
-  const load = async () => {
-    setList(null);
-    try {
-      setList(await adminListExercises({ data: { accessToken: await token(), coachId } }));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudieron cargar los ejercicios");
-      setList([]);
-    }
-  };
-  useEffect(() => { void load(); }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const shown = (list ?? []).filter((e) => !q.trim() || e.name.toLowerCase().includes(q.trim().toLowerCase()));
-
-  const remove = async (e: AdminExercise) => {
-    try {
-      await adminDeleteExercise({ data: { accessToken: await token(), coachId, id: e.id } });
-      toast.success("Ejercicio borrado");
-      void load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo borrar");
-    }
-  };
-
-  return (
-    <>
-      <div className="flex items-end" style={{ gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-        <div className="flex flex-col" style={{ gap: 6, minWidth: 260 }}>
-          <label style={label} htmlFor="ex-target">Biblioteca</label>
-          <Select id="ex-target" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...input, cursor: "pointer" }}>
-            <option value="togo">Biblioteca pública de TOGO (todos los coaches)</option>
-            {coaches.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.email}</option>)}
-          </Select>
-        </div>
-        <div className="flex items-center" style={{ ...card, height: 40, padding: "0 12px", gap: 8, flex: 1, minWidth: 200, maxWidth: 360 }}>
-          <Search size={15} color="#94A3B8" />
-          <input type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" value={q} onChange={(e) => setQ(e.target.value)}
-            style={{ flex: 1, border: 0, outline: "none", fontSize: 13.5, background: "transparent", color: "#111827" }} />
-        </div>
-        <span style={{ flex: 1 }} />
-        <button type="button" style={primaryBtn} onClick={() => setEditing("new")}><Plus size={14} color="#FFFFFF" /> Agregar ejercicio</button>
-      </div>
-
-      <p style={{ fontSize: 12.5, color: "#64748B", marginBottom: 12 }}>
-        {coachId ? `Lo que agregues acá aparece solo en la biblioteca de ${targetName}.` : "Lo que agregues acá lo ven todos los coaches en su biblioteca."}
-        {list ? ` ${list.length} ${list.length === 1 ? "ejercicio" : "ejercicios"}.` : ""}
-      </p>
-
-      {list === null ? <div className="togo-spinner" style={{ marginTop: 24 }} /> : null}
-      {list && shown.length === 0 ? <p style={{ fontSize: 13, color: "#64748B" }}>{q ? "Ningún ejercicio con ese nombre." : "Todavía no hay ejercicios en esta biblioteca."}</p> : null}
-
-      <div className="flex flex-col" style={{ gap: 6 }}>
-        {shown.slice(0, 300).map((e) => (
-          <div key={e.id} className="flex items-center" style={{ ...card, padding: "10px 14px", gap: 12 }}>
-            <div className="flex flex-col" style={{ flex: 1, minWidth: 0 }}>
-              <span className="truncate" style={{ fontSize: 14, fontWeight: 600, color: "#111827" }}>{e.name}</span>
-              <span className="truncate" style={{ fontSize: 12, color: "#64748B" }}>{[e.pattern, e.equipment, e.laterality].filter(Boolean).join(" · ") || "Sin datos"}{e.videoUrl ? " · con video" : ""}</span>
-            </div>
-            <button type="button" style={ghostBtn} onClick={() => setEditing(e)}><Pencil size={13} /> Editar</button>
-            <button type="button" aria-label={`Borrar ${e.name}`} style={{ ...ghostBtn, color: "#DC2626" }} onClick={() => void remove(e)}><Trash2 size={13} /></button>
-          </div>
-        ))}
-        {shown.length > 300 ? <p style={{ fontSize: 12.5, color: "#64748B" }}>Mostrando 300 de {shown.length}. Buscá por nombre para encontrar el resto.</p> : null}
-      </div>
-
-      {editing ? (
-        <ExerciseModal
-          initial={editing === "new" ? null : editing}
-          where={targetName}
-          onClose={() => setEditing(null)}
-          onSave={async (ex) => {
-            await adminSaveExercise({ data: { accessToken: await token(), coachId, id: editing === "new" ? null : editing.id, exercise: ex } });
-            toast.success(editing === "new" ? `Agregado a la biblioteca de ${targetName}` : "Ejercicio guardado");
-            setEditing(null);
-            void load();
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function ExerciseModal({ initial, where, onClose, onSave }: {
-  initial: AdminExercise | null;
-  where: string;
-  onClose: () => void;
-  onSave: (e: AdminExerciseInput) => Promise<void>;
-}) {
-  const [ex, setEx] = useState<AdminExerciseInput>(initial ? { ...initial } : EMPTY);
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof AdminExerciseInput) => (e: { target: { value: string } }) => setEx((cur) => ({ ...cur, [k]: e.target.value }));
-
-  const submit = async () => {
-    if (!ex.name.trim()) { toast.error("Poné el nombre del ejercicio"); return; }
-    setBusy(true);
-    try { await onSave(ex); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo guardar"); } finally { setBusy(false); }
-  };
-
-  return (
-    <>
-      <div role="presentation" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.45)", zIndex: 70 }} />
-      <div role="dialog" aria-label="Ejercicio" className="flex flex-col"
-        style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: 540, maxWidth: "calc(100vw - 32px)", maxHeight: "90vh", overflowY: "auto", background: "#FFFFFF", borderRadius: 16, padding: 24, zIndex: 71, gap: 16, boxShadow: "0 8px 32px rgba(0,0,0,.14)" }}>
-        <div className="flex items-start justify-between">
-          <div className="flex flex-col">
-            <span style={{ fontSize: 16, fontWeight: 600, color: "#111827" }}>{initial ? "Editar ejercicio" : "Agregar ejercicio"}</span>
-            <span style={{ fontSize: 12.5, color: "#64748B" }}>Biblioteca de {where}</span>
-          </div>
-          <button type="button" aria-label="Cerrar" onClick={onClose} style={{ background: "none", border: 0, cursor: "pointer", lineHeight: 0 }}><X size={18} color="#94A3B8" /></button>
-        </div>
-        <div className="flex flex-col" style={{ gap: 6 }}>
-          <label style={label} htmlFor="ax-name">Nombre</label>
-          <input id="ax-name" value={ex.name} onChange={set("name")} placeholder="Ej. Sentadilla búlgara con mancuernas" style={input} />
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <div className="flex flex-col" style={{ gap: 6 }}>
-            <label style={label} htmlFor="ax-pattern">Patrón de movimiento</label>
-            <Select id="ax-pattern" value={ex.pattern} onChange={set("pattern")} style={{ ...input, cursor: "pointer" }} addLabel="Agregar patrón nuevo">
-              <option value="" disabled>Seleccionar…</option>
-              {patternChoices(ex.pattern).map((p) => <option key={p} value={p}>{p}</option>)}
-            </Select>
-          </div>
-          <div className="flex flex-col" style={{ gap: 6 }}>
-            <label style={label} htmlFor="ax-eq">Equipamiento</label>
-            <Select multiple id="ax-eq" value={ex.equipment} onChange={set("equipment")} style={input} addLabel="Agregar equipamiento nuevo">
-              <option value="" disabled>Elegí uno</option>
-              {equipmentChoices(ex.equipment).map((e) => <option key={e} value={e}>{e}</option>)}
-            </Select>
-          </div>
-        </div>
-        <div className="flex flex-col" style={{ gap: 6 }}>
-          <label style={label} htmlFor="ax-lat">Lateralidad</label>
-          <Select id="ax-lat" value={ex.laterality} onChange={set("laterality")} style={{ ...input, cursor: "pointer", maxWidth: 220 }}>
-            {LATERALITY_OPTIONS.filter((l) => l !== "Todos").map((l) => <option key={l} value={l}>{l}</option>)}
-          </Select>
-        </div>
-        <div className="flex flex-col" style={{ gap: 6 }}>
-          <label style={label} htmlFor="ax-video">Link del video (YouTube, Vimeo o directo)</label>
-          <input id="ax-video" value={ex.videoUrl} onChange={set("videoUrl")} placeholder="https://…" style={input} />
-        </div>
-        <div className="flex flex-col" style={{ gap: 6 }}>
-          <label style={label} htmlFor="ax-desc">Descripción o indicaciones (opcional)</label>
-          <textarea id="ax-desc" rows={3} value={ex.description} onChange={set("description")} style={{ ...input, height: "auto", padding: 10, resize: "vertical" }} />
-        </div>
-        <div className="flex items-center justify-end" style={{ gap: 10 }}>
-          <button type="button" onClick={onClose} style={ghostBtn}>Cancelar</button>
-          <button type="button" disabled={busy} onClick={() => void submit()} style={primaryBtn}>{busy ? "Guardando…" : "Guardar"}</button>
         </div>
       </div>
     </>

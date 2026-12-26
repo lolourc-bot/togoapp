@@ -20,7 +20,7 @@ import {
 
 export const Route = createFileRoute("/admin/videos")({
   head: () => ({ meta: [{ title: "Admin · Videos TOGO" }] }),
-  component: AdminVideosScreen,
+  component: () => <TogoVideosManager />,
 });
 
 function youtubeThumbnail(url: string): string | null {
@@ -305,7 +305,8 @@ function AdminVideoModal({
 
 const PAGE_SIZE = 20;
 
-function AdminVideosScreen() {
+/** Manages TOGO's public video library. `embedded` drops the page chrome (used inside Admin → Administrar librería TOGO). */
+export function TogoVideosManager({ embedded = false }: { embedded?: boolean } = {}) {
   const [coachId, setCoachId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [all, setAll] = useState<TogoVideo[]>([]);
@@ -373,15 +374,17 @@ function AdminVideosScreen() {
     );
   }
 
-  return (
-    <div className="flex" style={{ backgroundColor: "#F8FAFC", minHeight: "100vh" }}>
-      <Sidebar active="Admin" />
-      <main style={{ flex: 1, padding: "32px 40px", maxWidth: 1440 }}>
-        <div className="flex items-center justify-between" style={{ marginBottom: 24 }}>
+  const body = (
+    <>
+        <div className="flex items-center justify-between" style={{ marginBottom: embedded ? 16 : 24, gap: 12 }}>
+          {embedded ? (
+            <p style={{ fontSize: 13, color: "#64748B" }}>{all.length} ejercicios en la librería de TOGO que ven todos los coaches.</p>
+          ) : (
           <div className="flex items-center" style={{ gap: 10 }}>
             <BrandLogo className="h-7 w-7" />
-            <h1 style={{ fontSize: 22, fontWeight: 700, color: "#111827" }}>Admin · Videos TOGO</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 600, color: "#111827" }}>Admin · Videos TOGO</h1>
           </div>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -526,7 +529,6 @@ function AdminVideosScreen() {
             </button>
           </div>
         </div>
-      </main>
 
       <AdminVideoModal
         open={modalOpen}
@@ -534,6 +536,14 @@ function AdminVideosScreen() {
         onSave={handleSave}
         initial={editing}
       />
+    </>
+  );
+
+  if (embedded) return body;
+  return (
+    <div className="flex" style={{ backgroundColor: "#F8FAFC", minHeight: "100vh" }}>
+      <Sidebar active="Admin" />
+      <main style={{ flex: 1, padding: "32px 40px", maxWidth: 1440 }}>{body}</main>
     </div>
   );
 }
