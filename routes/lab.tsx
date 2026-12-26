@@ -600,14 +600,14 @@ function ProgramCard({
     <div
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="flex cursor-pointer flex-col overflow-hidden rounded-[14px] bg-white p-5"
+      className="flex cursor-pointer flex-col rounded-[14px] bg-white p-5"
       style={{
         border: `1px solid ${hover ? "#CBD5E1" : "#E2E8F0"}`,
         boxShadow: hover ? "0 4px 16px rgba(0,0,0,0.07)" : "none",
       }}
     >
       {program.coverUrl ? (
-        <img src={program.coverUrl} alt="" className="-mx-5 -mt-5 mb-4 h-[120px] max-w-none object-cover" style={{ width: "calc(100% + 40px)" }} />
+        <img src={program.coverUrl} alt="" className="-mx-5 -mt-5 mb-4 h-[120px] max-w-none rounded-t-[13px] object-cover" style={{ width: "calc(100% + 40px)" }} />
       ) : null}
       <div className="flex flex-row items-start justify-between" style={{ marginBottom: 12 }}>
         <span className="flex items-center gap-1.5">

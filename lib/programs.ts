@@ -32,12 +32,19 @@ export async function fetchPrograms(coachId: string): Promise<ProgramWithCounts[
 
   const ids = rows.map((r) => r.id);
   const counts: Record<string, number> = {};
+  const sessionCounts: Record<string, number> = {};
   if (ids.length) {
     const { data: assignments } = await supabase
       .from("program_assignments")
       .select("program_id")
       .in("program_id", ids);
     for (const a of assignments ?? []) counts[a.program_id] = (counts[a.program_id] ?? 0) + 1;
+    // Sessions per program, paged (a coach can have thousands of program_sessions rows).
+    for (let from = 0; ; from += 1000) {
+      const { data: ps } = await supabase.from("program_sessions").select("program_id").in("program_id", ids).range(from, from + 999);
+      for (const r of ps ?? []) sessionCounts[r.program_id] = (sessionCounts[r.program_id] ?? 0) + 1;
+      if (!ps || ps.length < 1000) break;
+    }
   }
 
   return rows.map((r) => ({
@@ -48,7 +55,7 @@ export async function fetchPrograms(coachId: string): Promise<ProgramWithCounts[
     // A program listed in the marketplace is "Publicado" (older rows only have the visibility flag).
     status: r.status === "Archivado" ? "Archivado" : r.visible_marketplace || r.status === "Publicado" ? "Publicado" : "En progreso",
     athletes: counts[r.id] ?? 0,
-    sessions: 0,
+    sessions: sessionCounts[r.id] ?? 0,
     coverUrl: (r as { cover_url?: string | null }).cover_url ?? null,
     sport: (r as { sport?: string | null }).sport ?? null,
   }));

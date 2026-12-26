@@ -96,8 +96,9 @@ function buildRuns(list: CanvasExercise[]): Run[] {
   const runs: Run[] = [];
   let i = 0;
   while (i < list.length) {
+    // `chained` = linked to the previous exercise (same rule as SessionEditor and program-materialize).
     const items = [list[i]!];
-    while (list[i]?.chained && list[i + 1]) {
+    while (list[i + 1]?.chained) {
       items.push(list[i + 1]!);
       i++;
     }
@@ -417,13 +418,16 @@ export const LabCanvas = forwardRef<
                       style={{ height: 22, width: f === "weight" ? 34 : 28, borderColor: "#E2E8F0", color: "#111827" }}
                     />
                   ))}
-                  <button
-                    type="button"
-                    aria-label="Encadenar"
-                    onClick={() => patchExercise(ex.id, { chained: !ex.chained })}
-                  >
-                    <Link2 size={13} style={{ color: ex.chained ? "#3B82F6" : "#CBD5E1" }} />
-                  </button>
+                  {i > 0 && (
+                    <button
+                      type="button"
+                      aria-label="Encadenar con el anterior"
+                      title="Encadenar con el anterior"
+                      onClick={() => patchExercise(ex.id, { chained: !ex.chained })}
+                    >
+                      <Link2 size={13} style={{ color: ex.chained ? "#3B82F6" : "#CBD5E1" }} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label="Eliminar ejercicio"
