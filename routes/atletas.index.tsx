@@ -6,14 +6,12 @@ import { myAthletesQuery } from "@/lib/coach-scope";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { coachIsPaid } from "@/lib/coach-plan";
 import { Sidebar } from "@/components/togo/Sidebar";
 import { TopBar } from "@/components/togo/TopBar";
 import { Plus, Search, ChevronRight, MoreVertical, Pause, Play, Trash2, Mail, KeyRound } from "@/components/togo/icons";
-import { resendAthleteInvite, sendAthletePasswordReset } from "@/lib/athlete-invites";
+import { resendAthleteInvite, sendAthletePasswordReset, parseInviteEmails, inviteAthletesByEmail, bulkInviteSummary } from "@/lib/athlete-invites";
 import { resyncBillingForCurrentCoach } from "@/lib/billing-sync";
 import { InviteModeTabs, InviteByCode, type InviteMode } from "@/components/togo/InviteModeTabs";
-import { inviteeName } from "@/lib/invitee-name";
 
 const FREE_TIER_MAX_ATHLETES = 3;
 
@@ -64,46 +62,29 @@ function AtletasPage() {
   useEffect(() => { fetchAthletes(); }, []);
   const [inviteMode, setInviteMode] = useState<InviteMode>("mail");
 
-  const inviteEmail = newEmail.trim().toLowerCase();
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail);
+  // One or several emails (pasted separated by commas, spaces or new lines).
+  const parsed = parseInviteEmails(newEmail);
+  const validEmail = parsed.valid.length > 0;
 
   // Invite by email only: the name comes from their account when they sign in (until then, the part before the @).
   const addAthlete = async () => {
     if (!validEmail) return;
-    if (athletes.some((a) => a.email?.toLowerCase() === inviteEmail)) { toast.error("Ya invitaste a ese mail"); return; }
     setSaving(true);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setSaving(false); return; }
     const coachId = session.user.id;
-
-    const { data: activeCount } = await supabase.rpc("coach_athlete_count", { target_coach_id: coachId });
-    const hasPaidPlan = await coachIsPaid(coachId);
-    if (Number(activeCount ?? 0) >= FREE_TIER_MAX_ATHLETES && !hasPaidPlan) {
-      setSaving(false);
-      toast.error("Llegaste al límite del plan gratis (3 atletas) — elegí un plan para seguir agregando.", {
-        action: { label: "Ver planes", onClick: () => navigate({ to: "/configuracion", search: { tab: "Suscripción" } }) },
-      });
-      return;
+    const r = await inviteAthletesByEmail(coachId, parsed.valid, FREE_TIER_MAX_ATHLETES);
+    const { ok, text } = bulkInviteSummary(r);
+    if (r.overLimit.length) {
+      toast.error(text, { action: { label: "Ver planes", onClick: () => navigate({ to: "/configuracion", search: { tab: "Suscripción" } }) } });
+    } else if (ok) toast.success(text); else toast.error(text);
+    if (r.invited.length + r.mailFailed.length > 0) {
+      setNewEmail("");
+      setShowForm(false);
+      fetchAthletes();
+      resyncBillingForCurrentCoach(coachId);
     }
-
-    const { error } = await supabase.from("athletes").insert({
-      coach_id: coachId,
-      full_name: inviteeName(inviteEmail),
-      level: "intermedio",
-      email: inviteEmail,
-    });
-    if (error) { toast.error("No se pudo invitar al atleta"); setSaving(false); return; }
-    try {
-      await resendAthleteInvite(inviteEmail);
-      toast.success(`Invitación enviada a ${inviteEmail}`);
-    } catch {
-      toast.error("Quedó agregado, pero no se pudo mandar el mail. Reenvialo desde el menú del atleta.");
-    }
-    setNewEmail("");
-    setShowForm(false);
     setSaving(false);
-    fetchAthletes();
-    resyncBillingForCurrentCoach(coachId);
   };
 
   const togglePause = async (a: Athlete) => {
@@ -245,18 +226,27 @@ function AtletasPage() {
                 </div>
               ) : (
               <div className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">Le llega un mail para entrar a la app. Su nombre se completa con el de su cuenta.</p>
-                <input value={newEmail} onChange={e => setNewEmail(e.target.value)}
-                  onKeyDown={e => { if (e.key === "Enter") addAthlete(); }}
-                  placeholder="Email del atleta"
-                  type="email"
+                <p className="text-xs text-muted-foreground">Le llega un mail para entrar a la app. Su nombre se completa con el de su cuenta. Podés pegar varios mails juntos, separados por coma o uno por renglón.</p>
+                <textarea value={newEmail} onChange={e => setNewEmail(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && parsed.valid.length <= 1 && !newEmail.includes("\n")) { e.preventDefault(); addAthlete(); } }}
+                  placeholder={"Email del atleta\nO varios: juan@mail.com, ana@mail.com"}
+                  rows={newEmail.includes("\n") || parsed.valid.length > 1 ? 5 : 2}
                   autoFocus
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg outline-none bg-background" />
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg outline-none bg-background"
+                  style={{ resize: "vertical" }} />
+                {(parsed.valid.length > 1 || parsed.invalid.length > 0) && (
+                  <p className="text-xs" style={{ color: parsed.invalid.length ? "#B45309" : "#64748B" }}>
+                    {parsed.valid.length} mail{parsed.valid.length !== 1 ? "s" : ""} para invitar
+                    {parsed.invalid.length ? ` · se ignoran ${parsed.invalid.length} que no son mails (${parsed.invalid.slice(0, 3).join(", ")}${parsed.invalid.length > 3 ? "…" : ""})` : ""}
+                  </p>
+                )}
                 <div className="flex gap-2 mt-1">
                   <button onClick={addAthlete} disabled={saving || !validEmail}
                     className="px-4 py-2 text-sm font-medium text-white rounded-lg"
                     style={{ backgroundColor: "#111827", opacity: saving || !validEmail ? 0.5 : 1 }}>
-                    {saving ? "Invitando..." : "Invitar"}
+                    {saving ? "Invitando..." : parsed.valid.length > 1 ? `Invitar a ${parsed.valid.length}` : "Invitar"}
                   </button>
                   <button onClick={() => setShowForm(false)}
                     className="px-4 py-2 text-sm text-muted-foreground border border-border rounded-lg">

@@ -3,6 +3,8 @@ import { useCoachKind } from "@/hooks/useCoachKind";
 import { MessageCircle, UserPlus, Users, Users2, X, type LucideIcon } from "@/components/togo/icons";
 import { Dumbbell } from "@/components/togo/icons/Dumbbell";
 import { toast } from "sonner";
+import { supabase } from "@/lib/supabase";
+import { parseInviteEmails, inviteAthletesByEmail, bulkInviteSummary } from "@/lib/athlete-invites";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
@@ -36,17 +38,37 @@ export function EmptyState({ icon: Icon, title, desc, cta, onCta }: { icon: Luci
 }
 
 function InviteModal({ onClose }: { onClose: () => void }) {
-  const [email, setEmail] = useState("");
-  const ok = /\S+@\S+\.\S+/.test(email);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const parsed = parseInviteEmails(text);
+  const ok = parsed.valid.length > 0 && !saving;
+  const send = async () => {
+    if (!ok) return;
+    setSaving(true);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { setSaving(false); return; }
+    const r = await inviteAthletesByEmail(session.user.id, parsed.valid, 3);
+    const { ok: good, text: msg } = bulkInviteSummary(r);
+    if (good) toast.success(msg); else toast.error(msg);
+    setSaving(false);
+    if (r.invited.length + r.mailFailed.length > 0) onClose();
+  };
   return (
     <div onClick={onClose} className="fixed inset-0 flex items-center justify-center" style={{ background: "rgba(15,23,42,0.4)", zIndex: 60 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 420, background: "#FFF", borderRadius: 16, padding: 24 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: 420, maxWidth: "calc(100vw - 32px)", background: "#FFF", borderRadius: 16, padding: 24 }}>
         <div className="flex items-center" style={{ marginBottom: 14 }}>
-          <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "#111827" }}>Invitar atleta</div>
+          <div style={{ flex: 1, fontSize: 16, fontWeight: 600, color: "#111827" }}>Invitar atleta</div>
           <button onClick={onClose} aria-label="Cerrar"><X size={18} color="#CBD5E1" /></button>
         </div>
-        <input autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@atleta.com" style={{ width: "100%", height: 42, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 13, outline: "none" }} />
-        <button disabled={!ok} onClick={() => { toast.success("Invitación enviada ✓"); onClose(); }} style={{ marginTop: 14, width: "100%", height: 44, borderRadius: 10, background: ok ? "#111827" : "#CBD5E1", color: "#FFF", fontSize: 13, fontWeight: 600 }}>Enviar invitación</button>
+        <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={3} autoCapitalize="none" spellCheck={false} placeholder={"email@atleta.com\nO varios, separados por coma o uno por renglón"} style={{ width: "100%", border: "1px solid #E2E8F0", borderRadius: 10, padding: "10px 12px", fontSize: 13, outline: "none", resize: "vertical", fontFamily: "inherit", boxSizing: "border-box" }} />
+        {parsed.valid.length > 1 || parsed.invalid.length > 0 ? (
+          <div style={{ fontSize: 12, color: parsed.invalid.length ? "#B45309" : "#64748B", marginTop: 6 }}>
+            {parsed.valid.length} {parsed.valid.length === 1 ? "mail" : "mails"} para invitar{parsed.invalid.length ? ` · se ignoran ${parsed.invalid.length} que no son mails` : ""}
+          </div>
+        ) : null}
+        <button disabled={!ok} onClick={send} style={{ marginTop: 14, width: "100%", height: 44, borderRadius: 10, background: ok ? "#111827" : "#CBD5E1", color: "#FFF", fontSize: 13, fontWeight: 600 }}>
+          {saving ? "Enviando…" : parsed.valid.length > 1 ? `Enviar ${parsed.valid.length} invitaciones` : "Enviar invitación"}
+        </button>
       </div>
     </div>
   );

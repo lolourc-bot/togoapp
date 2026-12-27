@@ -8,9 +8,7 @@ import { PhoneFrame } from "@/components/togo/Entrenamiento";
 import { CoachAppBottomNav } from "@/components/togo/CoachAppBottomNav";
 import { getCoachId } from "@/lib/programs";
 import { supabase } from "@/lib/supabase";
-import { coachIsPaid } from "@/lib/coach-plan";
-import { resendAthleteInvite } from "@/lib/athlete-invites";
-import { inviteeName } from "@/lib/invitee-name";
+import { parseInviteEmails, inviteAthletesByEmail, bulkInviteSummary } from "@/lib/athlete-invites";
 import { InviteModeTabs, InviteByCode, type InviteMode } from "@/components/togo/InviteModeTabs";
 import { ScreenLoading } from "@/components/togo/ScreenLoading";
 
@@ -69,32 +67,22 @@ function CoachAppHome() {
     setLoading(false);
   };
 
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim());
+  const parsed = parseInviteEmails(newEmail);
+  const validEmail = parsed.valid.length > 0;
   const addAthlete = async () => {
-    const email = newEmail.trim().toLowerCase();
     if (!validEmail || !coachId) return;
     setSaving(true);
     try {
-      const { data: activeCount } = await supabase.rpc("coach_athlete_count", { target_coach_id: coachId });
-      const hasPaidPlan = await coachIsPaid(coachId);
-      if (Number(activeCount ?? 0) >= FREE_TIER_MAX_ATHLETES && !hasPaidPlan) {
-        toast.error("Llegaste al límite del plan gratis (3 atletas) — elegí un plan desde la compu para seguir agregando.");
-        return;
+      // Uno o varios mails: el nombre sale de su cuenta cuando entra (mientras tanto, lo que va antes de la @).
+      const r = await inviteAthletesByEmail(coachId, parsed.valid, FREE_TIER_MAX_ATHLETES);
+      const { ok, text } = bulkInviteSummary(r);
+      const msg = r.overLimit.length ? `${text} — elegí un plan desde la compu para sumar más.` : text;
+      if (ok) toast.success(msg); else toast.error(msg);
+      if (r.invited.length + r.mailFailed.length > 0) {
+        setNewEmail("");
+        setShowForm(false);
+        load(coachId);
       }
-      const { data: dup } = await supabase.from("athletes").select("id").eq("coach_id", coachId).ilike("email", email).limit(1);
-      if (dup && dup.length) { toast.error("Ya invitaste a ese mail"); return; }
-      // Solo el mail: el nombre sale de su cuenta cuando entra (mientras tanto, lo que va antes de la @).
-      const { error } = await supabase.from("athletes").insert({ coach_id: coachId, full_name: inviteeName(email), level: "intermedio", email });
-      if (error) { toast.error("No se pudo invitar al atleta"); return; }
-      try {
-        await resendAthleteInvite(email);
-        toast.success(`Invitación enviada a ${email} ✓`);
-      } catch {
-        toast.error("Quedó agregado, pero no se pudo mandar el mail. Reenvialo desde la compu.");
-      }
-      setNewEmail("");
-      setShowForm(false);
-      load(coachId);
     } finally {
       setSaving(false);
     }
@@ -132,15 +120,20 @@ function CoachAppHome() {
               </div>
               <InviteModeTabs value={inviteMode} onChange={setInviteMode} />
               {inviteMode === "codigo" ? <InviteByCode /> : (<>
-              <input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" autoCapitalize="none" placeholder="Email del atleta" style={{ height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 14, minWidth: 0, boxSizing: "border-box" }} />
-              <span style={{ fontSize: 11, color: "#94A3B8" }}>Le llega un mail para entrar a la app. Su nombre se completa con el de su cuenta.</span>
+              <textarea value={newEmail} onChange={(e) => setNewEmail(e.target.value)} autoCapitalize="none" spellCheck={false} rows={parsed.valid.length > 1 || newEmail.includes("\n") ? 4 : 2} placeholder={"Email del atleta\nO varios, separados por coma"} style={{ border: "1px solid #E2E8F0", borderRadius: 10, padding: "10px 12px", fontSize: 14, minWidth: 0, boxSizing: "border-box", resize: "vertical", fontFamily: "inherit" }} />
+              {parsed.valid.length > 1 || parsed.invalid.length > 0 ? (
+                <span style={{ fontSize: 11, color: parsed.invalid.length ? "#B45309" : "#64748B" }}>
+                  {parsed.valid.length} {parsed.valid.length === 1 ? "mail" : "mails"} para invitar{parsed.invalid.length ? ` · se ignoran ${parsed.invalid.length} que no son mails` : ""}
+                </span>
+              ) : null}
+              <span style={{ fontSize: 11, color: "#94A3B8" }}>Le llega un mail para entrar a la app. Su nombre se completa con el de su cuenta. Podés pegar varios mails juntos.</span>
               <button
                 type="button"
                 onClick={addAthlete}
                 disabled={saving || !validEmail}
                 style={{ height: 42, borderRadius: 10, border: 0, background: "#111827", color: "#FFF", fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: saving || !validEmail ? 0.6 : 1 }}
               >
-                {saving ? "Invitando…" : "Invitar"}
+                {saving ? "Invitando…" : parsed.valid.length > 1 ? `Invitar a ${parsed.valid.length}` : "Invitar"}
               </button>
               </>)}
             </div>
