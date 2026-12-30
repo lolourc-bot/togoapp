@@ -143,6 +143,8 @@ export const LabCanvas = forwardRef<
   const [confirmDelSel, setConfirmDelSel] = useState(false);
   // "Duplicar" first asks for how many weeks.
   const [dupAsk, setDupAsk] = useState<{ keys: string[]; weeks: string } | null>(null);
+  // Right-click on a session that is part of a multiple selection acts on the whole selection.
+  const ctxMany = !!ctx && selected.length > 1 && selected.includes(ctx.key);
   const [rect, setRect] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [progOpen, setProgOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -1289,7 +1291,7 @@ export const LabCanvas = forwardRef<
             {(
               [
                 { label: "Editar sesión", icon: Edit2, action: () => openCell(ctx.key) },
-                { label: "Duplicar", icon: Copy, action: () => setDupAsk({ keys: [ctx.key], weeks: "1" }) },
+                { label: ctxMany ? `Duplicar ${selected.length} sesiones` : "Duplicar", icon: Copy, action: () => setDupAsk({ keys: ctxMany ? selected : [ctx.key], weeks: "1" }) },
               ] as const
             ).map(({ label, icon: Icon, action }) => (
               <button
@@ -1310,14 +1312,18 @@ export const LabCanvas = forwardRef<
             <button
               type="button"
               onClick={() => {
-                removeSession(ctx.key);
+                if (ctxMany) {
+                  setConfirmDelSel(true);
+                } else {
+                  removeSession(ctx.key);
+                }
                 setCtx(null);
               }}
               className="flex w-full flex-row items-center gap-2 rounded-[6px] text-left text-[12px] hover:bg-[#F8FAFC]"
               style={{ padding: "7px 10px", color: "#EF4444" }}
             >
               <Trash2 size={12} style={{ color: "#EF4444" }} />
-              Eliminar sesión
+              {ctxMany ? `Eliminar ${selected.length} sesiones` : "Eliminar sesión"}
             </button>
           </div>
         </>
