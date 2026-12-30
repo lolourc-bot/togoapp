@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import Anthropic from "@anthropic-ai/sdk";
+import { withSession } from "@/lib/server-auth";
 
 /**
  * Toguito inside a gym/club panel. Besides answering questions it can PROPOSE recurring classes (gym) or practices
@@ -187,6 +188,7 @@ function toPracticeProposal(i: Record<string, unknown>, ctx: InstToguitoContext)
 }
 
 export const askInstitutionToguito = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { messages: InstToguitoMessage[]; context: InstToguitoContext }) => {
     const messages = (Array.isArray(data?.messages) ? data.messages : [])
       .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
@@ -207,7 +209,8 @@ export const askInstitutionToguito = createServerFn({ method: "POST" })
     };
     return { messages, context };
   })
-  .handler(async ({ data }): Promise<{ text: string; proposal?: ClassProposal | PracticeProposal }> => {
+  .handler(async ({ data, context: session }): Promise<{ text: string; proposal?: ClassProposal | PracticeProposal }> => {
+    void session; // signed-in users only
     const apiKey = process.env["ANTHROPIC_API_KEY"];
     if (!apiKey) return { text: "Toguito todavía no está conectado. Avisale a soporte." };
     const { messages, context } = data;
