@@ -141,6 +141,8 @@ export const LabCanvas = forwardRef<
 
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmDelSel, setConfirmDelSel] = useState(false);
+  // "Duplicar" first asks for how many weeks.
+  const [dupAsk, setDupAsk] = useState<{ keys: string[]; weeks: string } | null>(null);
   const [rect, setRect] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [progOpen, setProgOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -245,26 +247,35 @@ export const LabCanvas = forwardRef<
     return out;
   };
 
-  const duplicateKeys = (keys: string[]) => {
+  /**
+   * Copies each session to the same day of the next `times` weeks (Monday -> next Monday...), keeping its slot when
+   * it's free there (otherwise it goes after the sessions already on that day). Adds weeks at the end when needed.
+   */
+  const duplicateKeys = (keys: string[], times: number) => {
+    const n = Math.max(1, Math.min(52, Math.floor(times) || 1));
+    // Worked out from the current canvas first (not inside the state updater, which React runs later) so the same
+    // copies are shown and saved.
     const created: { key: string; session: CanvasSession }[] = [];
+    const sessions = { ...active.sessions };
     let weeksAfter = active.weeks;
-    patchActive((c) => {
-      const sessions = { ...c.sessions };
-      let weeks = c.weeks;
-      for (const key of keys) {
-        const src = c.sessions[key];
-        if (!src) continue;
-        let target = freeCells(sessions, weeks, 1)[0];
-        if (!target) {
-          target = `${weeks}-0-0`;
-          weeks += 1;
-        }
+    for (const key of keys) {
+      const src = active.sessions[key];
+      if (!src) continue;
+      const { week, day, slot } = keyParts(key);
+      for (let i = 1; i <= n; i++) {
+        const w = week + i;
+        const cell = `${w}-${day}`;
+        const target = sessions[`${cell}-${slot}`] ? nextSlotKey(sessions, cell) : `${cell}-${slot}`;
         const clone = { ...src, exercises: src.exercises.map((e) => ({ ...e, id: nextId() })) };
         sessions[target] = clone;
         created.push({ key: target, session: clone });
+        if (w + 1 > weeksAfter) weeksAfter = w + 1;
       }
-      weeksAfter = weeks;
-      return { ...c, sessions, weeks };
+    }
+    patchActive((c) => {
+      const merged = { ...c.sessions };
+      for (const { key, session } of created) merged[key] = session;
+      return { ...c, sessions: merged, weeks: Math.max(c.weeks, weeksAfter) };
     });
     if (!coachId) return;
     if (weeksAfter !== active.weeks) api.setProgramWeeks(active.id, weeksAfter).catch(() => toast.error("No se pudo guardar la semana nueva"));
@@ -921,12 +932,12 @@ export const LabCanvas = forwardRef<
           </button>
           <button
             type="button"
-            onClick={() => duplicateKeys(selected)}
+            onClick={() => setDupAsk({ keys: selected, weeks: "1" })}
             className="flex cursor-pointer flex-row items-center gap-1.5 text-[12px]"
             style={{ color: "#374151" }}
           >
             <Copy size={12} style={{ color: "#94A3B8" }} />
-            Duplicar en este lienzo
+            Duplicar
           </button>
           {confirmDelSel ? (
             <span className="flex items-center gap-2">
@@ -1278,7 +1289,7 @@ export const LabCanvas = forwardRef<
             {(
               [
                 { label: "Editar sesión", icon: Edit2, action: () => openCell(ctx.key) },
-                { label: "Duplicar", icon: Copy, action: () => duplicateKeys([ctx.key]) },
+                { label: "Duplicar", icon: Copy, action: () => setDupAsk({ keys: [ctx.key], weeks: "1" }) },
               ] as const
             ).map(({ label, icon: Icon, action }) => (
               <button
@@ -1311,6 +1322,44 @@ export const LabCanvas = forwardRef<
           </div>
         </>
       ) : null}
+
+      {dupAsk ? (() => {
+        const n = Math.floor(Number(dupAsk.weeks));
+        const ok = n >= 1 && n <= 52;
+        const go = () => {
+          if (!ok) return;
+          duplicateKeys(dupAsk.keys, n);
+          setDupAsk(null);
+          setSelected([]);
+          toast.success(`${dupAsk.keys.length === 1 ? "Sesión copiada" : `${dupAsk.keys.length} sesiones copiadas`} ${n === 1 ? "a la semana siguiente" : `a las ${n} semanas siguientes`}`);
+        };
+        return (
+          <div onClick={() => setDupAsk(null)} className="fixed inset-0 flex items-center justify-center" style={{ background: "rgba(15,23,42,0.35)", zIndex: 60, padding: 16 }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: 340, maxWidth: "100%", background: "#FFFFFF", borderRadius: 14, border: "1px solid #E2E8F0", padding: 20 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: "#111827" }}>Duplicar {dupAsk.keys.length === 1 ? "sesión" : `${dupAsk.keys.length} sesiones`}</div>
+              <p style={{ fontSize: 12, color: "#64748B", marginTop: 6, lineHeight: 1.5 }}>
+                Se copia igual en las semanas de abajo, el mismo día: el lunes al lunes siguiente, y así.
+              </p>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#374151", marginTop: 14, marginBottom: 6 }}>¿Por cuántas semanas?</label>
+              <input
+                autoFocus
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={52}
+                value={dupAsk.weeks}
+                onChange={(e) => setDupAsk({ ...dupAsk, weeks: e.target.value })}
+                onKeyDown={(e) => { if (e.key === "Enter") go(); if (e.key === "Escape") setDupAsk(null); }}
+                style={{ width: "100%", height: 40, border: "1px solid #E2E8F0", borderRadius: 10, padding: "0 12px", fontSize: 14, outline: "none", boxSizing: "border-box" }}
+              />
+              <div className="flex" style={{ gap: 8, marginTop: 16 }}>
+                <button type="button" onClick={() => setDupAsk(null)} style={{ flex: 1, height: 40, borderRadius: 10, border: "1px solid #E2E8F0", background: "#FFFFFF", fontSize: 13, fontWeight: 600, color: "#374151", cursor: "pointer" }}>Cancelar</button>
+                <button type="button" disabled={!ok} onClick={go} style={{ flex: 1, height: 40, borderRadius: 10, border: 0, background: ok ? "#111827" : "#CBD5E1", fontSize: 13, fontWeight: 600, color: "#FFFFFF", cursor: ok ? "pointer" : "default" }}>Duplicar</button>
+              </div>
+            </div>
+          </div>
+        );
+      })() : null}
 
     </div>
   );
