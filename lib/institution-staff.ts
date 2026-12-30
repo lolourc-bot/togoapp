@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession } from "@/lib/server-auth";
 import { supabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
@@ -118,17 +119,18 @@ export const fetchStaffInviteByToken = createServerFn({ method: "POST" })
   });
 
 export const acceptStaffInvite = createServerFn({ method: "POST" })
-  .validator((data: { token: string; authUserId: string }) => data)
-  .handler(async ({ data }): Promise<void> => {
+  .middleware([withSession])
+  .validator((data: { token: string }) => data)
+  .handler(async ({ data, context }): Promise<void> => {
     const admin = getSupabaseAdmin();
     const { data: row } = await admin.from("institution_staff").select("id, status").eq("invite_token", data.token).maybeSingle();
     if (!row || row["status"] !== "pending") throw new Error("Esta invitación no es válida o ya fue usada");
     // Shows up with the name they put on their account (invitations only take the email).
-    const { data: account } = await admin.auth.admin.getUserById(data.authUserId);
+    const { data: account } = await admin.auth.admin.getUserById(context.userId);
     const accountName = (account?.user?.user_metadata?.["full_name"] as string | undefined)?.trim() || null;
     const { error } = await admin
       .from("institution_staff")
-      .update({ auth_user_id: data.authUserId, status: "active", accepted_at: new Date().toISOString(), ...(accountName ? { full_name: accountName } : {}) })
+      .update({ auth_user_id: context.userId, status: "active", accepted_at: new Date().toISOString(), ...(accountName ? { full_name: accountName } : {}) })
       .eq("id", row["id"] as string);
     if (error) throw error;
   });

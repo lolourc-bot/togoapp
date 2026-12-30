@@ -42,7 +42,7 @@ function InvitePage() {
 
   const acceptWithSession = async (userId: string) => {
     if (!invite) return;
-    await acceptStaffInvite({ data: { token, authUserId: userId } });
+    await acceptStaffInvite({ data: { token } });
     navigate({ to: "/institucion" });
   };
 

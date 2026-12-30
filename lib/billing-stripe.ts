@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertCoach } from "@/lib/server-auth";
 import { getStripeClient, getOrCreateCoachTieredPrice } from "@/lib/stripe-admin";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { effectiveTier, billingQuantity, type TierKey } from "@/lib/billing-pricing";
@@ -25,8 +26,10 @@ async function getOrCreateStripeCustomer(coachId: string): Promise<string> {
 
 /** tierKey opcional: el coach puede elegir un tramo más grande del que le exige su uso actual. */
 export const startStripeCheckout = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string; athleteCount: number; tierKey?: TierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const stripe = getStripeClient();
     const priceId = await getOrCreateCoachTieredPrice();
     const customerId = await getOrCreateStripeCustomer(data.coachId);
@@ -50,8 +53,10 @@ export const startStripeCheckout = createServerFn({ method: "POST" })
   });
 
 export const createStripePortalSession = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: sub } = await admin.from("coach_subscriptions").select("stripe_customer_id").eq("coach_id", data.coachId).maybeSingle();
@@ -65,8 +70,10 @@ export const createStripePortalSession = createServerFn({ method: "POST" })
 
 /** Sube de tramo si el uso real lo exige; nunca baja por debajo del tramo elegido manualmente. */
 export const syncStripeSubscriptionQuantity = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    void context; // signed-in users only
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: sub } = await admin.from("coach_subscriptions").select("*").eq("coach_id", data.coachId).maybeSingle();
@@ -89,8 +96,10 @@ export const syncStripeSubscriptionQuantity = createServerFn({ method: "POST" })
 
 /** El coach elige explícitamente un tramo distinto (igual o más grande) ya con suscripción activa. */
 export const changeStripeTier = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string; tierKey: TierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: sub } = await admin.from("coach_subscriptions").select("*").eq("coach_id", data.coachId).maybeSingle();

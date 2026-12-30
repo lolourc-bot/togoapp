@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { verifyOAuthState } from "@/lib/server-auth";
 
 export const Route = createFileRoute("/api/mp-oauth-callback")({
   server: {
@@ -7,12 +8,12 @@ export const Route = createFileRoute("/api/mp-oauth-callback")({
       GET: async (ctx) => {
         const url = new URL(ctx.request.url);
         const code = url.searchParams.get("code");
-        const state = url.searchParams.get("state");
+        const state = await verifyOAuthState(url.searchParams.get("state"));
         const appUrl = process.env["APP_URL"];
 
         // state viene prefijado ("coach:<id>" o "inst:<id>") para que un mismo redirect_uri
         // registrado en MP sirva tanto para el onboarding de marketplace del coach como para
-        // el de Caja de la institución.
+        // el de Caja de la institución. Va firmado (lib/server-auth.ts): uno falsificado o vencido se rechaza.
         const [kind, entityId] = state?.split(":") ?? [];
         if (!code || !entityId || (kind !== "coach" && kind !== "inst")) {
           return Response.redirect(`${appUrl}/configuracion?tab=Pagos&mp=error`, 302);

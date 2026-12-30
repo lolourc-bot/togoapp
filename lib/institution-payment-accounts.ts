@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertInstitution, signOAuthState } from "@/lib/server-auth";
 import { getStripeClient } from "@/lib/stripe-admin";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
@@ -9,8 +10,10 @@ export type PaymentAccountStatus = {
 
 /** Estado redactado — nunca expone tokens/IDs crudos al cliente. */
 export const fetchInstitutionPaymentAccountStatus = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }): Promise<PaymentAccountStatus> => {
+  .handler(async ({ data, context }): Promise<PaymentAccountStatus> => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     const { data: account } = await admin.from("institution_payment_accounts").select("processor, status").eq("institution_id", data.institutionId).maybeSingle();
     if (!account) return { processor: null, status: "pending" };
@@ -18,8 +21,10 @@ export const fetchInstitutionPaymentAccountStatus = createServerFn({ method: "PO
   });
 
 export const startInstitutionStripeConnectOnboarding = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const stripe = getStripeClient();
     const admin = getSupabaseAdmin();
     const { data: existing } = await admin.from("institution_payment_accounts").select("stripe_account_id").eq("institution_id", data.institutionId).maybeSingle();
@@ -44,8 +49,10 @@ export const startInstitutionStripeConnectOnboarding = createServerFn({ method: 
   });
 
 export const createInstitutionStripeExpressDashboardLink = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: account } = await admin.from("institution_payment_accounts").select("stripe_account_id").eq("institution_id", data.institutionId).maybeSingle();
@@ -55,8 +62,10 @@ export const createInstitutionStripeExpressDashboardLink = createServerFn({ meth
   });
 
 export const refreshInstitutionStripeAccountStatus = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: existing } = await admin.from("institution_payment_accounts").select("stripe_account_id").eq("institution_id", data.institutionId).maybeSingle();
@@ -73,11 +82,13 @@ export const refreshInstitutionStripeAccountStatus = createServerFn({ method: "P
   });
 
 export const startInstitutionMercadoPagoOAuth = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const clientId = process.env["MERCADOPAGO_CLIENT_ID"];
     if (!clientId) throw new Error("MERCADOPAGO_CLIENT_ID no configurada");
     const redirectUri = `${process.env["APP_URL"]}/api/mp-oauth-callback`;
-    const url = `https://auth.mercadopago.com/authorization?client_id=${clientId}&response_type=code&platform_id=mp&redirect_uri=${encodeURIComponent(redirectUri)}&state=inst:${data.institutionId}`;
+    const url = `https://auth.mercadopago.com/authorization?client_id=${clientId}&response_type=code&platform_id=mp&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(await signOAuthState(`inst:${data.institutionId}`))}`;
     return { url };
   });

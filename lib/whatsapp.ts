@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertAnyInstitutionAdmin } from "@/lib/server-auth";
 
 /**
  * Un solo número de WhatsApp Business de TOGO (no por institución) — manda notificaciones
@@ -11,7 +12,9 @@ function getWhatsAppConfig() {
   return { phoneNumberId, accessToken };
 }
 
-export const fetchWhatsAppStatus = createServerFn({ method: "POST" }).handler(async (): Promise<{ connected: boolean }> => {
+export const fetchWhatsAppStatus = createServerFn({ method: "POST" })
+  .middleware([withSession]).handler(async ({ context }): Promise<{ connected: boolean }> => {
+    void context; // signed-in users only
   return { connected: getWhatsAppConfig() !== null };
 });
 
@@ -60,7 +63,9 @@ export async function sendWhatsAppTemplate(
 
 /** Prueba de punta a punta usando la plantilla "hello_world" que Meta aprueba automáticamente. */
 export const sendTestWhatsAppMessage = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { toPhoneE164: string }) => data)
-  .handler(async ({ data }): Promise<void> => {
+  .handler(async ({ data, context }): Promise<void> => {
+    await assertAnyInstitutionAdmin(context.userId);
     await sendWhatsAppTemplate(data.toPhoneE164, "hello_world", "en_US");
   });

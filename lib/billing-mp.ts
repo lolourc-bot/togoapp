@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertCoach } from "@/lib/server-auth";
 import { MercadoPagoConfig, PreApproval } from "mercadopago";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { effectiveTier, billingQuantity, type TierKey } from "@/lib/billing-pricing";
@@ -48,8 +49,10 @@ export async function syncMpAmountFor(coachId: string): Promise<void> {
 
 /** tierKey opcional: el coach puede elegir un tramo más grande del que le exige su uso actual. */
 export const startMpSubscription = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string; athleteCount: number; tierKey?: TierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const { data: authUser } = await admin.auth.admin.getUserById(data.coachId);
     const email = authUser?.user?.email;
@@ -90,15 +93,19 @@ export const startMpSubscription = createServerFn({ method: "POST" })
 
 /** Sube de tramo si el uso real lo exige; nunca baja por debajo del tramo elegido manualmente. */
 export const syncMpSubscriptionAmount = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    void context; // signed-in users only
     await syncMpAmountFor(data.coachId);
   });
 
 /** El coach elige explícitamente un tramo distinto (igual o más grande) ya con suscripción activa. */
 export const changeMpTier = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string; tierKey: TierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const { data: sub } = await admin.from("coach_subscriptions").select("*").eq("coach_id", data.coachId).maybeSingle();
     if (!sub?.["mp_preapproval_id"]) throw new Error("No hay una suscripción de Mercado Pago activa");
@@ -119,8 +126,10 @@ export const changeMpTier = createServerFn({ method: "POST" })
   });
 
 export const cancelMpSubscription = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const { data: sub } = await admin.from("coach_subscriptions").select("mp_preapproval_id").eq("coach_id", data.coachId).maybeSingle();
     if (!sub?.["mp_preapproval_id"]) throw new Error("El coach no tiene una suscripción de Mercado Pago activa");

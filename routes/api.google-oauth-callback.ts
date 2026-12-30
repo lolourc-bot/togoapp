@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { verifyOAuthState } from "@/lib/server-auth";
 
 export const Route = createFileRoute("/api/google-oauth-callback")({
   server: {
@@ -7,7 +8,8 @@ export const Route = createFileRoute("/api/google-oauth-callback")({
       GET: async (ctx) => {
         const url = new URL(ctx.request.url);
         const code = url.searchParams.get("code");
-        const institutionId = url.searchParams.get("state");
+        // Signed in startGoogleCalendarOAuth: a forged or expired state is rejected.
+        const institutionId = await verifyOAuthState(url.searchParams.get("state"));
         const appUrl = process.env["APP_URL"];
         const redirectBase = `${appUrl}/institucion?tab=Configuraci%C3%B3n&section=Integraciones`;
 

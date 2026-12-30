@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession } from "@/lib/server-auth";
 import Anthropic from "@anthropic-ai/sdk";
 
 export type DraftItem = { name: string; sets: string; reps: string; weight: string };
@@ -220,8 +221,10 @@ function parseField(f: Record<string, unknown>): DraftField {
 }
 
 export const draftSessionWithToguito = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { messages: PlannerMessage[]; athletes: { id: string; name: string }[]; exerciseNames: string[]; recentSessions: RecentSession[] }) => data)
-  .handler(async ({ data }): Promise<PlannerResult> => {
+  .handler(async ({ data, context }): Promise<PlannerResult> => {
+    void context; // signed-in users only
     const apiKey = process.env["ANTHROPIC_API_KEY"];
     if (!apiKey) return { type: "clarify", text: "Toguito todavía no está conectado (falta configurar la API key)." };
 

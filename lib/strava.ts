@@ -7,20 +7,6 @@ export function stravaConfigured(): boolean {
   return !!STRAVA_CLIENT_ID && !!STRAVA_CLIENT_SECRET;
 }
 
-/** `state` lleva el athleteId para poder asociar el callback sin depender de cookies. */
-export function stravaAuthorizeUrl(appUrl: string, athleteId: string): string {
-  const redirectUri = `${appUrl}/api/strava-callback`;
-  const params = new URLSearchParams({
-    client_id: STRAVA_CLIENT_ID ?? "",
-    redirect_uri: redirectUri,
-    response_type: "code",
-    approval_prompt: "auto",
-    scope: "activity:read_all",
-    state: athleteId,
-  });
-  return `https://www.strava.com/oauth/authorize?${params.toString()}`;
-}
-
 type StravaTokenResponse = {
   access_token: string;
   refresh_token: string;

@@ -1,18 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertInstitution, signOAuthState } from "@/lib/server-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 // Only events are created/updated/deleted, so the narrower scope is enough (and easier to get verified by Google).
 const SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 export const startGoogleCalendarOAuth = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const clientId = process.env["GOOGLE_CLIENT_ID"];
     if (!clientId) throw new Error("GOOGLE_CLIENT_ID no configurada");
     const redirectUri = `${process.env["APP_URL"]}/api/google-oauth-callback`;
     const params = new URLSearchParams({
       client_id: clientId, redirect_uri: redirectUri, response_type: "code",
-      scope: SCOPE, access_type: "offline", prompt: "consent", state: data.institutionId,
+      scope: SCOPE, access_type: "offline", prompt: "consent", state: await signOAuthState(data.institutionId),
     });
     return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` };
   });
@@ -20,8 +23,10 @@ export const startGoogleCalendarOAuth = createServerFn({ method: "POST" })
 export type IntegrationsStatus = { googleConnected: boolean; whatsappConnected: boolean };
 
 export const fetchInstitutionIntegrationsStatus = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }): Promise<IntegrationsStatus> => {
+  .handler(async ({ data, context }): Promise<IntegrationsStatus> => {
+    await assertInstitution(context.userId, data.institutionId, "member");
     const admin = getSupabaseAdmin();
     const { data: row } = await admin
       .from("institution_integrations")
@@ -32,8 +37,10 @@ export const fetchInstitutionIntegrationsStatus = createServerFn({ method: "POST
   });
 
 export const disconnectGoogleCalendar = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     await admin.from("institution_integrations").update({
       google_access_token: null, google_refresh_token: null, google_token_expires_at: null,
@@ -116,8 +123,10 @@ async function deleteGoogleEvent(institutionId: string, eventId: string): Promis
 
 /** Best-effort: si la institución no conectó Google o falla la llamada, no rompe el guardado de la clase. */
 export const syncClassToGoogleCalendar = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; classId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "member");
     const admin = getSupabaseAdmin();
     const { data: cls } = await admin.from("institution_classes").select("*").eq("id", data.classId).maybeSingle();
     if (!cls) return;
@@ -137,16 +146,20 @@ export const syncClassToGoogleCalendar = createServerFn({ method: "POST" })
   });
 
 export const deleteClassFromGoogleCalendar = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; classId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "member");
     const admin = getSupabaseAdmin();
     const { data: cls } = await admin.from("institution_classes").select("google_event_id").eq("id", data.classId).maybeSingle();
     if (cls?.["google_event_id"]) await deleteGoogleEvent(data.institutionId, cls["google_event_id"] as string);
   });
 
 export const syncPracticeToGoogleCalendar = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; practiceId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "member");
     const admin = getSupabaseAdmin();
     const { data: p } = await admin.from("institution_practices").select("*").eq("id", data.practiceId).maybeSingle();
     if (!p) return;
@@ -166,8 +179,10 @@ export const syncPracticeToGoogleCalendar = createServerFn({ method: "POST" })
   });
 
 export const deletePracticeFromGoogleCalendar = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; practiceId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "member");
     const admin = getSupabaseAdmin();
     const { data: p } = await admin.from("institution_practices").select("google_event_id").eq("id", data.practiceId).maybeSingle();
     if (p?.["google_event_id"]) await deleteGoogleEvent(data.institutionId, p["google_event_id"] as string);

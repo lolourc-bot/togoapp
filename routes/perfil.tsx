@@ -3,6 +3,7 @@ import { LanguagePicker } from "@/components/togo/LanguagePicker";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { startStravaOAuth } from "@/lib/strava-connect";
 import { Bell, Building2, Camera, ChevronRight, Compass, Edit2, FileText, Globe, HelpCircle, Lock, LogOut, Phone, Ruler, Scale, Trash2, User, Users, X } from "@/components/togo/icons";
 import { AthleteBottomNav, useHasCoach } from "@/components/togo/AthleteBottomNav";
 import { useUserContext } from "@/lib/user-context";
@@ -90,18 +91,14 @@ function AthleteProfile() {
     else if (result === "error") toast.error("No se pudo conectar con Strava, probá de nuevo");
   }, []);
 
-  const connectStrava = () => {
+  const connectStrava = async () => {
     if (!athleteId) return;
-    const redirectUri = `${window.location.origin}/api/strava-callback`;
-    const params = new URLSearchParams({
-      client_id: import.meta.env["VITE_STRAVA_CLIENT_ID"],
-      redirect_uri: redirectUri,
-      response_type: "code",
-      approval_prompt: "auto",
-      scope: "activity:read_all",
-      state: athleteId,
-    });
-    window.location.href = `https://www.strava.com/oauth/authorize?${params.toString()}`;
+    try {
+      const { url } = await startStravaOAuth({ data: { athleteId } });
+      window.location.href = url;
+    } catch {
+      toast.error("No se pudo conectar con Strava, probá de nuevo");
+    }
   };
 
   const disconnectStrava = async () => {

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertCoach, signOAuthState } from "@/lib/server-auth";
 import { STRIPE_ENABLED } from "@/lib/payments-config";
 import { isProgramCurrency, parsePriceInput } from "./program-price";
 import { MercadoPagoConfig, Preference } from "mercadopago";
@@ -48,8 +49,10 @@ export type PaymentAccountStatus = {
 
 /** Estado redactado — nunca expone tokens/IDs crudos al cliente. */
 export const fetchMyPaymentAccountStatus = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }): Promise<PaymentAccountStatus> => {
+  .handler(async ({ data, context }): Promise<PaymentAccountStatus> => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const { data: account } = await admin.from("coach_payment_accounts").select("processor, status").eq("coach_id", data.coachId).maybeSingle();
     if (!account) return { processor: null, status: "pending" };
@@ -57,8 +60,10 @@ export const fetchMyPaymentAccountStatus = createServerFn({ method: "POST" })
   });
 
 export const startStripeConnectOnboarding = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const stripe = getStripeClient();
     const admin = getSupabaseAdmin();
     const { data: existing } = await admin.from("coach_payment_accounts").select("stripe_account_id").eq("coach_id", data.coachId).maybeSingle();
@@ -83,8 +88,10 @@ export const startStripeConnectOnboarding = createServerFn({ method: "POST" })
   });
 
 export const createStripeExpressDashboardLink = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: account } = await admin.from("coach_payment_accounts").select("stripe_account_id").eq("coach_id", data.coachId).maybeSingle();
@@ -94,8 +101,10 @@ export const createStripeExpressDashboardLink = createServerFn({ method: "POST" 
   });
 
 export const refreshStripeAccountStatus = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: existing } = await admin.from("coach_payment_accounts").select("stripe_account_id").eq("coach_id", data.coachId).maybeSingle();
@@ -112,12 +121,14 @@ export const refreshStripeAccountStatus = createServerFn({ method: "POST" })
   });
 
 export const startMercadoPagoMarketplaceOAuth = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { coachId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCoach(context.userId, data.coachId);
     const clientId = process.env["MERCADOPAGO_CLIENT_ID"];
     if (!clientId) throw new Error("MERCADOPAGO_CLIENT_ID no configurada");
     const redirectUri = `${process.env["APP_URL"]}/api/mp-oauth-callback`;
-    const url = `https://auth.mercadopago.com/authorization?client_id=${clientId}&response_type=code&platform_id=mp&redirect_uri=${encodeURIComponent(redirectUri)}&state=coach:${data.coachId}`;
+    const url = `https://auth.mercadopago.com/authorization?client_id=${clientId}&response_type=code&platform_id=mp&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(await signOAuthState(`coach:${data.coachId}`))}`;
     return { url };
   });
 

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertInstitution , institutionOwnerId } from "@/lib/server-auth";
 import { realInstitutionCounts } from "./institution-billing-counts";
 import { getStripeClient } from "@/lib/stripe-admin";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
@@ -52,8 +53,10 @@ async function getOrCreateInstitutionStripeCustomer(institutionId: string, owner
 
 /** tierKey opcional: la institución puede elegir un tramo más grande del que le exige su uso actual. */
 export const startInstitutionStripeCheckout = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; ownerId: string; mode: "club" | "gym"; memberCount: number; coachCount: number; tierKey?: InstitutionTierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const stripe = getStripeClient();
     const real = await realInstitutionCounts(getSupabaseAdmin(), data.institutionId);
     const tier = effectiveInstitutionTier(real.mode, real.memberCount, real.coachCount, data.tierKey ?? null);
@@ -74,8 +77,10 @@ export const startInstitutionStripeCheckout = createServerFn({ method: "POST" })
   });
 
 export const createInstitutionStripePortalSession = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: sub } = await admin.from("institution_subscriptions").select("stripe_customer_id").eq("institution_id", data.institutionId).maybeSingle();
@@ -89,8 +94,10 @@ export const createInstitutionStripePortalSession = createServerFn({ method: "PO
 
 /** Sube de tramo si el uso real lo exige; nunca baja por debajo del tramo elegido manualmente. */
 export const syncInstitutionStripeTier = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; mode: "club" | "gym"; memberCount: number; coachCount: number }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    void context; // signed-in users only
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: sub } = await admin.from("institution_subscriptions").select("*").eq("institution_id", data.institutionId).maybeSingle();
@@ -114,8 +121,10 @@ export const syncInstitutionStripeTier = createServerFn({ method: "POST" })
 
 /** La institución elige explícitamente un tramo distinto (igual o más grande) ya con suscripción activa. */
 export const changeInstitutionStripeTier = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; mode: "club" | "gym"; memberCount: number; coachCount: number; tierKey: InstitutionTierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     const stripe = getStripeClient();
     const { data: sub } = await admin.from("institution_subscriptions").select("*").eq("institution_id", data.institutionId).maybeSingle();

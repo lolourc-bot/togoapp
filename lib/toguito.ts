@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession } from "@/lib/server-auth";
 import Anthropic from "@anthropic-ai/sdk";
 
 export type ToguitoMessage = { role: "user" | "assistant"; content: string };
@@ -8,8 +9,10 @@ const SYSTEM_PROMPT = `Sos Toguito, el lobo asistente de TOGO (una plataforma de
 Respondé siempre en español rioplatense, de forma breve, cálida y directa — sos un lobo simpático, no un bot formal. Si no sabés algo específico de la cuenta de ese coach (sus datos, sus atletas, su facturación puntual), decilo con honestidad y sugerí dónde puede encontrarlo en la app, en vez de inventar una respuesta.`;
 
 export const askToguito = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { messages: ToguitoMessage[] }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    void context; // signed-in users only
     const apiKey = process.env["ANTHROPIC_API_KEY"];
     if (!apiKey) {
       return { text: "Toguito todavía no está conectado (falta configurar la API key). Avisale a soporte." };

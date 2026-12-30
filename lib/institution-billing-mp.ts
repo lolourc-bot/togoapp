@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withSession, assertInstitution , institutionOwnerId } from "@/lib/server-auth";
 import { realInstitutionCounts } from "./institution-billing-counts";
 import { MercadoPagoConfig, PreApproval } from "mercadopago";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
@@ -41,10 +42,12 @@ export async function syncInstitutionMpAmountFor(institutionId: string): Promise
 
 /** tierKey opcional: la institución puede elegir un tramo más grande del que le exige su uso actual. */
 export const startInstitutionMpSubscription = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; ownerId: string; mode: "club" | "gym"; memberCount: number; coachCount: number; tierKey?: InstitutionTierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
-    const { data: authUser } = await admin.auth.admin.getUserById(data.ownerId);
+    const { data: authUser } = await admin.auth.admin.getUserById(await institutionOwnerId(data.institutionId));
     const email = authUser?.user?.email;
     if (!email) throw new Error("No se encontró el email del propietario de la institución");
 
@@ -84,15 +87,19 @@ export const startInstitutionMpSubscription = createServerFn({ method: "POST" })
 
 /** Sube de tramo si el uso real lo exige; nunca baja por debajo del tramo elegido manualmente. */
 export const syncInstitutionMpAmount = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; mode: "club" | "gym"; memberCount: number; coachCount: number }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    void context; // signed-in users only
     await syncInstitutionMpAmountFor(data.institutionId);
   });
 
 /** La institución elige explícitamente un tramo distinto (igual o más grande) ya con suscripción activa. */
 export const changeInstitutionMpTier = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string; mode: "club" | "gym"; memberCount: number; coachCount: number; tierKey: InstitutionTierKey }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     const { data: sub } = await admin.from("institution_subscriptions").select("*").eq("institution_id", data.institutionId).maybeSingle();
     if (!sub?.["mp_preapproval_id"]) throw new Error("No hay una suscripción de Mercado Pago activa");
@@ -114,8 +121,10 @@ export const changeInstitutionMpTier = createServerFn({ method: "POST" })
   });
 
 export const cancelInstitutionMpSubscription = createServerFn({ method: "POST" })
+  .middleware([withSession])
   .validator((data: { institutionId: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertInstitution(context.userId, data.institutionId, "full");
     const admin = getSupabaseAdmin();
     const { data: sub } = await admin.from("institution_subscriptions").select("mp_preapproval_id").eq("institution_id", data.institutionId).maybeSingle();
     if (!sub?.["mp_preapproval_id"]) throw new Error("La institución no tiene una suscripción de Mercado Pago activa");
